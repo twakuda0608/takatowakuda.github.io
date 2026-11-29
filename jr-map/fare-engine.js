@@ -1661,6 +1661,7 @@
     calculateHokkaidoBaseFare,
     calculateShikokuBaseFare,
     calculateBaseFare,
+    buildSuburbanStationSets,
     evaluateSuburbanArea,
     calculateValidityDays,
     ZONE_MARK_MAP,

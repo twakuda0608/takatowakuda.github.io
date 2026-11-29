@@ -223,37 +223,66 @@
   function findExtensionTargets(graph, deptId, midStops, endId, stations, lines, options, cachedSearchFn, baseRoute) {
     if (!graph || !stations || !stations[endId]) return [];
     const extTargets = [];
-    const visited = new Set();
-    const queue = [{ id: endId, km: 0, hops: 0 }];
-    visited.add(endId);
+    const maxHops = 28;
+    const maxKm = 150;
+    const baseKm = (baseRoute && typeof baseRoute.totalKm === 'number') ? baseRoute.totalKm : 0;
 
-    // 既に通過した全駅およびエッジは探索しない（後戻り防止）
+    // 元の最短経路の最終区間路線（同一方向・直通路線上の延長を優先）
+    const lastSection = (baseRoute && Array.isArray(baseRoute.sections) && baseRoute.sections.length > 0)
+      ? baseRoute.sections[baseRoute.sections.length - 1]
+      : null;
+    const lastLineId = lastSection ? lastSection.lineId : null;
+    const lastMarsName = lastSection ? lastSection.marsName : null;
+
+    // 近郊区間完結ルートかどうかを判定（脱出前の不要なsearchMarsRoute呼び出しを抑制）
+    const baseSuburbanArea = (baseRoute && baseRoute.fareRules && baseRoute.fareRules.isSuburbanOnly === true && !options.useShinkansen)
+      ? baseRoute.fareRules.suburbanAreaName
+      : null;
+
+    const visited = new Map();
+    const queue = [{
+      id: endId,
+      km: 0,
+      priority: 0,
+      hops: 0,
+      sameLine: true,
+      exitedSuburban: !baseSuburbanArea
+    }];
+    visited.set(endId, 0);
+
+    // 既に通過した全駅は探索しない（後戻り防止）
     const basePassed = new Set((baseRoute && baseRoute.allStationIds) ? baseRoute.allStationIds : [deptId, ...midStops, endId]);
+    const stopoverCheckIds = [...midStops, endId];
 
     while (queue.length > 0 && extTargets.length < 3) {
-      queue.sort((a, b) => a.km - b.km);
+      if (options && options.checkTimeBudget && options.checkTimeBudget()) break;
+      queue.sort((a, b) => {
+        if (a.priority !== b.priority) return a.priority - b.priority;
+        return a.km - b.km;
+      });
       const curr = queue.shift();
+      if (visited.has(curr.id) && visited.get(curr.id) < curr.priority - 1e-6) continue;
 
       if (curr.id !== endId) {
         const candId = curr.id;
         const candSt = stations[candId];
-        if (candSt) {
-          // 延長ルートを試行
-          const testRes = cachedSearchFn(deptId, [...midStops, endId], candId, {
+        // 近郊区間脱出済み かつ 総キロ101km超になり得る候補のみ経路探索を実行
+        if (candSt && curr.exitedSuburban && (baseKm + curr.km > 99.0)) {
+          const testRes = cachedSearchFn(deptId, stopoverCheckIds, candId, {
             searchMode: 'oneway',
             useShinkansen: options.useShinkansen
           });
 
           if (testRes && testRes.success && testRes.isOneWayTrip && testRes.fareRules) {
             if (testRes.fareRules.stopoverAllowed === true) {
-              if (canStopoverAll(testRes, [...midStops, endId], stations)) {
+              if (canStopoverAll(testRes, stopoverCheckIds, stations)) {
                 extTargets.push({
                   id: candId,
                   name: candSt.name,
                   routeResult: testRes,
                   km: testRes.totalKm
                 });
-                // 1駅先（最近傍の候補）で途中下車可能が成立した場合は過度な遠回り防止のため探索打ち切り
+                // 最初に途中下車可能が成立した境界直後の駅を候補として確定（無駄な遠買い防止）
                 break;
               }
             }
@@ -261,32 +290,50 @@
         }
       }
 
-      if (curr.hops >= 12 || curr.km >= 60) continue;
+      if (curr.hops >= maxHops || curr.km >= maxKm) continue;
 
       const edges = graph.get(curr.id) || [];
       for (const edge of edges) {
         if (!options.useShinkansen && (edge.isShinkansen || (edge.lineId && edge.lineId.startsWith('shinkansen-')))) continue;
         if (basePassed.has(edge.to) && edge.to !== endId) continue;
-        if (!visited.has(edge.to)) {
-          visited.add(edge.to);
-          queue.push({ id: edge.to, km: curr.km + edge.dist, hops: curr.hops + 1 });
+
+        const nextKm = curr.km + edge.dist;
+        if (nextKm > maxKm) continue;
+
+        const isSameSectionLine = !lastLineId || edge.lineId === lastLineId || (lastMarsName && edge.marsName === lastMarsName);
+        const nextSameLine = curr.sameLine && isSameSectionLine;
+        const nextPriority = nextKm + (nextSameLine ? 0 : 3.0);
+
+        if (!visited.has(edge.to) || visited.get(edge.to) > nextPriority + 1e-6) {
+          let nextExited = curr.exitedSuburban;
+          if (!nextExited && FareEngine && FareEngine.evaluateSuburbanArea) {
+            const subRes = FareEngine.evaluateSuburbanArea(
+              [{ lineId: edge.lineId, isShinkansen: edge.isShinkansen }],
+              [curr.id, edge.to],
+              stations,
+              lines
+            );
+            if (!subRes.isSuburbanOnly || (baseSuburbanArea && subRes.areaName !== baseSuburbanArea)) {
+              nextExited = true;
+            }
+          } else if (!nextExited && (!FareEngine || !FareEngine.evaluateSuburbanArea)) {
+            nextExited = true;
+          }
+
+          visited.set(edge.to, nextPriority);
+          queue.push({
+            id: edge.to,
+            km: nextKm,
+            priority: nextPriority,
+            hops: curr.hops + 1,
+            sameLine: nextSameLine,
+            exitedSuburban: nextExited
+          });
         }
       }
     }
 
     return extTargets;
-  }
-
-  /**
-   * 現実的な途中下車アップグレード判定
-   * 通常最安（baselineFare）の +35% 以内、または +￥1,500 以内であれば優先昇格対象
-   * （完全別線新幹線バイパス等の特急券込み実質運賃 effectiveFare に基づいて判定）
-   */
-  function isReasonableStopoverUpgrade(plan, baselineFare) {
-    if (!plan || !plan.isStopoverFriendly) return false;
-    const maxAllowedFare = Math.max(baselineFare * 1.35, baselineFare + 1500);
-    const costToEvaluate = (plan.effectiveFare !== undefined) ? plan.effectiveFare : plan.totalFare;
-    return costToEvaluate <= maxAllowedFare;
   }
 
   /**
@@ -337,9 +384,17 @@
       return (st.lat >= 37.0 && st.lat <= 38.5 && st.lng >= 138.5 && st.lng <= 139.5);
     }) || allNodes.some(id => ['niigata', 'tsubamesanjo', 'nagaoka'].includes(id));
 
-    const maxLegCost = Math.max(baseRoute.totalKm * 2.2, 250);
+    const maxLegCost = Math.min(Math.max(baseRoute.totalKm * 1.8, 220), baseRoute.totalKm > 350 ? 280 : 400);
     const baseFare = getTicketPrice(baseRoute.fareRules, options.fareType || 'adult');
-    const isIdealBypass = (b) => Number.isFinite(baseFare) && b.fare <= baseFare && b.routeResult.totalKm <= baseRoute.totalKm * 1.15 && !b.isSeparate && b.isSingleCompany;
+    const isLoop = (deptId === destId);
+    const isIdealBypass = (b) => {
+      if (b.isSeparate || !b.isSingleCompany) return false;
+      if (!isLoop && Number.isFinite(baseFare) && baseFare > 0) {
+        return b.fare <= baseFare && b.routeResult.totalKm <= baseRoute.totalKm * 1.05;
+      }
+      // ループ経路（directShortestKm=0でbaseFare=0）は過大迂回でなくキロ増分が5%以内なら理想バイパス
+      return baseRoute.totalKm <= 380 && b.routeResult.totalKm <= baseRoute.totalKm * 1.05;
+    };
 
     const bypassCandidates = [];
 
@@ -383,6 +438,7 @@
                   pair,
                   routeResult: bypassRes,
                   fare: fare,
+                  effectiveFare: fare + (isSep ? 870 : 0),
                   isSingleCompany: isSingleCo,
                   isSeparate: isSep
                 };
@@ -399,89 +455,114 @@
       }
     }
 
-    // 理想的なバイパスが見つかった場合は早期終了
-    if (bypassCandidates.some(isIdealBypass)) {
-      return bypassCandidates.slice(0, 2);
-    }
+    // パターン2: 理想的なバイパスが見つからなかった場合、主要新幹線ペアを迂回増分が小さい順に試行
+    if (!bypassCandidates.some(isIdealBypass)) {
+      const insertCandidatePatterns = [];
 
-    // パターン2: ルート上に新幹線駅が含まれていない場合、主要新幹線ペア（および回避補助中継駅）を経由駅に挿入して試行
-    const insertCandidatePatterns = [];
+      if (hasTokyoArea) {
+        insertCandidatePatterns.push(
+          { fromId: 'tokyo', toId: 'ueno', name: '東京〜上野', insertVias: ['tokyo', 'ueno'] },
+          { fromId: 'ueno', toId: 'tokyo', name: '上野〜東京', insertVias: ['ueno', 'tokyo'] },
+          { fromId: 'ueno', toId: 'omiya', name: '上野〜大宮', insertVias: ['ueno', 'omiya'] },
+          { fromId: 'omiya', toId: 'ueno', name: '大宮〜上野', insertVias: ['omiya', 'ueno'] },
+          { fromId: 'shinagawa', toId: 'tokyo', name: '品川〜東京', insertVias: ['shinagawa', 'tokyo'] },
+          { fromId: 'tokyo', toId: 'shinagawa', name: '東京〜品川', insertVias: ['tokyo', 'shinagawa'] },
+          { fromId: 'shinagawa', toId: 'shin-yokohama', name: '品川〜新横浜', insertVias: ['shinagawa', 'shin-yokohama'] },
+          { fromId: 'shin-yokohama', toId: 'shinagawa', name: '新横浜〜品川', insertVias: ['shin-yokohama', 'shinagawa'] },
+          { fromId: 'tokyo', toId: 'shin-yokohama', name: '東京〜新横浜', insertVias: ['tokyo', 'shin-yokohama'] },
+          { fromId: 'shin-yokohama', toId: 'tokyo', name: '新横浜〜東京', insertVias: ['shin-yokohama', 'tokyo'] },
+          { fromId: 'ueno', toId: 'tokyo', name: '上野〜東京（東北新幹線）', insertVias: ['nippori', 'ueno', 'tokyo'] },
+          { fromId: 'tokyo', toId: 'ueno', name: '東京〜上野（東北新幹線）', insertVias: ['shinagawa', 'tokyo', 'ueno'] }
+        );
+      }
+      if (hasKansaiArea) {
+        insertCandidatePatterns.push(
+          { fromId: 'shin-osaka', toId: 'kyoto', name: '新大阪〜京都', insertVias: ['shin-osaka', 'kyoto'] },
+          { fromId: 'kyoto', toId: 'shin-osaka', name: '京都〜新大阪', insertVias: ['kyoto', 'shin-osaka'] },
+          { fromId: 'shin-osaka', toId: 'shin-kobe', name: '新大阪〜新神戸', insertVias: ['shin-osaka', 'shin-kobe'] },
+          { fromId: 'shin-kobe', toId: 'shin-osaka', name: '新神戸〜新大阪', insertVias: ['shin-kobe', 'shin-osaka'] }
+        );
+      }
+      if (hasKyushuArea) {
+        insertCandidatePatterns.push(
+          { fromId: 'kokura', toId: 'hakata', name: '小倉〜博多', insertVias: ['kokura', 'hakata'] },
+          { fromId: 'hakata', toId: 'kokura', name: '博多〜小倉', insertVias: ['hakata', 'kokura'] }
+        );
+      }
+      if (hasSendaiArea) {
+        insertCandidatePatterns.push(
+          { fromId: 'sendai', toId: 'shiroishizao', name: '仙台〜白石蔵王', insertVias: ['sendai', 'shiroishizao'] },
+          { fromId: 'shiroishizao', toId: 'sendai', name: '白石蔵王〜仙台', insertVias: ['shiroishizao', 'sendai'] }
+        );
+      }
+      if (hasNiigataArea) {
+        insertCandidatePatterns.push(
+          { fromId: 'niigata', toId: 'tsubamesanjo', name: '新潟〜燕三条', insertVias: ['niigata', 'tsubamesanjo'] },
+          { fromId: 'tsubamesanjo', toId: 'niigata', name: '燕三条〜新潟', insertVias: ['tsubamesanjo', 'niigata'] }
+        );
+      }
 
-    if (hasTokyoArea) {
-      insertCandidatePatterns.push(
-        { fromId: 'tokyo', toId: 'ueno', name: '東京〜上野', insertVias: ['tokyo', 'ueno'] },
-        { fromId: 'ueno', toId: 'tokyo', name: '上野〜東京', insertVias: ['ueno', 'tokyo'] },
-        { fromId: 'ueno', toId: 'tokyo', name: '上野〜東京（東北新幹線）', insertVias: ['nippori', 'ueno', 'tokyo'] },
-        { fromId: 'tokyo', toId: 'ueno', name: '東京〜上野（東北新幹線）', insertVias: ['shinagawa', 'tokyo', 'ueno'] },
-        { fromId: 'shinagawa', toId: 'tokyo', name: '品川〜東京', insertVias: ['shinagawa', 'tokyo'] },
-        { fromId: 'tokyo', toId: 'shinagawa', name: '東京〜品川', insertVias: ['tokyo', 'shinagawa'] },
-        { fromId: 'ueno', toId: 'omiya', name: '上野〜大宮', insertVias: ['ueno', 'omiya'] },
-        { fromId: 'omiya', toId: 'ueno', name: '大宮〜上野', insertVias: ['omiya', 'ueno'] },
-        { fromId: 'shinagawa', toId: 'shin-yokohama', name: '品川〜新横浜', insertVias: ['shinagawa', 'shin-yokohama'] },
-        { fromId: 'shin-yokohama', toId: 'shinagawa', name: '新横浜〜品川', insertVias: ['shin-yokohama', 'shinagawa'] },
-        { fromId: 'tokyo', toId: 'shin-yokohama', name: '東京〜新横浜', insertVias: ['tokyo', 'shin-yokohama'] },
-        { fromId: 'shin-yokohama', toId: 'tokyo', name: '新横浜〜東京', insertVias: ['shin-yokohama', 'tokyo'] }
-      );
-    }
-    if (hasKansaiArea) {
-      insertCandidatePatterns.push(
-        { fromId: 'shin-osaka', toId: 'kyoto', name: '新大阪〜京都', insertVias: ['shin-osaka', 'kyoto'] },
-        { fromId: 'kyoto', toId: 'shin-osaka', name: '京都〜新大阪', insertVias: ['kyoto', 'shin-osaka'] },
-        { fromId: 'shin-osaka', toId: 'shin-kobe', name: '新大阪〜新神戸', insertVias: ['shin-osaka', 'shin-kobe'] },
-        { fromId: 'shin-kobe', toId: 'shin-osaka', name: '新神戸〜新大阪', insertVias: ['shin-kobe', 'shin-osaka'] }
-      );
-    }
-    if (hasKyushuArea) {
-      insertCandidatePatterns.push(
-        { fromId: 'kokura', toId: 'hakata', name: '小倉〜博多', insertVias: ['kokura', 'hakata'] },
-        { fromId: 'hakata', toId: 'kokura', name: '博多〜小倉', insertVias: ['hakata', 'kokura'] }
-      );
-    }
-    if (hasSendaiArea) {
-      insertCandidatePatterns.push(
-        { fromId: 'sendai', toId: 'shiroishizao', name: '仙台〜白石蔵王', insertVias: ['sendai', 'shiroishizao'] },
-        { fromId: 'shiroishizao', toId: 'sendai', name: '白石蔵王〜仙台', insertVias: ['shiroishizao', 'sendai'] }
-      );
-    }
-    if (hasNiigataArea) {
-      insertCandidatePatterns.push(
-        { fromId: 'niigata', toId: 'tsubamesanjo', name: '新潟〜燕三条', insertVias: ['niigata', 'tsubamesanjo'] },
-        { fromId: 'tsubamesanjo', toId: 'niigata', name: '燕三条〜新潟', insertVias: ['tsubamesanjo', 'niigata'] }
-      );
-    }
+      // 全 (pat, pos) 候補を地理的迂回増分（detour）が小さい順に並べてから探索する
+      const patternTasks = [];
+      const fullSequence = [deptId, ...midStops, destId];
 
-    for (const pat of insertCandidatePatterns) {
-      if (options.checkTimeBudget && options.checkTimeBudget()) break;
-      if (deptId === pat.fromId || deptId === pat.toId || destId === pat.fromId || destId === pat.toId) continue;
-      const seg = { fromId: pat.fromId, toId: pat.toId };
-      const insertVias = pat.insertVias;
+      for (const pat of insertCandidatePatterns) {
+        if (deptId === pat.fromId || deptId === pat.toId || destId === pat.fromId || destId === pat.toId) continue;
+        const isSepPat = isSeparateShinkansenBypassPair(pat.fromId, pat.toId);
+        const helperPenalty = pat.insertVias.length > 2 ? 2.0 : 0;
 
-      // 経由駅への挿入位置の最適化:
-      // midStops が空なら [0] のみ、1駅以上なら迂回増分（detour）が小さい上位2箇所を選定
-      let insertPositions = [0];
-      if (midStops.length > 0) {
-        const fullSequence = [deptId, ...midStops, destId];
-        const p1 = stations[pat.fromId];
-        const p2 = stations[pat.toId];
-        const detours = [];
         for (let k = 0; k <= midStops.length; k++) {
+          const rawMid = [...midStops.slice(0, k), ...pat.insertVias, ...midStops.slice(k)];
+          // 隣接重複の統合（例: midStopsに既にomiyaがある場合のueno->omiya）
+          const candMid = rawMid.filter((id, idx) => idx === 0 || id !== rawMid[idx - 1]);
+          // 発着駅との重複や非隣接重複（一筆書き不可）を事前除外
+          if (candMid.some(id => id === deptId || id === destId)) continue;
+          if (new Set(candMid).size !== candMid.length) continue;
+
           const u = fullSequence[k];
           const v = fullSequence[k + 1];
           const stU = stations[u];
           const stV = stations[v];
-          if (stU && stV && p1 && p2) {
-            const detour = calcDistKm(stU, p1) + calcDistKm(p1, p2) + calcDistKm(p2, stV) - calcDistKm(stU, stV);
-            detours.push({ pos: k, detour });
-          } else {
-            detours.push({ pos: k, detour: 9999 });
+          let rawDetour = 9999;
+          if (stU && stV) {
+            const chain = [stU, ...pat.insertVias.map(id => stations[id]), stV];
+            if (chain.every(Boolean)) {
+              let chainDist = 0;
+              for (let c = 0; c < chain.length - 1; c++) {
+                chainDist += calcDistKm(chain[c], chain[c + 1]);
+              }
+              rawDetour = chainDist - calcDistKm(stU, stV);
+            }
           }
+
+          patternTasks.push({
+            pat,
+            candMid,
+            detour: rawDetour,
+            score: rawDetour + helperPenalty + (isSepPat ? 3.0 : 0)
+          });
         }
-        detours.sort((a, b) => a.detour - b.detour);
-        insertPositions = detours.slice(0, 2).map(d => d.pos);
       }
 
-      for (const pos of insertPositions) {
-        const candMid = [...midStops.slice(0, pos), ...insertVias, ...midStops.slice(pos)];
+      // 地理的逸脱が小さい順にソート
+      patternTasks.sort((a, b) => a.score - b.score);
+
+      const seenCandMidKeys = new Set();
+      let evalCount = 0;
+      const MAX_PATTERN2_EVALS = baseRoute.totalKm > 250 ? 4 : 6;
+
+      for (const task of patternTasks) {
+        if (options.checkTimeBudget && options.checkTimeBudget()) break;
+        if (evalCount >= MAX_PATTERN2_EVALS) break;
+
+        const pat = task.pat;
+        const candMid = task.candMid;
+        const seg = { fromId: pat.fromId, toId: pat.toId };
+        const taskKey = `${pat.fromId}-${pat.toId}::${candMid.join(',')}`;
+        if (seenCandMidKeys.has(taskKey)) continue;
+        seenCandMidKeys.add(taskKey);
+        evalCount++;
+
         const bypassRes = cachedSearchFn(deptId, candMid, destId, {
           searchMode: 'oneway',
           useShinkansen: true,
@@ -507,6 +588,7 @@
                 pair: { fromId: pat.fromId, toId: pat.toId, name: pat.name },
                 routeResult: bypassRes,
                 fare: fare,
+                effectiveFare: fare + (isSep ? 870 : 0),
                 isSingleCompany: isSingleCo,
                 isSeparate: isSep
               };
@@ -519,11 +601,6 @@
             }
           }
         }
-      }
-
-      // 理想的バイパスが見つかっていればパターンループも終了
-      if (bypassCandidates.some(isIdealBypass)) {
-        break;
       }
     }
 
@@ -543,10 +620,13 @@
       b.effectiveFare = b.fare + (b.isSeparate ? 870 : 0);
     }
 
-    // ソート: 実質コスト昇順 -> 運賃昇順 -> 同一線扱い優先 -> 営業キロ昇順
+    // ソート: 実質コスト昇順 -> 運賃昇順 -> 元のルートからの営業キロ増分（totalKm - baseRoute.totalKm）昇順 -> 同一線扱い優先
     const sorted = Array.from(uniqueBypasses.values()).sort((a, b) => {
       if (a.effectiveFare !== b.effectiveFare) return a.effectiveFare - b.effectiveFare;
       if (a.fare !== b.fare) return a.fare - b.fare;
+      const aExtraKm = a.routeResult.totalKm - baseRoute.totalKm;
+      const bExtraKm = b.routeResult.totalKm - baseRoute.totalKm;
+      if (Math.abs(aExtraKm - bExtraKm) > 0.05) return aExtraKm - bExtraKm;
       if (a.isSeparate !== b.isSeparate) return a.isSeparate ? 1 : -1;
       if (a.isSingleCompany !== b.isSingleCompany) return a.isSingleCompany ? -1 : 1;
       return a.routeResult.totalKm - b.routeResult.totalKm;
@@ -713,6 +793,7 @@
     const startTime = Date.now();
     const TIME_BUDGET_MS = 1500;
     const checkTimeBudget = () => (Date.now() - startTime) > TIME_BUDGET_MS;
+    const checkPhaseBudget = () => (Date.now() - startTime) > 1050;
 
     // 実キロ程を反映した内部グラフの構築（キャッシュ再利用）
     let internalGraph = null;
@@ -750,6 +831,18 @@
       useShinkansen = true;
     }
 
+    // 終端（隣接駅が1つ以下）駅判定（一筆書きの中継駅に指定された場合は必ず失敗するため即時スキップ）
+    function isDeadEndStation(stId) {
+      const edges = internalGraph.get(stId);
+      if (!edges || edges.length === 0) return true;
+      const distinctNeighbors = new Set();
+      for (const e of edges) {
+        if (e.to !== stId) distinctNeighbors.add(e.to);
+        if (distinctNeighbors.size >= 2) return false;
+      }
+      return distinctNeighbors.size <= 1;
+    }
+
     // メモ化キャッシュ
     const searchCache = new Map();
 
@@ -763,6 +856,16 @@
 
       if (searchCache.has(key)) {
         return searchCache.get(key);
+      }
+
+      // 一筆書きで終端盲腸駅を経由駅（発着以外）に含む場合は確実に重複が発生するため早期失敗
+      if (sMode === 'oneway' && Array.isArray(vias) && vias.length > 0) {
+        const hasDeadEndMid = vias.some(vId => vId !== fromId && vId !== toId && isDeadEndStation(vId));
+        if (hasDeadEndMid) {
+          const failRes = { success: false, isOneWayTrip: false };
+          searchCache.set(key, failRes);
+          return failRes;
+        }
       }
 
       let res = RouteEngine.searchMarsRoute(fromId, vias, toId, {
@@ -852,6 +955,7 @@
           unitFare: fare,
           subtotalFare: fare,
           stopoverStations: [],
+          stopoverTargetIds: [],
           extensionDropStation: null,
           routeResult: res
         });
@@ -867,6 +971,18 @@
 
     if (baselineFare === Infinity) {
       baselineFare = 0;
+    }
+
+    // 基準経路の総営業キロおよび全通過駅集合（routeDeviationKm算出用）
+    const baseTotalKm = baselineTickets.reduce((sum, t) => sum + (t.routeResult ? t.routeResult.totalKm : 0), 0);
+    const baseStationSet = new Set();
+    baselineTickets.forEach(t => {
+      if (t.routeResult && Array.isArray(t.routeResult.allStationIds)) {
+        t.routeResult.allStationIds.forEach(id => baseStationSet.add(id));
+      }
+    });
+    if (baseStationSet.size === 0) {
+      allKeyNodes.forEach(id => baseStationSet.add(id));
     }
 
     const candidatePlans = [];
@@ -890,6 +1006,7 @@
     // 戦略2: 1枚通し一筆書き＋途中下車 ＆ 新幹線1駅組み込み解除
     const oneWayOrders = (cleanVisitIds.length >= 4) ? visitOrders.slice(0, 2) : visitOrders;
     oneWayOrders.forEach(order => {
+      if (checkTimeBudget()) return;
       const res = cachedSearch(deptId, order, destId, { searchMode: 'oneway' });
       if (res && res.success && res.isOneWayTrip && res.fareRules) {
         if (canStopoverAll(res, order, stations)) {
@@ -912,6 +1029,7 @@
                 unitFare: fare,
                 subtotalFare: fare,
                 stopoverStations: stopNames,
+                stopoverTargetIds: order.slice(),
                 extensionDropStation: null,
                 routeResult: res
               }]
@@ -939,6 +1057,7 @@
                 unitFare: bypass.fare,
                 subtotalFare: bypass.fare,
                 stopoverStations: stopNames,
+                stopoverTargetIds: order.slice(),
                 extensionDropStation: null,
                 shinkansenSegments: bypass.routeResult.shinkansenSegments || [],
                 forceShinkansenOnlyInSegments: !!bypass.routeResult.forceShinkansenOnlyInSegments,
@@ -967,7 +1086,7 @@
         ));
 
         if (needsExtension) {
-          const extTargets = findExtensionTargets(internalGraph, deptId, order, finalTarget, stations, lines, { useShinkansen }, cachedSearch, resBase);
+          const extTargets = findExtensionTargets(internalGraph, deptId, order, finalTarget, stations, lines, { useShinkansen, checkTimeBudget }, cachedSearch, resBase);
           for (const ext of extTargets) {
             if (checkTimeBudget()) break;
             const extFare = getTicketPrice(ext.routeResult.fareRules, fareType);
@@ -997,7 +1116,9 @@
                   unitFare: extFare,
                   subtotalFare: extFare,
                   stopoverStations: order.map(id => (stations[id] && stations[id].name) || id),
+                  stopoverTargetIds: [...order, finalTarget],
                   extensionDropStation: dropName,
+                  extensionDropId: finalTarget,
                   routeResult: ext.routeResult,
                   description: `${extName}駅まで購入し、${dropName}駅で下車（前途放棄）`
                 }
@@ -1008,7 +1129,38 @@
       });
     }
 
-    // 戦略5: 最適分割購入（区間DP）
+    // 切符リストの実乗区間逸脱統計を算出するヘルパー
+    function calcTicketsDeviationStats(tickets) {
+      let actualCount = 0;
+      let unmatchedCount = 0;
+      let sumKm = 0;
+      for (const t of tickets) {
+        const r = t.routeResult;
+        if (r && typeof r.totalKm === 'number') {
+          sumKm += r.totalKm;
+        }
+        const allIds = (r && Array.isArray(r.allStationIds)) ? r.allStationIds : [];
+        let actualIds = allIds;
+        if (t.role === 'extension' && allIds.length > 0) {
+          const dropId = t.extensionDropId || Object.keys(stations).find(id => stations[id] && stations[id].name === t.extensionDropStation);
+          if (dropId) {
+            const dropIdx = allIds.indexOf(dropId);
+            if (dropIdx >= 0) {
+              actualIds = allIds.slice(0, dropIdx + 1);
+            }
+          }
+        }
+        actualCount += actualIds.length;
+        for (const stId of actualIds) {
+          if (!baseStationSet.has(stId)) {
+            unmatchedCount++;
+          }
+        }
+      }
+      return { actualCount, unmatchedCount, sumKm };
+    }
+
+    // 戦略5: 最適分割購入（区間DP・達成度3トラック最適探索）
     if (cleanVisitIds.length >= 1 && !checkTimeBudget()) {
       const dpOrders = visitOrders.slice(0, 2);
       dpOrders.forEach(order => {
@@ -1016,85 +1168,88 @@
         const fullStops = [deptId, ...order, ...(destId ? [destId] : [])];
         const m = fullStops.length - 1;
 
-        // DPモード: preferStopover === true のときは「最安優先」と「途中下車優先」の2パス
-        const dpModes = preferStopover ? ['cheapest', 'stopover'] : ['cheapest'];
+        // dp[k][tier]: tier 0=全て途中下車不可, 1=一部途中下車可, 2=全本線切符が途中下車可
+        const createEmptyState = () => ({
+          cost: Infinity,
+          effectiveCost: Infinity,
+          totalKm: 0,
+          unmatchedCount: 0,
+          actualCount: 0,
+          devScore: Infinity,
+          stopoverCount: 0,
+          tickets: []
+        });
+        const dp = Array.from({ length: m + 1 }, () => [createEmptyState(), createEmptyState(), createEmptyState()]);
+        dp[0][2] = {
+          cost: 0,
+          effectiveCost: 0,
+          totalKm: 0,
+          unmatchedCount: 0,
+          actualCount: 0,
+          devScore: 0,
+          stopoverCount: 0,
+          tickets: []
+        };
 
-        dpModes.forEach(dpMode => {
-          if (checkTimeBudget()) return;
+        function isBetterState(newEffCost, newCost, newDevScore, newStopover, newTicketCount, curState) {
+          if (curState.effectiveCost === Infinity) return true;
+          if (newEffCost !== curState.effectiveCost) return newEffCost < curState.effectiveCost;
+          if (newCost !== curState.cost) return newCost < curState.cost;
+          if (Math.abs(newDevScore - curState.devScore) > 0.05) return newDevScore < curState.devScore;
+          if (newStopover !== curState.stopoverCount) return newStopover > curState.stopoverCount;
+          if (newTicketCount !== curState.tickets.length) return newTicketCount < curState.tickets.length;
+          return false;
+        }
 
-          // dp[k]: { cost, effectiveCost, stopoverCount, tickets }
-          const dp = Array.from({ length: m + 1 }, () => ({
-            cost: Infinity,
-            effectiveCost: Infinity,
-            stopoverCount: 0,
-            tickets: []
-          }));
-          dp[0] = { cost: 0, effectiveCost: 0, stopoverCount: 0, tickets: [] };
+        for (let j = 1; j <= m; j++) {
+          if (checkTimeBudget()) break;
+          for (let i = 0; i < j; i++) {
+            const hasPrev = dp[i].some(s => s.effectiveCost < Infinity);
+            if (!hasPrev) continue;
 
-          function isBetter(newEffCost, newStopover, newCost, curDP) {
-            if (curDP.effectiveCost === Infinity) return true;
-            if (dpMode === 'stopover') {
-              // 途中下車優先モード: 途中下車可能切符数が多い方を優先（実質追加コストが許容範囲内なら）
-              if (newStopover > curDP.stopoverCount) {
-                const costDiff = newEffCost - curDP.effectiveCost;
-                if (costDiff <= 1000) return true;
-              }
-              if (newStopover === curDP.stopoverCount) {
-                if (newEffCost < curDP.effectiveCost) return true;
-                if (newEffCost === curDP.effectiveCost && newCost < curDP.cost) return true;
-              }
-              return false;
-            } else {
-              // 最安優先モード: 実質コスト優先、同額なら途中下車数が多い方を優先
-              if (newEffCost < curDP.effectiveCost) return true;
-              if (newEffCost === curDP.effectiveCost && newStopover > curDP.stopoverCount) return true;
-              if (newEffCost === curDP.effectiveCost && newStopover === curDP.stopoverCount && newCost < curDP.cost) return true;
-              return false;
-            }
-          }
+            const s_i = fullStops[i];
+            const s_j = fullStops[j];
+            const mid = fullStops.slice(i + 1, j);
+            const s_i_name = (stations[s_i] && stations[s_i].name) || s_i;
+            const s_j_name = (stations[s_j] && stations[s_j].name) || s_j;
 
-          for (let j = 1; j <= m; j++) {
-            if (checkTimeBudget()) break;
-            for (let i = 0; i < j; i++) {
-              if (dp[i].cost === Infinity) continue;
-              const s_i = fullStops[i];
-              const s_j = fullStops[j];
-              const mid = fullStops.slice(i + 1, j);
-              const s_i_name = (stations[s_i] && stations[s_i].name) || s_i;
-              const s_j_name = (stations[s_j] && stations[s_j].name) || s_j;
+            // この区間 (i -> j) の切符候補リスト
+            const legCandidates = [];
 
-              // この区間 (i -> j) の切符候補リスト
-              const legCandidates = [];
+            if (j === i + 1) {
+              // 単一区間 (j === i + 1)
+              const res = cachedSearch(s_i, [], s_j, { searchMode: 'shortest' });
+              if (res && res.success && res.fareRules) {
+                const fare = getTicketPrice(res.fareRules, fareType);
+                const isStopover = !!res.fareRules.stopoverAllowed;
+                const isSuburban = (res.fareRules.isSuburbanOnly === true);
 
-              if (j === i + 1) {
-                // 単一区間 (j === i + 1)
-                const res = cachedSearch(s_i, [], s_j, { searchMode: 'shortest' });
-                if (res && res.success && res.fareRules) {
-                  const fare = getTicketPrice(res.fareRules, fareType);
-                  const isStopover = !!res.fareRules.stopoverAllowed;
-                  const isSuburban = (res.fareRules.isSuburbanOnly === true);
+                legCandidates.push({
+                  tickets: [{
+                    role: 'split',
+                    label: `乗車券（${s_i_name} → ${s_j_name}）`,
+                    quantity: 1,
+                    unitFare: fare,
+                    subtotalFare: fare,
+                    stopoverStations: [],
+                    stopoverTargetIds: [],
+                    extensionDropStation: null,
+                    routeResult: res
+                  }],
+                  cost: fare,
+                  effectiveCost: fare,
+                  stopoverCount: isStopover ? 1 : 0,
+                  nonStopoverCount: isStopover ? 0 : 1
+                });
 
-                  legCandidates.push({
-                    tickets: [{
-                      role: 'split',
-                      label: `乗車券（${s_i_name} → ${s_j_name}）`,
-                      quantity: 1,
-                      unitFare: fare,
-                      subtotalFare: fare,
-                      stopoverStations: [],
-                      extensionDropStation: null,
-                      routeResult: res
-                    }],
-                    cost: fare,
-                    effectiveCost: fare,
-                    stopoverCount: isStopover ? 1 : 0
-                  });
-
-                  // 3-1: 単一区間での近郊区間解除バイパス試行
-                  if (isSuburban && res.totalKm >= 95) {
-                    const bypass = trySuburbanBypassWithShinkansen(s_i, [], s_j, res, stations, cachedSearch, { fareType, checkTimeBudget });
-                    if (bypass && bypass.routeResult && bypass.routeResult.fareRules) {
+                // 途中下車不可区間のアップグレード（新幹線1区間組み込み & 延長先買い）
+                if (!isStopover) {
+                  // 1. 新幹線1区間組み込み（totalKm >= 95 && isSuburbanOnly）
+                  if (isSuburban && res.totalKm >= 95 && !checkTimeBudget()) {
+                    const bypasses = findSuburbanBypassesWithShinkansen(s_i, [], s_j, res, stations, cachedSearch, { fareType, checkTimeBudget });
+                    for (const bypass of bypasses) {
                       const bpRes = bypass.routeResult;
+                      if (!bpRes || !bpRes.fareRules) continue;
                       const bpFare = getTicketPrice(bpRes.fareRules, fareType);
                       const isSep = bypass.isSeparate || isSeparateShinkansenBypassPair(bypass.pair.fromId, bypass.pair.toId);
                       const effBpFare = isSep ? (bpFare + 870) : bpFare;
@@ -1107,6 +1262,7 @@
                         unitFare: bpFare,
                         subtotalFare: bpFare,
                         stopoverStations: [],
+                        stopoverTargetIds: [],
                         extensionDropStation: null,
                         shinkansenSegments: bpRes.shinkansenSegments || [],
                         forceShinkansenOnlyInSegments: !!bpRes.forceShinkansenOnlyInSegments,
@@ -1116,192 +1272,288 @@
                         description: bpDetails ? bpDetails.description : ''
                       };
 
-                      // 特急券不要の同一線扱いで同額以下なら無条件採用候補
                       const isIdealUpgrade = (!isSep && bpFare <= fare);
-                      // preferStopover時は少額追加（+500以内、または特急券ありでも現実的範囲内）も評価
-                      const isAcceptableUpgrade = preferStopover && (!isSep ? (bpFare - fare <= 500) : (effBpFare - fare <= 1500));
-
-                      if (isIdealUpgrade || isAcceptableUpgrade) {
+                      if (isIdealUpgrade || preferStopover) {
                         legCandidates.push({
                           tickets: [bpTicket],
                           cost: bpFare,
                           effectiveCost: effBpFare,
-                          stopoverCount: 1
+                          stopoverCount: 1,
+                          nonStopoverCount: 0
                         });
                       }
                     }
+                  }
 
-                    // 1駅先買い延長（findExtensionTargets）
-                    if (preferStopover) {
-                      const extTargets = findExtensionTargets(s_j, stations);
-                      for (const extSt of extTargets) {
-                        const rExt = cachedSearch(s_i, [], extSt.id, { searchMode: 'shortest' });
-                        if (rExt && rExt.success && rExt.fareRules && rExt.fareRules.stopoverAllowed === true) {
-                          const extFare = getTicketPrice(rExt.fareRules, fareType);
-                          if (extFare - fare <= 500) {
-                            const extTicket = {
-                              role: 'extension',
-                              label: `乗車券（${s_i_name} → ${extSt.name}・途中下車）`,
-                              quantity: 1,
-                              unitFare: extFare,
-                              subtotalFare: extFare,
-                              stopoverStations: [],
-                              extensionDropStation: s_j_name,
-                              routeResult: rExt,
-                              description: `${s_j_name}駅で下車（前途放棄）`
-                            };
-                            legCandidates.push({
-                              tickets: [extTicket],
-                              cost: extFare,
-                              effectiveCost: extFare,
-                              stopoverCount: 1
-                            });
-                          }
-                        }
-                      }
+                  // 2. 最寄り境界外／101km超え駅までの延長先買い（preferStopover時）
+                  if (preferStopover && !checkTimeBudget()) {
+                    const extTargets = findExtensionTargets(internalGraph, s_i, [], s_j, stations, lines, { useShinkansen, checkTimeBudget }, cachedSearch, res);
+                    for (const ext of extTargets) {
+                      const extFare = getTicketPrice(ext.routeResult.fareRules, fareType);
+                      if (extFare === Infinity) continue;
+                      const extTicket = {
+                        role: 'extension',
+                        label: `乗車券（${s_i_name} → ${ext.name}・延長購入）`,
+                        quantity: 1,
+                        unitFare: extFare,
+                        subtotalFare: extFare,
+                        stopoverStations: [],
+                        stopoverTargetIds: [s_j],
+                        extensionDropStation: s_j_name,
+                        extensionDropId: s_j,
+                        routeResult: ext.routeResult,
+                        description: `${ext.name}駅まで購入し、${s_j_name}駅で下車（前途放棄）`
+                      };
+                      legCandidates.push({
+                        tickets: [extTicket],
+                        cost: extFare,
+                        effectiveCost: extFare,
+                        stopoverCount: 1,
+                        nonStopoverCount: 0
+                      });
                     }
-                  }
-
-                  // 会社境界駅での2分割チェック
-                  if (res.totalKm >= 80 && res.allStationIds && res.allStationIds.length > 2) {
-                    const intermediateIds = res.allStationIds.slice(1, -1);
-                    for (const midId of intermediateIds) {
-                      const midSt = stations[midId];
-                      if (midSt && COMPANY_BORDER_STATION_NAMES.has(midSt.name)) {
-                        const r1 = cachedSearch(s_i, [], midId, { searchMode: 'shortest' });
-                        const r2 = cachedSearch(midId, [], s_j, { searchMode: 'shortest' });
-                        if (r1 && r1.success && r2 && r2.success) {
-                          const f1 = getTicketPrice(r1.fareRules, fareType);
-                          const f2 = getTicketPrice(r2.fareRules, fareType);
-                          const splitTotal = f1 + f2;
-                          if (splitTotal <= fare) {
-                            const stCount = (r1.fareRules.stopoverAllowed ? 1 : 0) + (r2.fareRules.stopoverAllowed ? 1 : 0);
-                            legCandidates.push({
-                              tickets: [
-                                {
-                                  role: 'split',
-                                  label: `乗車券（${s_i_name} → ${midSt.name}）`,
-                                  quantity: 1,
-                                  unitFare: f1,
-                                  subtotalFare: f1,
-                                  stopoverStations: [],
-                                  extensionDropStation: null,
-                                  routeResult: r1
-                                },
-                                {
-                                  role: 'split',
-                                  label: `乗車券（${midSt.name} → ${s_j_name}）`,
-                                  quantity: 1,
-                                  unitFare: f2,
-                                  subtotalFare: f2,
-                                  stopoverStations: [],
-                                  extensionDropStation: null,
-                                  routeResult: r2
-                                }
-                              ],
-                              cost: splitTotal,
-                              effectiveCost: splitTotal,
-                              stopoverCount: stCount
-                            });
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              } else if (j - i === 2 || j - i === 3) {
-                // 複数駅まとめ区間 (j - i === 2 || j - i === 3)
-                let res = cachedSearch(s_i, mid, s_j, { searchMode: 'oneway' });
-                let isBypassed = false;
-                let bypassDetails = null;
-                if (res && res.success && res.fareRules && res.fareRules.isSuburbanOnly === true && res.totalKm >= 90) {
-                  const bypass = trySuburbanBypassWithShinkansen(s_i, mid, s_j, res, stations, cachedSearch, { fareType, checkTimeBudget });
-                  if (bypass) {
-                    res = bypass.routeResult;
-                    isBypassed = true;
-                    bypassDetails = getShinkansenBypassDetails(bypass.pair.fromId, bypass.pair.toId, bypass.pair.name, res.fareRules.validityDays, stations);
-                  }
-                }
-                if (res && res.success && res.isOneWayTrip && res.fareRules) {
-                  if (canStopoverAll(res, mid, stations)) {
-                    const fare = getTicketPrice(res.fareRules, fareType);
-                    const isSep = isBypassed && (bypassDetails?.isSeparate || isSeparateShinkansenBypassPair(bypassDetails?.pair?.fromId, bypassDetails?.pair?.toId));
-                    const effFare = isSep ? (fare + 870) : fare;
-                    const stopNames = mid.map(id => (stations[id] && stations[id].name) || id);
-                    const isStopover = !!res.fareRules.stopoverAllowed;
-
-                    const multiTicket = {
-                      role: 'main',
-                      label: isBypassed
-                        ? `乗車券（${s_i_name} → ${s_j_name}・新幹線経由途中下車）`
-                        : `乗車券（${s_i_name} → ${s_j_name}・途中下車）`,
-                      quantity: 1,
-                      unitFare: fare,
-                      subtotalFare: fare,
-                      stopoverStations: stopNames,
-                      extensionDropStation: null,
-                      shinkansenSegments: res.shinkansenSegments || [],
-                      forceShinkansenOnlyInSegments: !!res.forceShinkansenOnlyInSegments,
-                      viaIds: res.viaIds || mid,
-                      routeResult: res,
-                      bypassDetails: bypassDetails,
-                      description: (isBypassed && bypassDetails) ? bypassDetails.description : ''
-                    };
-
-                    legCandidates.push({
-                      tickets: [multiTicket],
-                      cost: fare,
-                      effectiveCost: effFare,
-                      stopoverCount: isStopover ? 1 : 0
-                    });
                   }
                 }
               }
 
-              // 遷移候補で dp[j] を更新
-              for (const cand of legCandidates) {
-                const newCost = dp[i].cost + cand.cost;
-                const newEffCost = dp[i].effectiveCost + cand.effectiveCost;
-                const newStopover = dp[i].stopoverCount + cand.stopoverCount;
-                if (isBetter(newEffCost, newStopover, newCost, dp[j])) {
-                  dp[j] = {
+              // 会社境界駅での2分割チェック
+              if (res && res.success && res.totalKm >= 80 && res.allStationIds && res.allStationIds.length > 2) {
+                const origFare = getTicketPrice(res.fareRules, fareType);
+                const intermediateIds = res.allStationIds.slice(1, -1);
+                for (const midId of intermediateIds) {
+                  const midSt = stations[midId];
+                  if (midSt && COMPANY_BORDER_STATION_NAMES.has(midSt.name)) {
+                    const r1 = cachedSearch(s_i, [], midId, { searchMode: 'shortest' });
+                    const r2 = cachedSearch(midId, [], s_j, { searchMode: 'shortest' });
+                    if (r1 && r1.success && r2 && r2.success) {
+                      const f1 = getTicketPrice(r1.fareRules, fareType);
+                      const f2 = getTicketPrice(r2.fareRules, fareType);
+                      const splitTotal = f1 + f2;
+                      if (splitTotal <= origFare) {
+                        const s1Ok = !!r1.fareRules.stopoverAllowed;
+                        const s2Ok = !!r2.fareRules.stopoverAllowed;
+                        const stCount = (s1Ok ? 1 : 0) + (s2Ok ? 1 : 0);
+                        legCandidates.push({
+                          tickets: [
+                            {
+                              role: 'split',
+                              label: `乗車券（${s_i_name} → ${midSt.name}）`,
+                              quantity: 1,
+                              unitFare: f1,
+                              subtotalFare: f1,
+                              stopoverStations: [],
+                              stopoverTargetIds: [],
+                              extensionDropStation: null,
+                              routeResult: r1
+                            },
+                            {
+                              role: 'split',
+                              label: `乗車券（${midSt.name} → ${s_j_name}）`,
+                              quantity: 1,
+                              unitFare: f2,
+                              subtotalFare: f2,
+                              stopoverStations: [],
+                              stopoverTargetIds: [],
+                              extensionDropStation: null,
+                              routeResult: r2
+                            }
+                          ],
+                          cost: splitTotal,
+                          effectiveCost: splitTotal,
+                          stopoverCount: stCount,
+                          nonStopoverCount: 2 - stCount
+                        });
+                      }
+                    }
+                  }
+                }
+              }
+            } else if (j - i === 2 || j - i === 3) {
+              // 複数駅まとめ区間 (j - i === 2 || j - i === 3)
+              const baseRes = cachedSearch(s_i, mid, s_j, { searchMode: 'oneway' });
+              if (baseRes && baseRes.success && baseRes.isOneWayTrip && baseRes.fareRules) {
+                const stopNames = mid.map(id => (stations[id] && stations[id].name) || id);
+                const baseIsStopover = !!baseRes.fareRules.stopoverAllowed;
+
+                if (canStopoverAll(baseRes, mid, stations)) {
+                  const fare = getTicketPrice(baseRes.fareRules, fareType);
+                  const multiTicket = {
+                    role: 'main',
+                    label: `乗車券（${s_i_name} → ${s_j_name}・途中下車）`,
+                    quantity: 1,
+                    unitFare: fare,
+                    subtotalFare: fare,
+                    stopoverStations: stopNames,
+                    stopoverTargetIds: mid.slice(),
+                    extensionDropStation: null,
+                    shinkansenSegments: baseRes.shinkansenSegments || [],
+                    forceShinkansenOnlyInSegments: !!baseRes.forceShinkansenOnlyInSegments,
+                    viaIds: baseRes.viaIds || mid,
+                    routeResult: baseRes,
+                    bypassDetails: null,
+                    description: ''
+                  };
+                  legCandidates.push({
+                    tickets: [multiTicket],
+                    cost: fare,
+                    effectiveCost: fare,
+                    stopoverCount: baseIsStopover ? 1 : 0,
+                    nonStopoverCount: baseIsStopover ? 0 : 1
+                  });
+                }
+
+                // 通常ルートが途中下車不可の場合のアップグレード（新幹線バイパス & 延長先買い）
+                if (!baseIsStopover) {
+                  // 1. 新幹線1区間組み込み（totalKm >= 95 && isSuburbanOnly）
+                  if (baseRes.fareRules.isSuburbanOnly === true && baseRes.totalKm >= 95 && !checkTimeBudget()) {
+                    const bypasses = findSuburbanBypassesWithShinkansen(s_i, mid, s_j, baseRes, stations, cachedSearch, { fareType, checkTimeBudget });
+                    for (const bypass of bypasses) {
+                      const bpRes = bypass.routeResult;
+                      if (!bpRes || !bpRes.fareRules || !canStopoverAll(bpRes, mid, stations)) continue;
+                      const bpFare = getTicketPrice(bpRes.fareRules, fareType);
+                      const isSep = bypass.isSeparate || isSeparateShinkansenBypassPair(bypass.pair.fromId, bypass.pair.toId);
+                      const effBpFare = isSep ? (bpFare + 870) : bpFare;
+                      const bpDetails = getShinkansenBypassDetails(bypass.pair.fromId, bypass.pair.toId, bypass.pair.name, bpRes.fareRules.validityDays, stations);
+
+                      const multiTicket = {
+                        role: 'main',
+                        label: `乗車券（${s_i_name} → ${s_j_name}・新幹線経由途中下車）`,
+                        quantity: 1,
+                        unitFare: bpFare,
+                        subtotalFare: bpFare,
+                        stopoverStations: stopNames,
+                        stopoverTargetIds: mid.slice(),
+                        extensionDropStation: null,
+                        shinkansenSegments: bpRes.shinkansenSegments || [],
+                        forceShinkansenOnlyInSegments: !!bpRes.forceShinkansenOnlyInSegments,
+                        viaIds: bpRes.viaIds || mid,
+                        routeResult: bpRes,
+                        bypassDetails: bpDetails,
+                        description: bpDetails ? bpDetails.description : ''
+                      };
+
+                      legCandidates.push({
+                        tickets: [multiTicket],
+                        cost: bpFare,
+                        effectiveCost: effBpFare,
+                        stopoverCount: 1,
+                        nonStopoverCount: 0
+                      });
+                    }
+                  }
+
+                  // 2. 最寄り境界外／101km超え駅までの延長先買い（preferStopover時）
+                  if (preferStopover && !checkTimeBudget()) {
+                    const extTargets = findExtensionTargets(internalGraph, s_i, mid, s_j, stations, lines, { useShinkansen, checkTimeBudget }, cachedSearch, baseRes);
+                    for (const ext of extTargets) {
+                      const extFare = getTicketPrice(ext.routeResult.fareRules, fareType);
+                      if (extFare === Infinity) continue;
+                      const extTicket = {
+                        role: 'extension',
+                        label: `乗車券（${s_i_name} → ${ext.name}・延長購入）`,
+                        quantity: 1,
+                        unitFare: extFare,
+                        subtotalFare: extFare,
+                        stopoverStations: stopNames,
+                        stopoverTargetIds: [...mid, s_j],
+                        extensionDropStation: s_j_name,
+                        extensionDropId: s_j,
+                        routeResult: ext.routeResult,
+                        description: `${ext.name}駅まで購入し、${s_j_name}駅で下車（前途放棄）`
+                      };
+                      legCandidates.push({
+                        tickets: [extTicket],
+                        cost: extFare,
+                        effectiveCost: extFare,
+                        stopoverCount: 1,
+                        nonStopoverCount: 0
+                      });
+                    }
+                  }
+                }
+              }
+            }
+
+            // 遷移候補で dp[j][newTier] を更新
+            for (const cand of legCandidates) {
+              const candTier = (cand.nonStopoverCount === 0 && cand.tickets.length > 0)
+                ? 2
+                : (cand.stopoverCount > 0 ? 1 : 0);
+              const candStats = calcTicketsDeviationStats(cand.tickets);
+
+              for (let prevTier = 0; prevTier <= 2; prevTier++) {
+                const prevState = dp[i][prevTier];
+                if (prevState.effectiveCost === Infinity) continue;
+
+                let newTier = 1;
+                if (i === 0) {
+                  newTier = candTier;
+                } else if (prevTier === 2 && candTier === 2) {
+                  newTier = 2;
+                } else if (prevTier === 0 && candTier === 0) {
+                  newTier = 0;
+                }
+
+                const newCost = prevState.cost + cand.cost;
+                const newEffCost = prevState.effectiveCost + cand.effectiveCost;
+                const newTotalKm = prevState.totalKm + candStats.sumKm;
+                const newUnmatched = prevState.unmatchedCount + candStats.unmatchedCount;
+                const newActual = prevState.actualCount + candStats.actualCount;
+                const newRatio = newActual > 0 ? (newUnmatched / newActual) : 0;
+                const newDevScore = Math.max(0, newTotalKm - baseTotalKm) + newRatio * 50;
+                const newStopover = prevState.stopoverCount + cand.stopoverCount;
+                const newTicketCount = prevState.tickets.length + cand.tickets.length;
+
+                if (isBetterState(newEffCost, newCost, newDevScore, newStopover, newTicketCount, dp[j][newTier])) {
+                  dp[j][newTier] = {
                     cost: newCost,
                     effectiveCost: newEffCost,
+                    totalKm: newTotalKm,
+                    unmatchedCount: newUnmatched,
+                    actualCount: newActual,
+                    devScore: newDevScore,
                     stopoverCount: newStopover,
-                    tickets: [...dp[i].tickets, ...cand.tickets]
+                    tickets: [...prevState.tickets, ...cand.tickets]
                   };
                 }
               }
             }
           }
+        }
 
-          if (dp[m].cost < Infinity && dp[m].tickets.length > 0) {
-            const totalKm = dp[m].tickets.reduce((sum, t) => sum + (t.routeResult ? t.routeResult.totalKm : 0), 0);
-            const hasStopover = dp[m].tickets.some(t => t.stopoverStations && t.stopoverStations.length > 0);
-            const bypassTicket = dp[m].tickets.find(t => t.bypassDetails);
-            const tags = dp[m].tickets.length === 1 ? ['一筆書き＋途中下車'] : (hasStopover ? ['一筆書き＋途中下車', '分割購入'] : ['最適分割購入']);
+        // 各達成度トラック（2, 1, 0）の最適解を候補プランに追加
+        const tiersToEmit = preferStopover ? [2, 1, 0] : [0, 1, 2];
+        for (const tier of tiersToEmit) {
+          const finalState = dp[m][tier];
+          if (finalState.cost < Infinity && finalState.tickets.length > 0) {
+            const totalKm = finalState.tickets.reduce((sum, t) => sum + (t.routeResult ? t.routeResult.totalKm : 0), 0);
+            const hasStopover = finalState.tickets.some(t => t.stopoverStations && t.stopoverStations.length > 0) || tier >= 1;
+            const bypassTicket = finalState.tickets.find(t => t.bypassDetails);
+            const tags = finalState.tickets.length === 1
+              ? ['一筆書き＋途中下車']
+              : (hasStopover ? ['一筆書き＋途中下車', '分割購入'] : ['最適分割購入']);
             if (bypassTicket && bypassTicket.bypassDetails) {
               tags.unshift(bypassTicket.bypassDetails.tag);
-            } else if (dp[m].tickets.some(t => t.shinkansenSegments && t.shinkansenSegments.length > 0)) {
+            } else if (finalState.tickets.some(t => t.shinkansenSegments && t.shinkansenSegments.length > 0)) {
               tags.unshift('新幹線1区間組み込み（近郊区間脱出）');
             }
 
             candidatePlans.push({
-              title: `最適分割購入（${dp[m].tickets.length}枚構成）`,
+              title: `最適分割購入（${finalState.tickets.length}枚構成）`,
               strategyTags: tags,
-              totalFare: dp[m].cost,
+              totalFare: finalState.cost,
               totalKm: Math.round(totalKm * 10) / 10,
-              ticketCount: dp[m].tickets.length,
+              ticketCount: finalState.tickets.length,
               summaryNote: '',
-              tickets: dp[m].tickets
+              tickets: finalState.tickets
             });
           }
-        });
+        }
       });
     }
 
     // 戦略3: 本線一筆書き ＋ 分岐駅からの「別途往復（ヒゲ分離）」戦略
-    if (cleanVisitIds.length >= 1 && !checkTimeBudget()) {
+    if (cleanVisitIds.length >= 1 && !checkPhaseBudget()) {
       const junctionMap = new Map();
       cleanVisitIds.forEach(vId => {
         const vSt = stations[vId];
@@ -1315,7 +1567,7 @@
       const evaluatedBranchSets = new Set();
       const branchOrders = visitOrders.slice(0, 2);
       branchOrders.forEach(order => {
-        if (checkTimeBudget()) return;
+        if (checkPhaseBudget()) return;
         // 1駅のみの往復（例: 東京発・行きたい駅 ['京都']・returnToStart: true）の場合のジャンクション大回り
         if (order.length === 1 && returnToStart) {
           const vId = order[0];
@@ -1384,6 +1636,7 @@
                         unitFare: mainFare,
                         subtotalFare: mainFare,
                         stopoverStations: [jName],
+                        stopoverTargetIds: [j.id],
                         extensionDropStation: null,
                         shinkansenSegments: resMain.shinkansenSegments || [],
                         forceShinkansenOnlyInSegments: !!resMain.forceShinkansenOnlyInSegments,
@@ -1414,7 +1667,7 @@
         const hasDirectOneWay = (directOneWayRes && directOneWayRes.success && directOneWayRes.isOneWayTrip);
 
         for (let i = 0; i < order.length; i++) {
-          if (checkTimeBudget()) break;
+          if (checkPhaseBudget()) break;
           const vId = order[i];
           const vSt = stations[vId];
           const isStubStation = vSt && vSt.lines && vSt.lines.length <= 1;
@@ -1423,7 +1676,7 @@
           let bypassFoundForStation = false;
           const juncs = junctionMap.get(vId) || [];
           for (const j of juncs) {
-            if (checkTimeBudget()) break;
+            if (checkPhaseBudget()) break;
             const mainStops = [...order];
             mainStops[i] = j.id;
 
@@ -1505,6 +1758,7 @@
                           unitFare: mainFare,
                           subtotalFare: mainFare,
                           stopoverStations: stopoverNames,
+                          stopoverTargetIds: mainStops.slice(),
                           extensionDropStation: null,
                           shinkansenSegments: curMain.shinkansenSegments || [],
                           forceShinkansenOnlyInSegments: !!curMain.forceShinkansenOnlyInSegments,
@@ -1533,12 +1787,8 @@
       });
     }
 
-    // プランの属性評価・正規化シグネチャによる重複排除
-    const uniquePlansMap = new Map();
-    candidatePlans.forEach(p => {
-      if (p.totalFare === Infinity) return;
-      
-      // 別途特急券が必要な完全別線新幹線バイパスが含まれているか判定
+    // プラン属性（effectiveFare, stopoverTier, routeDeviationKm 等）の算出共通ヘルパー
+    function evaluatePlanMetrics(p) {
       let requiresExpressTicket = false;
       if (p.tickets && p.tickets.length > 0) {
         for (const t of p.tickets) {
@@ -1552,7 +1802,6 @@
       p.requiresExpressTicket = requiresExpressTicket;
       p.effectiveFare = requiresExpressTicket ? (p.totalFare + 870) : p.totalFare;
 
-      // 途中下車関連の属性算出 (3-3)
       const isTicketStopoverAllowed = (t) => {
         if (t.stopoverAllowed !== undefined) return !!t.stopoverAllowed;
         if (t.routeResult && t.routeResult.fareRules) return !!t.routeResult.fareRules.stopoverAllowed;
@@ -1563,8 +1812,34 @@
       const mainTickets = p.tickets.filter(t => t.role !== 'branch-roundtrip');
       p.mainTicketCount = mainTickets.length;
       p.allMainTicketsStopover = (p.mainTicketCount > 0 && mainTickets.every(isTicketStopoverAllowed));
-      p.isStopoverFriendly = p.allMainTicketsStopover || (p.mainTicketCount === 1 && p.stopoverTicketCount >= 1);
+
+      const allMainCanStopover = p.allMainTicketsStopover && mainTickets.every(t => {
+        if (!t.routeResult) return false;
+        const targetIds = Array.isArray(t.stopoverTargetIds) ? t.stopoverTargetIds : [];
+        return canStopoverAll(t.routeResult, targetIds, stations);
+      });
+
+      if (p.allMainTicketsStopover && allMainCanStopover) {
+        p.stopoverTier = 2;
+      } else if (p.stopoverTicketCount >= 1) {
+        p.stopoverTier = 1;
+      } else {
+        p.stopoverTier = 0;
+      }
+      p.isStopoverFriendly = (p.stopoverTier >= 1);
+
+      const devStats = calcTicketsDeviationStats(p.tickets);
+      const actualUnmatchedRatio = devStats.actualCount > 0 ? (devStats.unmatchedCount / devStats.actualCount) : 0;
+      const extraKm = Math.max(0, p.totalKm - baseTotalKm);
+      p.routeDeviationKm = Math.round((extraKm + actualUnmatchedRatio * 50) * 10) / 10;
       p.diffFromBaseline = p.totalFare - baselineFare;
+    }
+
+    // プランの属性評価・正規化シグネチャによる重複排除
+    const uniquePlansMap = new Map();
+    candidatePlans.forEach(p => {
+      if (p.totalFare === Infinity) return;
+      evaluatePlanMetrics(p);
 
       // 正規化シグネチャ
       const ticketSig = p.tickets.map(t => {
@@ -1595,18 +1870,13 @@
       p.isBaseline = !!p.isBaseline;
     });
 
-    // ソート順の制御 (3-3)
+    // ソート順の制御
     let sortedPlans = [];
     if (preferStopover) {
-      // 途中下車優先モード
+      // 途中下車優先モード（金額足切り廃止・stopoverTier降順最優先）
       sortedPlans = allUniquePlans.slice().sort((a, b) => {
-        const aReasonable = isReasonableStopoverUpgrade(a, baselineFare);
-        const bReasonable = isReasonableStopoverUpgrade(b, baselineFare);
-        if (aReasonable !== bReasonable) {
-          return aReasonable ? -1 : 1;
-        }
-        if (a.allMainTicketsStopover !== b.allMainTicketsStopover) {
-          return a.allMainTicketsStopover ? -1 : 1;
+        if (b.stopoverTier !== a.stopoverTier) {
+          return b.stopoverTier - a.stopoverTier;
         }
         if (a.effectiveFare !== b.effectiveFare) {
           return a.effectiveFare - b.effectiveFare;
@@ -1614,24 +1884,29 @@
         if (a.totalFare !== b.totalFare) {
           return a.totalFare - b.totalFare;
         }
-        if (a.stopoverTicketCount !== b.stopoverTicketCount) {
+        if (a.routeDeviationKm !== b.routeDeviationKm) {
+          return a.routeDeviationKm - b.routeDeviationKm;
+        }
+        if (b.stopoverTicketCount !== a.stopoverTicketCount) {
           return b.stopoverTicketCount - a.stopoverTicketCount;
         }
-        if (a.ticketCount !== b.ticketCount) return a.ticketCount - b.ticketCount;
+        if (a.ticketCount !== b.ticketCount) {
+          return a.ticketCount - b.ticketCount;
+        }
         return a.totalKm - b.totalKm;
       });
 
-      // ユーザー比較のため、実質最安（または絶対最安）プランが上位3案に含まれていない場合は3案目に保持する
+      // ユーザー比較のため、通常最安プラン（isEffectiveCheapest / isBaseline）が上位3案に含まれない場合は最終枠に保持
       const absoluteCheapestPlan = allUniquePlans.slice().sort((a, b) => {
         if (a.effectiveFare !== b.effectiveFare) return a.effectiveFare - b.effectiveFare;
-        return a.totalFare - b.totalFare;
+        if (a.totalFare !== b.totalFare) return a.totalFare - b.totalFare;
+        if (a.isBaseline !== b.isBaseline) return a.isBaseline ? -1 : 1;
+        return a.routeDeviationKm - b.routeDeviationKm;
       })[0];
-      if (absoluteCheapestPlan && sortedPlans.length > 0) {
+      if (absoluteCheapestPlan && sortedPlans.length >= maxPlans && maxPlans >= 2) {
         const top3 = sortedPlans.slice(0, maxPlans);
-        if (!top3.some(p => p.totalFare === absoluteCheapestPlan.totalFare && p.effectiveFare === absoluteCheapestPlan.effectiveFare)) {
-          if (sortedPlans.length >= maxPlans) {
-            sortedPlans[maxPlans - 1] = absoluteCheapestPlan;
-          }
+        if (!top3.some(p => p.isEffectiveCheapest || p.isBaseline || (p.totalFare === absoluteCheapestPlan.totalFare && p.effectiveFare === absoluteCheapestPlan.effectiveFare))) {
+          sortedPlans[maxPlans - 1] = absoluteCheapestPlan;
         }
       }
     } else {
@@ -1701,7 +1976,7 @@
             });
 
             // 不自然な多乗換大回りの整理（乗換ペナルティ 2.5km相当 で同額以下・乗換数減少なら置き換え）
-            if (fullRes && fullRes.success && fullRes.sections && fullRes.sections.length >= 3) {
+            if (fullRes && fullRes.success && fullRes.sections && fullRes.sections.length >= 3 && (Date.now() - startTime) < 800) {
               const cleanRes = RouteEngine.searchMarsRoute(r.deptId, vias, r.destId, {
                 searchMode: r.isOneWayTrip ? 'oneway' : 'shortest',
                 useShinkansen: ticketHasSh,
@@ -1714,7 +1989,8 @@
                 const isOneWayOk = !r.isOneWayTrip || cleanRes.isOneWayTrip;
                 const origStopover = (r.fareRules && r.fareRules.stopoverAllowed === true);
                 const cleanStopover = (cleanRes.fareRules && cleanRes.fareRules.stopoverAllowed === true);
-                const stopoverOk = !origStopover || (cleanStopover && canStopoverAll(cleanRes, vias, stations));
+                const stopoverTargets = Array.isArray(ticket.stopoverTargetIds) ? ticket.stopoverTargetIds : vias;
+                const stopoverOk = !origStopover || (cleanStopover && canStopoverAll(cleanRes, stopoverTargets, stations));
                 const cleanFare = getTicketPrice(cleanRes.fareRules, fareType);
                 const fareOk = cleanFare <= ticket.unitFare;
                 const transferReduced = cleanRes.sections.length < fullRes.sections.length;
@@ -1752,11 +2028,7 @@
       // 再集計
       plan.totalKm = Math.round(plan.tickets.reduce((sum, t) => sum + (t.routeResult ? t.routeResult.totalKm : 0), 0) * 10) / 10;
       plan.totalFare = plan.tickets.reduce((sum, t) => sum + (t.subtotalFare || t.unitFare || 0), 0);
-      plan.stopoverTicketCount = plan.tickets.filter(t => t.stopoverAllowed === true).length;
-      const mTickets = plan.tickets.filter(t => t.role !== 'branch-roundtrip');
-      plan.mainTicketCount = mTickets.length;
-      plan.allMainTicketsStopover = (mTickets.length > 0 && mTickets.every(t => t.stopoverAllowed === true));
-      plan.isStopoverFriendly = plan.allMainTicketsStopover || (mTickets.length === 1 && plan.stopoverTicketCount >= 1);
+      evaluatePlanMetrics(plan);
     });
 
     const cheapestIsBaseline = (cheapestFare === baselineFare);

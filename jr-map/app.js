@@ -17,7 +17,9 @@
     selectedLineId: null,
     selectedStationId: null,
     currentPreset: 'kanto',
-    placedStationBoxes: []
+    placedStationBoxes: [],
+    showSuburbanLayer: false,
+    showCityZonesLayer: false
   };
 
   // プリセット座標 (MapLibre GL JS: [lng, lat])
@@ -102,6 +104,8 @@
   const linePolylines = new Map(); // 互換性用
   const stationMarkers = new Map(); // 互換性用
   let hoverPopup = null;
+  let cachedSuburbanGeoJSON = null;
+  let cachedCityZonesGeoJSON = null;
 
   // =======================================================
   // 1. 初期化
@@ -778,6 +782,33 @@
     ...STATION_LABEL_LAYERS
   ];
 
+  const ZONE_OVERLAY_HOVER_LAYERS = [
+    'city-zones-center-dots',
+    'city-zones-border-dots',
+    'suburban-border-dots'
+  ];
+
+  function getZoneOverlayTooltipAtPoint(point) {
+    if (!map || (!STATE.showSuburbanLayer && !STATE.showCityZonesLayer)) return '';
+    const activeLayers = ZONE_OVERLAY_HOVER_LAYERS.filter(id => {
+      if (!map.getLayer(id)) return false;
+      return map.getLayoutProperty(id, 'visibility') !== 'none';
+    });
+    if (activeLayers.length === 0) return '';
+    const features = map.queryRenderedFeatures(point, { layers: activeLayers });
+    if (!features || features.length === 0) return '';
+    const tips = [];
+    const seen = new Set();
+    for (const feat of features) {
+      const tip = feat.properties && feat.properties.tooltip;
+      if (tip && !seen.has(tip)) {
+        seen.add(tip);
+        tips.push(tip);
+      }
+    }
+    return tips.join('<br>');
+  }
+
   function setupMapInteractions() {
     if (!map) return;
 
@@ -799,8 +830,10 @@
         }
       }
 
-      // 2. 次に駅（全駅ドット・全駅名ラベル・全駅コライダー）へのヒット判定
-      const hitLayers = ALL_STATION_INTERACTIVE_LAYERS.filter(id => map.getLayer(id));
+      // 2. 次に駅（全駅ドット・全駅名ラベル・全駅コライダー・特例駅ドット）へのヒット判定
+      const hitLayers = [...ALL_STATION_INTERACTIVE_LAYERS, ...ZONE_OVERLAY_HOVER_LAYERS].filter(id => {
+        return map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none';
+      });
       const stationFeatures = map.queryRenderedFeatures(e.point, {
         layers: hitLayers
       });
@@ -832,8 +865,9 @@
           map.getCanvas().style.cursor = 'pointer';
           const f = e.features[0];
           const coords = f.geometry.coordinates.slice();
-          const name = f.properties.name;
-          hoverPopup.setLngLat(coords).setHTML(`<div class="station-hover-tooltip">${name}</div>`).addTo(map);
+          const overlayTip = getZoneOverlayTooltipAtPoint(e.point);
+          const labelHtml = overlayTip || f.properties.name;
+          hoverPopup.setLngLat(coords).setHTML(`<div class="station-hover-tooltip">${labelHtml}</div>`).addTo(map);
         }
       });
       map.on('mouseleave', layerId, () => {
@@ -1257,6 +1291,1246 @@
     });
 
     return labelFeatures;
+  }
+
+  // =======================================================
+  // 3.5 特例エリア（大都市近郊区間・特定都区市内）Polygon GeoJSON 構築 & レイヤー制御
+  // =======================================================
+  const SUBURBAN_AREA_COLORS = {
+    tokyo: '#0ea5e9',
+    osaka: '#f97316',
+    sendai: '#10b981',
+    niigata: '#8b5cf6',
+    fukuoka: '#ef4444'
+  };
+
+  const CITY_ZONE_COLORS = {
+    yamanote: '#16a34a',
+    tokyo: '#2563eb',
+    yokohama: '#06b6d4',
+    sapporo: '#0ea5e9',
+    sendai: '#10b981',
+    nagoya: '#f59e0b',
+    kyoto: '#8b5cf6',
+    osaka: '#ec4899',
+    kobe: '#f97316',
+    hiroshima: '#ef4444',
+    kitakyushu: '#14b8a6',
+    fukuoka: '#e11d48'
+  };
+
+  function getZoneEngineRefs() {
+    const fareEngine = (typeof window !== 'undefined' && window.JR_FARE_ENGINE)
+      ? window.JR_FARE_ENGINE
+      : (typeof require !== 'undefined' ? require('./fare-engine.js') : null);
+    const fareRulesData = (typeof window !== 'undefined' && window.JR_FARE_RULES_DATA)
+      ? window.JR_FARE_RULES_DATA
+      : (typeof require !== 'undefined' ? require('./data/fare-rules-data.js') : null);
+    const routeEngine = (typeof window !== 'undefined' && window.JR_ROUTE_ENGINE)
+      ? window.JR_ROUTE_ENGINE
+      : (typeof require !== 'undefined' ? require('./route-engine.js') : null);
+    const tracks = (typeof window !== 'undefined' && window.JR_TRACKS)
+      ? window.JR_TRACKS
+      : (typeof require !== 'undefined' ? (require('./data/tracks.js').JR_TRACKS || {}) : {});
+    return { fareEngine, fareRulesData, routeEngine, tracks };
+  }
+
+  function hasConventionalOutsideNeighbor(stId, stationSet, lineById) {
+    const adj = adjacentIndex.get(stId) || {};
+    for (const [lid, dirs] of Object.entries(adj)) {
+      if (lid.startsWith('shinkansen-') || (lineById[lid] && lineById[lid].category === 'shinkansen')) continue;
+      const neighbors = [...(dirs.prev || []), ...(dirs.next || [])];
+      if (neighbors.some(nbId => !stationSet.has(nbId))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * 路線チェーン内の隣接駅ペア (u, v) が両方とも stationSet に含まれる連続区間を
+   * 実線路座標（getSegmentCoords）で連結し、[lng, lat] 座標配列のリストを返す
+   */
+  function extractLineSegmentsCoords(line, stationSet, tracks, routeEngine, minSegTrackKm = 0) {
+    const coordChains = [];
+    if (!line || !routeEngine || !routeEngine.getSegmentCoords) return coordChains;
+
+    const offsetMeters = line.trackOffset || 0;
+    const chains = [line.stations, ...(line.branches || [])];
+
+    chains.forEach(stIds => {
+      if (!stIds || stIds.length < 2) return;
+      const pairs = [];
+      for (let i = 0; i < stIds.length - 1; i++) {
+        pairs.push([stIds[i], stIds[i + 1]]);
+      }
+      if (line.isLoop && stIds.length > 2 && stIds[0] !== stIds[stIds.length - 1]) {
+        pairs.push([stIds[stIds.length - 1], stIds[0]]);
+      }
+
+      let currentCoords = [];
+      const flushRun = () => {
+        if (currentCoords.length >= 2) {
+          coordChains.push(currentCoords);
+        }
+        currentCoords = [];
+      };
+
+      for (const [u, v] of pairs) {
+        if (stationSet.has(u) && stationSet.has(v)) {
+          const stU = STATIONS[u], stV = STATIONS[v];
+          if (!stU || !stV) {
+            flushRun();
+            continue;
+          }
+          let rawSeg = null;
+          if (minSegTrackKm > 0) {
+            const dKm = Math.hypot((stU.lat - stV.lat) * 111.13, (stU.lng - stV.lng) * 91.0);
+            if (dKm < minSegTrackKm) {
+              rawSeg = [[stU.lat, stU.lng], [stV.lat, stV.lng]];
+            }
+          }
+          if (!rawSeg) {
+            rawSeg = routeEngine.getSegmentCoords(tracks, STATIONS, line.id, u, v, LINES);
+          }
+          if (!rawSeg || rawSeg.length < 2) {
+            flushRun();
+            continue;
+          }
+          const latlngs = rawSeg.map(pt => (pt[0] > 90 ? [pt[1], pt[0]] : pt));
+          const offsetLatLngs = offsetMeters !== 0 ? offsetLineMeters(latlngs, offsetMeters) : latlngs;
+          const lnglats = offsetLatLngs.map(pt => [pt[1], pt[0]]);
+
+          if (currentCoords.length === 0) {
+            currentCoords.push(...lnglats);
+          } else {
+            const last = currentCoords[currentCoords.length - 1];
+            const first = lnglats[0];
+            if (Math.hypot(first[0] - last[0], first[1] - last[1]) < 0.01) {
+              currentCoords.push(...lnglats.slice(1));
+            } else {
+              flushRun();
+              currentCoords.push(...lnglats);
+            }
+          }
+        } else {
+          flushRun();
+        }
+      }
+      flushRun();
+    });
+
+    return coordChains;
+  }
+
+  /**
+   * ポリライン [lng, lat] 列を一定間隔（km）でサンプリングして outArr へ追加する
+   */
+  function samplePolylinePointsKm(lnglats, stepKm, kmPerLng, kmPerLat, outArr) {
+    if (!lnglats || lnglats.length === 0) return;
+    outArr.push(lnglats[0]);
+    let accumKm = 0;
+    for (let i = 1; i < lnglats.length; i++) {
+      const p0 = lnglats[i - 1];
+      const p1 = lnglats[i];
+      const dx = (p1[0] - p0[0]) * kmPerLng;
+      const dy = (p1[1] - p0[1]) * kmPerLat;
+      const segKm = Math.hypot(dx, dy);
+      if (segKm <= 0) continue;
+      if (accumKm + segKm >= stepKm) {
+        let distAlong = stepKm - accumKm;
+        while (distAlong <= segKm) {
+          const t = distAlong / segKm;
+          outArr.push([p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t]);
+          distAlong += stepKm;
+        }
+        accumKm = segKm - (distAlong - stepKm);
+      } else {
+        accumKm += segKm;
+      }
+    }
+    outArr.push(lnglats[lnglats.length - 1]);
+  }
+
+  function pointInRing(pt, ring) {
+    const x = pt[0], y = pt[1];
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0], yi = ring[i][1];
+      const xj = ring[j][0], yj = ring[j][1];
+      const intersect = ((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function pointInGeoJSONGeometry(pt, geometry) {
+    if (!geometry) return false;
+    const polys = geometry.type === 'Polygon' ? [geometry.coordinates]
+      : (geometry.type === 'MultiPolygon' ? geometry.coordinates : []);
+    for (const poly of polys) {
+      if (!poly || poly.length === 0) continue;
+      if (pointInRing(pt, poly[0])) {
+        let inHole = false;
+        for (let h = 1; h < poly.length; h++) {
+          if (pointInRing(pt, poly[h])) {
+            inHole = true;
+            break;
+          }
+        }
+        if (!inHole) return true;
+      }
+    }
+    return false;
+  }
+
+  function calcRingSignedArea(ring) {
+    let area = 0;
+    for (let i = 0, n = ring.length; i < n; i++) {
+      const p0 = ring[i];
+      const p1 = ring[(i + 1) % n];
+      area += p0[0] * p1[1] - p1[0] * p0[1];
+    }
+    return area * 0.5;
+  }
+
+  function chaikinSmoothClosedRing(openRing, iterations) {
+    let pts = openRing;
+    for (let iter = 0; iter < iterations; iter++) {
+      const n = pts.length;
+      if (n < 3) break;
+      const next = [];
+      for (let i = 0; i < n; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % n];
+        next.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]]);
+        next.push([0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
+      }
+      pts = next;
+    }
+    return pts;
+  }
+
+  /**
+   * 符号付き距離場 + 空間ハッシュ + Marching Squares + Chaikin スムージングで
+   * エリア内を包み込み、エリア外駅を巻き込まない GeoJSON Polygon / MultiPolygon を生成する
+   */
+  function buildZoneAreaPolygons(inPoints, outPoints, options = {}) {
+    if (!inPoints || inPoints.length === 0) return null;
+
+    const maxRadiusKm = options.maxRadiusKm || 5;
+    const gridRes = options.gridResolution || 60;
+    const smoothIterations = (options.smoothIterations !== undefined) ? options.smoothIterations : 2;
+    const minIslandAreaKm2 = (options.minIslandAreaKm2 !== undefined)
+      ? options.minIslandAreaKm2
+      : Math.max(0.05, maxRadiusKm * maxRadiusKm * 0.05);
+
+    let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+    for (let i = 0; i < inPoints.length; i++) {
+      const p = inPoints[i];
+      if (p[0] < minLng) minLng = p[0];
+      if (p[0] > maxLng) maxLng = p[0];
+      if (p[1] < minLat) minLat = p[1];
+      if (p[1] > maxLat) maxLat = p[1];
+    }
+
+    const midLat = (minLat + maxLat) * 0.5;
+    const kmPerLat = 111.13;
+    const kmPerLng = 111.32 * Math.cos(midLat * Math.PI / 180);
+
+    const padKm = maxRadiusKm * 1.35;
+    const padLat = padKm / kmPerLat;
+    const padLng = padKm / kmPerLng;
+
+    const gMinLng = minLng - padLng;
+    const gMaxLng = maxLng + padLng;
+    const gMinLat = minLat - padLat;
+    const gMaxLat = maxLat + padLat;
+
+    const cols = gridRes;
+    const rows = gridRes;
+    const dLng = (gMaxLng - gMinLng) / cols;
+    const dLat = (gMaxLat - gMinLat) / rows;
+
+    // 空間ハッシュグリッド構築（高速近傍探索）
+    function buildSpatialHash(points, cellKm, filterToBounds) {
+      const cellDegLng = cellKm / kmPerLng;
+      const cellDegLat = cellKm / kmPerLat;
+      const mapHash = new Map();
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        if (filterToBounds) {
+          if (p[0] < gMinLng - cellDegLng || p[0] > gMaxLng + cellDegLng ||
+              p[1] < gMinLat - cellDegLat || p[1] > gMaxLat + cellDegLat) {
+            continue;
+          }
+        }
+        const gx = Math.floor((p[0] - gMinLng) / cellDegLng);
+        const gy = Math.floor((p[1] - gMinLat) / cellDegLat);
+        const key = (gx + 32768) * 65536 + (gy + 32768);
+        let bucket = mapHash.get(key);
+        if (!bucket) {
+          bucket = [];
+          mapHash.set(key, bucket);
+        }
+        bucket.push(p);
+      }
+      return { mapHash, cellDegLng, cellDegLat };
+    }
+
+    function queryNearestKm(lng, lat, hashObj) {
+      const gx = Math.floor((lng - gMinLng) / hashObj.cellDegLng);
+      const gy = Math.floor((lat - gMinLat) / hashObj.cellDegLat);
+      let minSq = Infinity;
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oy = -1; oy <= 1; oy++) {
+          const key = (gx + ox + 32768) * 65536 + (gy + oy + 32768);
+          const bucket = hashObj.mapHash.get(key);
+          if (!bucket) continue;
+          for (let k = 0; k < bucket.length; k++) {
+            const p = bucket[k];
+            const dx = (p[0] - lng) * kmPerLng;
+            const dy = (p[1] - lat) * kmPerLat;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < minSq) minSq = dSq;
+          }
+        }
+      }
+      return minSq < Infinity ? Math.sqrt(minSq) : Infinity;
+    }
+
+    const inHash = buildSpatialHash(inPoints, maxRadiusKm, false);
+    const outHash = buildSpatialHash(outPoints || [], maxRadiusKm * 1.25, true);
+
+    // 符号付き距離場評価
+    const stride = cols + 1;
+    const field = new Float64Array((rows + 1) * stride);
+    for (let r = 0; r <= rows; r++) {
+      const lat = gMinLat + r * dLat;
+      const rowOffset = r * stride;
+      for (let c = 0; c <= cols; c++) {
+        const lng = gMinLng + c * dLng;
+        const dIn = queryNearestKm(lng, lat, inHash);
+        if (dIn > maxRadiusKm) {
+          field[rowOffset + c] = maxRadiusKm - dIn;
+        } else {
+          const dOut = queryNearestKm(lng, lat, outHash);
+          field[rowOffset + c] = Math.min(maxRadiusKm - dIn, (dOut - dIn) * 0.9);
+        }
+      }
+    }
+
+    // Marching Squares で val = 0 の等高線セグメント抽出（トポロジーキーで完全連結）
+    // 辺番号: 0=bottom(BL-BR), 1=right(BR-TR), 2=top(TR-TL), 3=left(TL-BL)
+    const MS_TABLE = [
+      [],
+      [[3, 0]],
+      [[0, 1]],
+      [[3, 1]],
+      [[1, 2]],
+      null, // saddle 5
+      [[0, 2]],
+      [[3, 2]],
+      [[2, 3]],
+      [[2, 0]],
+      null, // saddle 10
+      [[2, 1]],
+      [[1, 3]],
+      [[1, 0]],
+      [[0, 3]],
+      []
+    ];
+
+    const edgeCoords = new Map();
+    const edgeAdj = new Map();
+
+    function addAdj(k1, k2) {
+      let a1 = edgeAdj.get(k1);
+      if (!a1) { a1 = []; edgeAdj.set(k1, a1); }
+      a1.push(k2);
+      let a2 = edgeAdj.get(k2);
+      if (!a2) { a2 = []; edgeAdj.set(k2, a2); }
+      a2.push(k1);
+    }
+
+    function getEdgeCrossing(r, c, edgeId, v0, v1, v2, v3) {
+      let key, x0, y0, x1, y1, va, vb;
+      if (edgeId === 0) {
+        key = `h_${r}_${c}`;
+        va = v0; vb = v1;
+        x0 = gMinLng + c * dLng; y0 = gMinLat + r * dLat;
+        x1 = x0 + dLng; y1 = y0;
+      } else if (edgeId === 1) {
+        key = `v_${r}_${c + 1}`;
+        va = v1; vb = v2;
+        x0 = gMinLng + (c + 1) * dLng; y0 = gMinLat + r * dLat;
+        x1 = x0; y1 = y0 + dLat;
+      } else if (edgeId === 2) {
+        key = `h_${r + 1}_${c}`;
+        va = v3; vb = v2;
+        x0 = gMinLng + c * dLng; y0 = gMinLat + (r + 1) * dLat;
+        x1 = x0 + dLng; y1 = y0;
+      } else {
+        key = `v_${r}_${c}`;
+        va = v0; vb = v3;
+        x0 = gMinLng + c * dLng; y0 = gMinLat + r * dLat;
+        x1 = x0; y1 = y0 + dLat;
+      }
+      if (!edgeCoords.has(key)) {
+        let t = (va === vb) ? 0.5 : (va / (va - vb));
+        if (t < 0.001) t = 0.001;
+        else if (t > 0.999) t = 0.999;
+        edgeCoords.set(key, [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]);
+      }
+      return key;
+    }
+
+    for (let r = 0; r < rows; r++) {
+      const r0 = r * stride;
+      const r1 = (r + 1) * stride;
+      for (let c = 0; c < cols; c++) {
+        const v0 = field[r0 + c];       // BL
+        const v1 = field[r0 + c + 1];   // BR
+        const v2 = field[r1 + c + 1];   // TR
+        const v3 = field[r1 + c];       // TL
+        const mask = (v0 >= 0 ? 1 : 0) | (v1 >= 0 ? 2 : 0) | (v2 >= 0 ? 4 : 0) | (v3 >= 0 ? 8 : 0);
+        if (mask === 0 || mask === 15) continue;
+
+        let segs;
+        if (mask === 5) {
+          const centerVal = (v0 + v1 + v2 + v3) * 0.25;
+          segs = centerVal >= 0 ? [[0, 1], [2, 3]] : [[3, 0], [1, 2]];
+        } else if (mask === 10) {
+          const centerVal = (v0 + v1 + v2 + v3) * 0.25;
+          segs = centerVal >= 0 ? [[3, 0], [1, 2]] : [[0, 1], [2, 3]];
+        } else {
+          segs = MS_TABLE[mask];
+        }
+
+        for (let s = 0; s < segs.length; s++) {
+          const k1 = getEdgeCrossing(r, c, segs[s][0], v0, v1, v2, v3);
+          const k2 = getEdgeCrossing(r, c, segs[s][1], v0, v1, v2, v3);
+          addAdj(k1, k2);
+        }
+      }
+    }
+
+    // セグメント連結による閉ループ抽出
+    const visitedEdges = new Set();
+    const rawRings = [];
+
+    for (const startKey of edgeAdj.keys()) {
+      if (visitedEdges.has(startKey)) continue;
+      const ring = [];
+      let curr = startKey;
+      let prev = null;
+
+      while (curr && !visitedEdges.has(curr)) {
+        visitedEdges.add(curr);
+        ring.push(edgeCoords.get(curr));
+        const nbs = edgeAdj.get(curr) || [];
+        let next = null;
+        for (let i = 0; i < nbs.length; i++) {
+          if (nbs[i] !== prev && !visitedEdges.has(nbs[i])) {
+            next = nbs[i];
+            break;
+          }
+        }
+        prev = curr;
+        curr = next;
+      }
+
+      if (ring.length >= 4) {
+        rawRings.push(ring);
+      }
+    }
+
+    // Chaikin スムージング + 面積フィルタ + 外周/穴の階層判定
+    const validRings = [];
+    for (let i = 0; i < rawRings.length; i++) {
+      const smoothed = smoothIterations > 0
+        ? chaikinSmoothClosedRing(rawRings[i], smoothIterations)
+        : rawRings[i];
+      if (smoothed.length < 3) continue;
+      const signedArea = calcRingSignedArea(smoothed);
+      const areaKm2 = Math.abs(signedArea) * kmPerLng * kmPerLat;
+      if (areaKm2 < minIslandAreaKm2) continue;
+      validRings.push({
+        pts: smoothed,
+        signedArea,
+        absArea: Math.abs(signedArea)
+      });
+    }
+
+    if (validRings.length === 0) return null;
+
+    // 面積降順に並べて包含深さから外側リング(CCW)と穴(CW)を整理
+    validRings.sort((a, b) => b.absArea - a.absArea);
+    const polygons = [];
+    const ringMeta = validRings.map(r => ({ ...r, depth: 0, parentPolyIdx: -1 }));
+
+    for (let i = 0; i < ringMeta.length; i++) {
+      const cur = ringMeta[i];
+      const testPt = cur.pts[0];
+      let depth = 0;
+      let nearestParentIdx = -1;
+      for (let j = 0; j < i; j++) {
+        if (pointInRing(testPt, ringMeta[j].pts)) {
+          depth++;
+          nearestParentIdx = j;
+        }
+      }
+      cur.depth = depth;
+
+      const closed = [...cur.pts, cur.pts[0]];
+      if (depth % 2 === 0) {
+        // 外側リングは CCW（signedArea > 0）
+        if (cur.signedArea < 0) closed.reverse();
+        cur.polyIdx = polygons.length;
+        polygons.push([closed]);
+      } else if (nearestParentIdx >= 0 && ringMeta[nearestParentIdx].polyIdx !== undefined) {
+        // 穴リングは CW（signedArea < 0）
+        if (cur.signedArea > 0) closed.reverse();
+        polygons[ringMeta[nearestParentIdx].polyIdx].push(closed);
+      }
+    }
+
+    if (polygons.length === 0) return null;
+    if (polygons.length === 1) {
+      return { type: 'Polygon', coordinates: polygons[0] };
+    }
+    return { type: 'MultiPolygon', coordinates: polygons };
+  }
+
+  /**
+   * ポリゴン内のラベル代表点（最大外側リングの重心がポリゴン内なら重心、外なら最寄り inPoint）を算出
+   */
+  function computePolygonLabelPoint(geometry, fallbackPoints, preferredCenterPt) {
+    if (preferredCenterPt && pointInGeoJSONGeometry(preferredCenterPt, geometry)) {
+      return preferredCenterPt;
+    }
+    const polys = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+    if (polys && polys.length > 0 && polys[0][0] && polys[0][0].length >= 3) {
+      const ring = polys[0][0];
+      let sumX = 0, sumY = 0;
+      const len = ring.length - 1;
+      for (let i = 0; i < len; i++) {
+        sumX += ring[i][0];
+        sumY += ring[i][1];
+      }
+      const centroid = [sumX / len, sumY / len];
+      if (pointInGeoJSONGeometry(centroid, geometry)) {
+        return centroid;
+      }
+      // 重心が穴や湾上に落ちた場合は、重心に最も近い inPoint を採用
+      if (fallbackPoints && fallbackPoints.length > 0) {
+        let bestPt = fallbackPoints[0];
+        let bestDist = Infinity;
+        for (const p of fallbackPoints) {
+          const d = (p[0] - centroid[0]) ** 2 + (p[1] - centroid[1]) ** 2;
+          if (d < bestDist && pointInGeoJSONGeometry(p, geometry)) {
+            bestDist = d;
+            bestPt = p;
+          }
+        }
+        return bestPt;
+      }
+    }
+    return (fallbackPoints && fallbackPoints[0]) || [139.7671, 35.6812];
+  }
+
+  function buildSuburbanOverlayGeoJSON() {
+    const { fareEngine, routeEngine, tracks } = getZoneEngineRefs();
+    if (!fareEngine || !fareEngine.SUBURBAN_DEFINITION || !fareEngine.buildSuburbanStationSets) {
+      return { type: 'FeatureCollection', features: [] };
+    }
+    if (adjacentIndex.size === 0) {
+      buildAdjacentStationsIndex();
+    }
+
+    const lineById = {};
+    LINES.forEach(l => { lineById[l.id] = l; });
+
+    // 在来線駅一覧（エリア外駅の高速抽出用、新幹線単独駅は除外）
+    const convStations = [];
+    for (const stId in STATIONS) {
+      const st = STATIONS[stId];
+      if (!st || st.lat == null || st.lng == null) continue;
+      const hasConv = st.lines && st.lines.some(lid => !lid.startsWith('shinkansen-') && (!lineById[lid] || lineById[lid].category !== 'shinkansen'));
+      if (hasConv) convStations.push(st);
+    }
+
+    const defMap = fareEngine.SUBURBAN_DEFINITION;
+    const stationSets = fareEngine.buildSuburbanStationSets(LINES, STATIONS) || {};
+    const features = [];
+
+    for (const [areaKey, def] of Object.entries(defMap)) {
+      const areaSet = stationSets[areaKey];
+      if (!areaSet) continue;
+      const color = SUBURBAN_AREA_COLORS[areaKey] || '#0ea5e9';
+
+      const inPoints = [];
+      let sumLat = 0;
+      for (const stId of areaSet) {
+        const st = STATIONS[stId];
+        if (st && st.lat != null && st.lng != null) {
+          inPoints.push([st.lng, st.lat]);
+          sumLat += st.lat;
+        }
+      }
+      if (inPoints.length === 0) continue;
+
+      const avgLat = sumLat / inPoints.length;
+      const kmPerLat = 111.13;
+      const kmPerLng = 111.32 * Math.cos(avgLat * Math.PI / 180);
+
+      // エリア内路線を数kmおきにサンプリングして駅間ギャップを埋める
+      if (def.fullLines) {
+        def.fullLines.forEach(lineId => {
+          const line = lineById[lineId];
+          if (!line || line.category === 'shinkansen') return;
+          const offsetMeters = line.trackOffset || 0;
+          let lineChains = [];
+          if (tracks[line.id] && tracks[line.id].length > 0) {
+            lineChains = tracks[line.id].map(chain => {
+              const latlngs = chain.map(pt => (pt[0] > 90 ? [pt[1], pt[0]] : pt));
+              const pts = offsetMeters !== 0 ? offsetLineMeters(latlngs, offsetMeters) : latlngs;
+              return pts.map(pt => [pt[1], pt[0]]);
+            });
+          } else {
+            const pathIds = line.trackPath || line.stations || [];
+            const lnglats = pathIds.map(id => STATIONS[id]).filter(Boolean).map(st => [st.lng, st.lat]);
+            if (lnglats.length >= 2) lineChains = [lnglats];
+          }
+          lineChains.forEach(chain => samplePolylinePointsKm(chain, 4.0, kmPerLng, kmPerLat, inPoints));
+        });
+      }
+
+      if (def.boundedLines) {
+        Object.keys(def.boundedLines).forEach(lineId => {
+          const line = lineById[lineId];
+          if (!line || line.category === 'shinkansen') return;
+          const chains = extractLineSegmentsCoords(line, areaSet, tracks, routeEngine, 5.0);
+          chains.forEach(chain => samplePolylinePointsKm(chain, 4.0, kmPerLng, kmPerLat, inPoints));
+        });
+      }
+
+      const outPoints = [];
+      for (let i = 0; i < convStations.length; i++) {
+        const st = convStations[i];
+        if (!areaSet.has(st.id)) {
+          outPoints.push([st.lng, st.lat]);
+        }
+      }
+
+      const geometry = buildZoneAreaPolygons(inPoints, outPoints, {
+        maxRadiusKm: 11,
+        gridResolution: 90,
+        smoothIterations: 2,
+        minIslandAreaKm2: 8.0
+      });
+
+      if (geometry) {
+        features.push({
+          type: 'Feature',
+          properties: {
+            kind: 'area',
+            areaKey,
+            name: def.name,
+            color,
+            isYamanote: false
+          },
+          geometry
+        });
+
+        const labelCoord = computePolygonLabelPoint(geometry, inPoints, null);
+        features.push({
+          type: 'Feature',
+          properties: {
+            kind: 'area-label',
+            areaKey,
+            name: def.name,
+            color,
+            isYamanote: false
+          },
+          geometry: { type: 'Point', coordinates: labelCoord }
+        });
+      }
+
+      // 境界駅（Point）の自動検出（ホバーツールチップ維持）
+      for (const stId of areaSet) {
+        const st = STATIONS[stId];
+        if (!st) continue;
+        if (hasConventionalOutsideNeighbor(stId, areaSet, lineById)) {
+          features.push({
+            type: 'Feature',
+            properties: {
+              kind: 'border',
+              id: st.id,
+              areaKey,
+              areaName: def.name,
+              name: st.name,
+              color,
+              tooltip: `${st.name}（${def.name} 境界駅）`
+            },
+            geometry: { type: 'Point', coordinates: [st.lng, st.lat] }
+          });
+        }
+      }
+    }
+
+    return { type: 'FeatureCollection', features };
+  }
+
+  function buildCityZonesOverlayGeoJSON() {
+    const { fareEngine, fareRulesData, routeEngine, tracks } = getZoneEngineRefs();
+    if (!fareEngine || !fareEngine.isStationInZone || !fareRulesData || !fareRulesData.SPECIFIC_CITY_ZONES) {
+      return { type: 'FeatureCollection', features: [] };
+    }
+    if (adjacentIndex.size === 0) {
+      buildAdjacentStationsIndex();
+    }
+
+    const lineById = {};
+    LINES.forEach(l => { lineById[l.id] = l; });
+    const convLines = LINES.filter(l => !l.id.startsWith('shinkansen-') && l.category !== 'shinkansen');
+    const zones = fareRulesData.SPECIFIC_CITY_ZONES;
+
+    const convStations = [];
+    for (const stId in STATIONS) {
+      const st = STATIONS[stId];
+      if (!st || st.lat == null || st.lng == null) continue;
+      const hasConv = st.lines && st.lines.some(lid => !lid.startsWith('shinkansen-') && (!lineById[lid] || lineById[lid].category !== 'shinkansen'));
+      if (hasConv) convStations.push(st);
+    }
+
+    // 山手線内を特定都区市内の後に配置して二重構造を視認しやすくする
+    const orderedKeys = [
+      ...Object.keys(zones).filter(k => k !== 'yamanote'),
+      ...(zones.yamanote ? ['yamanote'] : [])
+    ];
+
+    const zoneEntries = orderedKeys.map(zoneId => {
+      const zone = zones[zoneId];
+      const isYamanote = (zoneId === 'yamanote');
+      const color = CITY_ZONE_COLORS[zoneId] || (isYamanote ? '#16a34a' : '#2563eb');
+      const zoneStationIds = new Set();
+      for (const stId in STATIONS) {
+        const st = STATIONS[stId];
+        if (fareEngine.isStationInZone(st.id, st.name, zone, STATIONS)) {
+          zoneStationIds.add(st.id);
+        }
+      }
+      return { zoneId, zone, isYamanote, color, zoneStationIds };
+    });
+
+    // 駅ごとの所属ゾーン＆役割を集計（ツールチップ統合用）
+    const stationRolesById = new Map();
+    zoneEntries.forEach(entry => {
+      const { zoneId, zone, isYamanote, zoneStationIds } = entry;
+      entry.stationRoleMap = new Map();
+      for (const stId of zoneStationIds) {
+        const st = STATIONS[stId];
+        if (!st) continue;
+        let role = 'inner';
+        if (st.name === zone.centerName) {
+          role = 'center';
+        } else if (hasConventionalOutsideNeighbor(stId, zoneStationIds, lineById)) {
+          role = 'border';
+        }
+        entry.stationRoleMap.set(stId, role);
+        if (!stationRolesById.has(stId)) stationRolesById.set(stId, []);
+        stationRolesById.get(stId).push({ zoneId, displayName: zone.displayName, isYamanote, role });
+      }
+    });
+
+    function buildZoneStationTooltip(stName, stId, currentZoneName, currentRole) {
+      const memberships = stationRolesById.get(stId) || [];
+      const centers = memberships.filter(m => m.role === 'center');
+      if (centers.length >= 2) {
+        return `${stName}（${centers.map(c => c.displayName).join('・')} 中心駅）`;
+      }
+      if (currentRole === 'center') {
+        return `${stName}（${currentZoneName} 中心駅）`;
+      }
+      if (currentRole === 'border') {
+        const extra = memberships.find(m => m.displayName !== currentZoneName);
+        return extra
+          ? `${stName}（${currentZoneName} 境界駅・${extra.displayName}）`
+          : `${stName}（${currentZoneName} 境界駅）`;
+      }
+      return `${stName}（${currentZoneName}）`;
+    }
+
+    const features = [];
+
+    for (const entry of zoneEntries) {
+      const { zoneId, zone, isYamanote, color, zoneStationIds, stationRoleMap } = entry;
+
+      const inPoints = [];
+      let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+      for (const stId of zoneStationIds) {
+        const st = STATIONS[stId];
+        if (!st || st.lat == null || st.lng == null) continue;
+        inPoints.push([st.lng, st.lat]);
+        if (st.lng < minLng) minLng = st.lng;
+        if (st.lng > maxLng) maxLng = st.lng;
+        if (st.lat < minLat) minLat = st.lat;
+        if (st.lat > maxLat) maxLat = st.lat;
+      }
+      if (inPoints.length === 0) continue;
+
+      const avgLat = (minLat + maxLat) * 0.5;
+      const kmPerLat = 111.13;
+      const kmPerLng = 111.32 * Math.cos(avgLat * Math.PI / 180);
+      const sampleStepKm = isYamanote ? 0.5 : 1.0;
+
+      // 該当ゾーンをかすめる在来線のみ高速抽出してサンプリング
+      const bPad = 0.1;
+      convLines.forEach(line => {
+        const chains = [line.stations, ...(line.branches || [])];
+        let touchesZone = false;
+        for (const ch of chains) {
+          if (ch && ch.some(id => zoneStationIds.has(id))) {
+            touchesZone = true;
+            break;
+          }
+        }
+        if (!touchesZone) return;
+        const segChains = extractLineSegmentsCoords(line, zoneStationIds, tracks, routeEngine, 2.5);
+        segChains.forEach(chain => samplePolylinePointsKm(chain, sampleStepKm, kmPerLng, kmPerLat, inPoints));
+      });
+
+      const outPoints = [];
+      for (let i = 0; i < convStations.length; i++) {
+        const st = convStations[i];
+        if (!zoneStationIds.has(st.id) &&
+            st.lng >= minLng - bPad && st.lng <= maxLng + bPad &&
+            st.lat >= minLat - bPad && st.lat <= maxLat + bPad) {
+          outPoints.push([st.lng, st.lat]);
+        }
+      }
+
+      const maxRadiusKm = isYamanote ? 1.6 : 2.8;
+      const geometry = buildZoneAreaPolygons(inPoints, outPoints, {
+        maxRadiusKm,
+        gridResolution: 60,
+        smoothIterations: 2,
+        minIslandAreaKm2: isYamanote ? 0.12 : 0.35
+      });
+
+      if (geometry) {
+        features.push({
+          type: 'Feature',
+          properties: {
+            kind: 'area',
+            zoneId,
+            name: zone.displayName,
+            color,
+            isYamanote
+          },
+          geometry
+        });
+
+        // ラベル位置：東京山手線内と東京都区内のラベルが重ならないよう東京都区内は重心、他は中心駅付近または重心
+        const centerSt = STATIONS[zone.centerId];
+        const preferredPt = (!isYamanote && zoneId !== 'tokyo' && centerSt) ? [centerSt.lng, centerSt.lat] : null;
+        const labelCoord = computePolygonLabelPoint(geometry, inPoints, preferredPt);
+        features.push({
+          type: 'Feature',
+          properties: {
+            kind: 'area-label',
+            zoneId,
+            name: zone.displayName,
+            color,
+            isYamanote
+          },
+          geometry: { type: 'Point', coordinates: labelCoord }
+        });
+      }
+
+      for (const stId of zoneStationIds) {
+        const st = STATIONS[stId];
+        if (!st) continue;
+        const role = stationRoleMap.get(stId) || 'inner';
+        features.push({
+          type: 'Feature',
+          properties: {
+            kind: 'station',
+            id: st.id,
+            zoneId,
+            zoneName: zone.displayName,
+            isYamanote,
+            role,
+            name: st.name,
+            color,
+            tooltip: buildZoneStationTooltip(st.name, stId, zone.displayName, role)
+          },
+          geometry: { type: 'Point', coordinates: [st.lng, st.lat] }
+        });
+      }
+    }
+
+    return { type: 'FeatureCollection', features };
+  }
+
+  function bindZoneOverlayHoverEvents(layerIds) {
+    if (!map) return;
+    layerIds.forEach(layerId => {
+      map.on('mousemove', layerId, (e) => {
+        if (e.features && e.features.length > 0) {
+          map.getCanvas().style.cursor = 'pointer';
+          const f = e.features[0];
+          const coords = f.geometry.coordinates.slice();
+          const overlayTip = getZoneOverlayTooltipAtPoint(e.point) || (f.properties && f.properties.tooltip) || (f.properties && f.properties.name) || '';
+          if (overlayTip && hoverPopup) {
+            hoverPopup.setLngLat(coords).setHTML(`<div class="station-hover-tooltip">${overlayTip}</div>`).addTo(map);
+          }
+        }
+      });
+      map.on('mouseleave', layerId, () => {
+        map.getCanvas().style.cursor = '';
+        if (hoverPopup) hoverPopup.remove();
+      });
+    });
+  }
+
+  function ensureSuburbanOverlayLayers() {
+    if (!map) return;
+    if (!cachedSuburbanGeoJSON) {
+      cachedSuburbanGeoJSON = buildSuburbanOverlayGeoJSON();
+    }
+    if (!map.getSource('suburban-overlay-source')) {
+      map.addSource('suburban-overlay-source', {
+        type: 'geojson',
+        data: cachedSuburbanGeoJSON
+      });
+
+      const areaBeforeId = map.getLayer('land-border') ? 'land-border'
+        : (map.getLayer('conventional-lines') ? 'conventional-lines' : undefined);
+
+      map.addLayer({
+        id: 'suburban-area-fill',
+        type: 'fill',
+        source: 'suburban-overlay-source',
+        filter: ['==', ['get', 'kind'], 'area'],
+        layout: {
+          'visibility': STATE.showSuburbanLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'fill-color': ['get', 'color'],
+          'fill-opacity': 0.16
+        }
+      }, areaBeforeId);
+
+      map.addLayer({
+        id: 'suburban-area-outline',
+        type: 'line',
+        source: 'suburban-overlay-source',
+        filter: ['==', ['get', 'kind'], 'area'],
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+          'visibility': STATE.showSuburbanLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': [
+            'interpolate', ['linear'], ['zoom'],
+            5, 1.2,
+            10, 2.2
+          ],
+          'line-dasharray': [4, 2],
+          'line-opacity': 0.7
+        }
+      }, areaBeforeId);
+
+      const dotBeforeId = map.getLayer('route-sub-glow') ? 'route-sub-glow' : undefined;
+      map.addLayer({
+        id: 'suburban-border-dots',
+        type: 'circle',
+        source: 'suburban-overlay-source',
+        minzoom: 6,
+        filter: ['==', ['get', 'kind'], 'border'],
+        layout: {
+          'visibility': STATE.showSuburbanLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'circle-color': '#ffffff',
+          'circle-stroke-color': ['get', 'color'],
+          'circle-stroke-width': [
+            'interpolate', ['linear'], ['zoom'],
+            6, 2.0,
+            10, 2.8,
+            14, 3.5
+          ],
+          'circle-radius': [
+            'interpolate', ['linear'], ['zoom'],
+            6, 3.8,
+            10, 5.5,
+            14, 7.5
+          ]
+        }
+      }, dotBeforeId);
+
+      map.addLayer({
+        id: 'suburban-area-labels',
+        type: 'symbol',
+        source: 'suburban-overlay-source',
+        minzoom: 5,
+        filter: ['==', ['get', 'kind'], 'area-label'],
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': [
+            'interpolate', ['linear'], ['zoom'],
+            5, 11.5,
+            8, 13.5,
+            11, 15.0
+          ],
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+          'visibility': STATE.showSuburbanLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'text-color': ['get', 'color'],
+          'text-halo-color': '#ffffff',
+          'text-halo-width': 3.2,
+          'text-opacity': 0.85
+        }
+      }, dotBeforeId);
+
+      bindZoneOverlayHoverEvents(['suburban-border-dots']);
+    }
+  }
+
+  function ensureCityZonesOverlayLayers() {
+    if (!map) return;
+    if (!cachedCityZonesGeoJSON) {
+      cachedCityZonesGeoJSON = buildCityZonesOverlayGeoJSON();
+    }
+    if (!map.getSource('city-zones-source')) {
+      map.addSource('city-zones-source', {
+        type: 'geojson',
+        data: cachedCityZonesGeoJSON
+      });
+
+      const areaBeforeId = map.getLayer('land-border') ? 'land-border'
+        : (map.getLayer('conventional-lines') ? 'conventional-lines' : undefined);
+
+      map.addLayer({
+        id: 'city-zones-area-fill',
+        type: 'fill',
+        source: 'city-zones-source',
+        filter: ['all', ['==', ['get', 'kind'], 'area'], ['!=', ['get', 'isYamanote'], true]],
+        layout: {
+          'visibility': STATE.showCityZonesLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'fill-color': ['get', 'color'],
+          'fill-opacity': 0.22
+        }
+      }, areaBeforeId);
+
+      map.addLayer({
+        id: 'city-zones-area-outline',
+        type: 'line',
+        source: 'city-zones-source',
+        filter: ['all', ['==', ['get', 'kind'], 'area'], ['!=', ['get', 'isYamanote'], true]],
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+          'visibility': STATE.showCityZonesLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': [
+            'interpolate', ['linear'], ['zoom'],
+            6, 1.4,
+            11, 2.4
+          ],
+          'line-opacity': 0.85
+        }
+      }, areaBeforeId);
+
+      map.addLayer({
+        id: 'city-zones-yamanote-fill',
+        type: 'fill',
+        source: 'city-zones-source',
+        filter: ['all', ['==', ['get', 'kind'], 'area'], ['==', ['get', 'isYamanote'], true]],
+        layout: {
+          'visibility': STATE.showCityZonesLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'fill-color': ['get', 'color'],
+          'fill-opacity': 0.26
+        }
+      }, areaBeforeId);
+
+      map.addLayer({
+        id: 'city-zones-yamanote-outline',
+        type: 'line',
+        source: 'city-zones-source',
+        filter: ['all', ['==', ['get', 'kind'], 'area'], ['==', ['get', 'isYamanote'], true]],
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+          'visibility': STATE.showCityZonesLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': 2.2,
+          'line-dasharray': [3, 2],
+          'line-opacity': 0.9
+        }
+      }, areaBeforeId);
+
+      const dotBeforeId = map.getLayer('route-sub-glow') ? 'route-sub-glow' : undefined;
+      map.addLayer({
+        id: 'city-zones-inner-dots',
+        type: 'circle',
+        source: 'city-zones-source',
+        minzoom: 8,
+        filter: ['all', ['==', ['get', 'kind'], 'station'], ['==', ['get', 'role'], 'inner']],
+        layout: {
+          'visibility': STATE.showCityZonesLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'circle-color': ['get', 'color'],
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 1.2,
+          'circle-radius': [
+            'interpolate', ['linear'], ['zoom'],
+            8, 2.4,
+            11, 3.6,
+            14, 4.8
+          ],
+          'circle-opacity': 0.85
+        }
+      }, dotBeforeId);
+
+      map.addLayer({
+        id: 'city-zones-border-dots',
+        type: 'circle',
+        source: 'city-zones-source',
+        minzoom: 6,
+        filter: ['all', ['==', ['get', 'kind'], 'station'], ['==', ['get', 'role'], 'border']],
+        layout: {
+          'visibility': STATE.showCityZonesLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'circle-color': '#ffffff',
+          'circle-stroke-color': ['get', 'color'],
+          'circle-stroke-width': [
+            'interpolate', ['linear'], ['zoom'],
+            6, 2.0,
+            10, 2.8,
+            14, 3.4
+          ],
+          'circle-radius': [
+            'interpolate', ['linear'], ['zoom'],
+            6, 3.6,
+            10, 5.2,
+            14, 7.0
+          ]
+        }
+      }, dotBeforeId);
+
+      map.addLayer({
+        id: 'city-zones-center-dots',
+        type: 'circle',
+        source: 'city-zones-source',
+        minzoom: 5,
+        filter: ['all', ['==', ['get', 'kind'], 'station'], ['==', ['get', 'role'], 'center']],
+        layout: {
+          'visibility': STATE.showCityZonesLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'circle-color': ['get', 'color'],
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2.2,
+          'circle-radius': [
+            'interpolate', ['linear'], ['zoom'],
+            5, ['case', ['==', ['get', 'isYamanote'], true], 3.4, 4.8],
+            10, ['case', ['==', ['get', 'isYamanote'], true], 5.2, 7.2],
+            14, ['case', ['==', ['get', 'isYamanote'], true], 6.8, 9.2]
+          ]
+        }
+      }, dotBeforeId);
+
+      map.addLayer({
+        id: 'city-zones-area-labels',
+        type: 'symbol',
+        source: 'city-zones-source',
+        minzoom: 6.5,
+        filter: ['==', ['get', 'kind'], 'area-label'],
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': [
+            'interpolate', ['linear'], ['zoom'],
+            6.5, 11.0,
+            10, 13.0,
+            13, 14.5
+          ],
+          'text-allow-overlap': false,
+          'text-optional': true,
+          'text-padding': 6,
+          'visibility': STATE.showCityZonesLayer ? 'visible' : 'none'
+        },
+        paint: {
+          'text-color': ['get', 'color'],
+          'text-halo-color': '#ffffff',
+          'text-halo-width': 3.2,
+          'text-opacity': 0.92
+        }
+      }, dotBeforeId);
+
+      bindZoneOverlayHoverEvents(['city-zones-border-dots', 'city-zones-center-dots']);
+    }
+  }
+
+  function applyZoneOverlayVisibility() {
+    if (!map) return;
+
+    if (STATE.showSuburbanLayer) {
+      ensureSuburbanOverlayLayers();
+    }
+    const subVis = STATE.showSuburbanLayer ? 'visible' : 'none';
+    [
+      'suburban-area-fill',
+      'suburban-area-outline',
+      'suburban-border-dots',
+      'suburban-area-labels'
+    ].forEach(id => {
+      if (map.getLayer(id)) {
+        map.setLayoutProperty(id, 'visibility', subVis);
+      }
+    });
+
+    if (STATE.showCityZonesLayer) {
+      ensureCityZonesOverlayLayers();
+    }
+    const cityVis = STATE.showCityZonesLayer ? 'visible' : 'none';
+    [
+      'city-zones-area-fill',
+      'city-zones-area-outline',
+      'city-zones-yamanote-fill',
+      'city-zones-yamanote-outline',
+      'city-zones-inner-dots',
+      'city-zones-border-dots',
+      'city-zones-center-dots',
+      'city-zones-area-labels'
+    ].forEach(id => {
+      if (map.getLayer(id)) {
+        map.setLayoutProperty(id, 'visibility', cityVis);
+      }
+    });
+
+    const btnLayers = document.getElementById('btn-toggle-zone-layers');
+    if (btnLayers) {
+      btnLayers.classList.toggle('active', !!(STATE.showSuburbanLayer || STATE.showCityZonesLayer));
+    }
   }
 
   // =======================================================
@@ -2398,7 +3672,7 @@
   // 5.0 全路線の向きを「公式起点 (0.0km) → 終点」へ正規化
   // =======================================================
   function normalizeLineStationOrders() {
-    const kilos = window.JR_OFFICIAL_KILOS;
+    const kilos = (typeof window !== 'undefined') ? window.JR_OFFICIAL_KILOS : null;
     if (!kilos || !LINES) return [];
 
     const reversedList = [];
@@ -3761,6 +5035,8 @@
 
     btnReset.addEventListener('click', (e) => {
       e.stopPropagation();
+      const zoneMenu = document.getElementById('zone-layer-menu');
+      if (zoneMenu) zoneMenu.style.display = 'none';
       const isVisible = menu.style.display !== 'none';
       if (isVisible) {
         menu.style.display = 'none';
@@ -3783,12 +5059,65 @@
     });
   }
 
+  function initZoneLayerMenu() {
+    const btnToggle = document.getElementById('btn-toggle-zone-layers');
+    const menu = document.getElementById('zone-layer-menu');
+    const chkSuburban = document.getElementById('chk-layer-suburban');
+    const chkCityZones = document.getElementById('chk-layer-city-zones');
+    if (!btnToggle || !menu) return;
+
+    function syncButtonActiveState() {
+      btnToggle.classList.toggle('active', !!(STATE.showSuburbanLayer || STATE.showCityZonesLayer));
+    }
+
+    if (chkSuburban) {
+      chkSuburban.checked = !!STATE.showSuburbanLayer;
+      chkSuburban.addEventListener('change', (e) => {
+        STATE.showSuburbanLayer = e.target.checked;
+        applyZoneOverlayVisibility();
+        syncButtonActiveState();
+      });
+    }
+
+    if (chkCityZones) {
+      chkCityZones.checked = !!STATE.showCityZonesLayer;
+      chkCityZones.addEventListener('change', (e) => {
+        STATE.showCityZonesLayer = e.target.checked;
+        applyZoneOverlayVisibility();
+        syncButtonActiveState();
+      });
+    }
+
+    btnToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const areaMenu = document.getElementById('area-preset-menu');
+      if (areaMenu) areaMenu.style.display = 'none';
+      const isVisible = menu.style.display !== 'none';
+      menu.style.display = isVisible ? 'none' : 'flex';
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#zone-layer-menu') && !e.target.closest('#btn-toggle-zone-layers')) {
+        menu.style.display = 'none';
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        menu.style.display = 'none';
+      }
+    });
+
+    syncButtonActiveState();
+  }
+
   function setupEventHandlers() {
     setupSearch();
     setupStationSheetMobileInteractions();
     setupRouteSheetMobileInteractions();
     setupTicketViaTooltipInteractions();
     initAreaPresetMenu();
+    initZoneLayerMenu();
     updateSearchPlaceholder();
 
     const btnToggleRouteBg = document.getElementById('btn-toggle-route-bg');
@@ -9074,6 +10403,13 @@
       getStationUiName,
       drawRouteOnMap,
       clearRouteMapLayers,
+      buildSuburbanOverlayGeoJSON,
+      buildCityZonesOverlayGeoJSON,
+      buildZoneAreaPolygons,
+      pointInGeoJSONGeometry,
+      buildZoneAreaPolygons,
+      pointInGeoJSONGeometry,
+      applyZoneOverlayVisibility,
       getMap: () => map,
       getStationMarkers: () => stationMarkers,
       getLinePolylines: () => linePolylines,
@@ -9111,6 +10447,10 @@
       getRelevantShinkansenStationList,
       determineDefaultPreset,
       isYamanoteZoneStation,
+      buildSuburbanOverlayGeoJSON,
+      buildCityZonesOverlayGeoJSON,
+      buildZoneAreaPolygons,
+      pointInGeoJSONGeometry,
       attachStationGhostOverlay,
       setStationInputValue,
       clearStationInputValue,

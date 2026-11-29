@@ -82,12 +82,68 @@
         <button type="button" id="btn-zoom-reset" class="ctrl-btn" title="エリア選択" aria-label="エリア選択">
           <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2" fill="none"/></svg>
         </button>
+        <button type="button" id="btn-toggle-zone-layers" class="ctrl-btn" title="特例エリア表示切替" aria-label="特例エリア表示切替">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+        </button>
       </div>
 
       <!-- エリア選択ポップオーバー -->
       <div id="area-preset-menu" class="area-preset-menu" style="display: none;">
         <div class="area-menu-header">エリア選択</div>
         <div class="area-menu-list" id="area-preset-list"></div>
+      </div>
+
+      <!-- 特例エリア表示切替ポップオーバー -->
+      <div id="zone-layer-menu" class="zone-layer-menu" style="display: none;">
+        <div class="area-menu-header">特例エリア表示</div>
+        <div class="zone-layer-list">
+          <div class="zone-layer-item">
+            <label class="zone-layer-toggle" for="chk-layer-suburban">
+              <div class="zone-layer-text">
+                <span class="zone-layer-title">大都市近郊区間</span>
+                <span class="zone-layer-sub">当日限り・途中下車不可（5エリア）</span>
+              </div>
+              <input type="checkbox" id="chk-layer-suburban" class="zone-layer-checkbox">
+              <span class="zone-layer-switch" aria-hidden="true"></span>
+            </label>
+            <div class="zone-layer-legend">
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#0ea5e9;"></span>東京</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#f97316;"></span>大阪</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#10b981;"></span>仙台</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#8b5cf6;"></span>新潟</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#ef4444;"></span>福岡</span>
+              <span class="zone-legend-chip"><span class="zone-ring" style="border-color:#0ea5e9;"></span>境界駅</span>
+            </div>
+          </div>
+          <div class="zone-layer-item">
+            <label class="zone-layer-toggle" for="chk-layer-city-zones">
+              <div class="zone-layer-text">
+                <span class="zone-layer-title">特定都区市内・山手線内</span>
+                <span class="zone-layer-sub">中心駅計算・ゾーン内途中下車不可</span>
+              </div>
+              <input type="checkbox" id="chk-layer-city-zones" class="zone-layer-checkbox">
+              <span class="zone-layer-switch" aria-hidden="true"></span>
+            </label>
+            <div class="zone-layer-legend zone-layer-legend-grid">
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#16a34a;"></span>山手線内</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#2563eb;"></span>東京都区</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#06b6d4;"></span>横浜</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#0ea5e9;"></span>札幌</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#10b981;"></span>仙台</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#f59e0b;"></span>名古屋</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#8b5cf6;"></span>京都</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#ec4899;"></span>大阪</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#f97316;"></span>神戸</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#ef4444;"></span>広島</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#14b8a6;"></span>北九州</span>
+              <span class="zone-legend-chip"><span class="zone-dot" style="background:#e11d48;"></span>福岡</span>
+            </div>
+            <div class="zone-layer-legend">
+              <span class="zone-legend-chip"><span class="zone-center-dot"></span>中心駅</span>
+              <span class="zone-legend-chip"><span class="zone-ring" style="border-color:#2563eb;"></span>境界駅</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
