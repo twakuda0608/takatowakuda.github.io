@@ -1141,6 +1141,98 @@
     return name.replace(/\([^)]*\)/g, "").replace(/（[^）]*）/g, "").trim();
   }
 
+  function pointToSegmentDistKm(lat, lng, aLat, aLng, bLat, bLng) {
+    const kx = 111.32 * Math.cos(lat * Math.PI / 180);
+    const ky = 110.574;
+    const ax = (aLng - lng) * kx, ay = (aLat - lat) * ky;
+    const bx = (bLng - lng) * kx, by = (bLat - lat) * ky;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    if (len2 === 0) return Math.hypot(ax, ay);
+    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2));
+    return Math.hypot(ax + t * dx, ay + t * dy);
+  }
+
+  function isPointNearTrackChains(lat, lng, chains, thresholdKm) {
+    const latMargin = thresholdKm / 110.574;
+    const lngMargin = thresholdKm / (111.32 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
+    for (let ci = 0; ci < chains.length; ci++) {
+      const ch = chains[ci];
+      for (let i = 0; i < ch.length - 1; i++) {
+        const aLat = ch[i][0], aLng = ch[i][1];
+        const bLat = ch[i + 1][0], bLng = ch[i + 1][1];
+        if (lat < Math.min(aLat, bLat) - latMargin || lat > Math.max(aLat, bLat) + latMargin) continue;
+        if (lng < Math.min(aLng, bLng) - lngMargin || lng > Math.max(aLng, bLng) + lngMargin) continue;
+        if (pointToSegmentDistKm(lat, lng, aLat, aLng, bLat, bLng) <= thresholdKm) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * 路線の線路ポリライン座標（[lat, lng]配列のリスト）を解決し、
+   * TRACKSデータに支線や一部区間が欠落している場合でも stations / branches から自動補完する。
+   */
+  function resolveLineLatLngChains(line, tracks) {
+    if (!line) return [];
+    const trackMap = tracks || (typeof window !== 'undefined' && window.JR_TRACKS) || {};
+    const rawTrackChains = trackMap[line.id];
+    const offsetMeters = line.trackOffset || 0;
+    const baseChains = [];
+
+    if (rawTrackChains && rawTrackChains.length > 0) {
+      for (let i = 0; i < rawTrackChains.length; i++) {
+        const latlngs = rawTrackChains[i].map(pt => (pt[0] > 90 ? [pt[1], pt[0]] : pt));
+        if (latlngs.length >= 2) baseChains.push(latlngs);
+      }
+    }
+
+    const fallbackChains = [];
+    if (baseChains.length === 0) {
+      const seqs = line.trackPath ? [line.trackPath] : [line.stations || [], ...(line.branches || [])];
+      seqs.forEach(seq => {
+        const pts = [];
+        for (let i = 0; i < seq.length; i++) {
+          const st = STATIONS[seq[i]];
+          if (st) pts.push([st.lat, st.lng]);
+        }
+        if (pts.length >= 2) fallbackChains.push(pts);
+      });
+    } else {
+      const THRESHOLD_KM = 0.8;
+      const nearCache = new Map();
+      const isCovered = (st) => {
+        if (nearCache.has(st.id)) return nearCache.get(st.id);
+        const ok = isPointNearTrackChains(st.lat, st.lng, baseChains, THRESHOLD_KM);
+        nearCache.set(st.id, ok);
+        return ok;
+      };
+      const seqs = [line.stations || [], ...(line.branches || [])];
+      seqs.forEach(seq => {
+        let run = [];
+        for (let i = 0; i < seq.length - 1; i++) {
+          const u = STATIONS[seq[i]];
+          const v = STATIONS[seq[i + 1]];
+          if (!u || !v) continue;
+          if (!isCovered(u) || !isCovered(v)) {
+            if (run.length === 0) run.push([u.lat, u.lng]);
+            run.push([v.lat, v.lng]);
+          } else if (run.length >= 2) {
+            fallbackChains.push(run);
+            run = [];
+          } else {
+            run = [];
+          }
+        }
+        if (run.length >= 2) fallbackChains.push(run);
+      });
+    }
+
+    const allChains = [...baseChains, ...fallbackChains];
+    if (offsetMeters === 0) return allChains;
+    return allChains.map(latlngs => offsetLineMeters(latlngs, offsetMeters));
+  }
+
   // 路線名ラベル用ポリラインの結合（ガイドパス生成）
   function buildSmoothedLineLabelFeatures(lines, tracks) {
     const labelFeatures = [];
@@ -1231,26 +1323,7 @@
     }
 
     lines.forEach(line => {
-      let rawChains = [];
-      const offsetMeters = line.trackOffset || 0;
-
-      if (tracks[line.id] && tracks[line.id].length > 0) {
-        rawChains = tracks[line.id].map(chain => {
-          const latlngs = chain.map(pt => (pt[0] > 90 ? [pt[1], pt[0]] : pt));
-          return offsetMeters !== 0 ? offsetLineMeters(latlngs, offsetMeters) : latlngs;
-        });
-      } else {
-        const pathStationIds = line.trackPath || line.stations;
-        const rawLatlngs = [];
-        pathStationIds.forEach(stId => {
-          const st = STATIONS[stId];
-          if (st) rawLatlngs.push([st.lat, st.lng]);
-        });
-        if (rawLatlngs.length >= 2) {
-          rawChains = [offsetMeters !== 0 ? offsetLineMeters(rawLatlngs, offsetMeters) : rawLatlngs];
-        }
-      }
-
+      const rawChains = resolveLineLatLngChains(line, tracks);
       if (rawChains.length === 0) return;
 
       const lnglatChains = rawChains.map(chain => chain.map(pt => [pt[1], pt[0]]));
@@ -1423,33 +1496,165 @@
     return coordChains;
   }
 
+  function isValidJapanLngLat(pt) {
+    return Array.isArray(pt) && pt.length >= 2 &&
+      Number.isFinite(pt[0]) && Number.isFinite(pt[1]) &&
+      pt[0] >= 122 && pt[0] <= 154 &&
+      pt[1] >= 20 && pt[1] <= 47;
+  }
+
+  function filterPointsByMedianRadius(points, maxDistKm = 450) {
+    const valid = (points || []).filter(isValidJapanLngLat);
+    if (valid.length < 3) return valid;
+    const lngs = valid.map(p => p[0]).sort((a, b) => a - b);
+    const lats = valid.map(p => p[1]).sort((a, b) => a - b);
+    const medLng = lngs[Math.floor(lngs.length / 2)];
+    const medLat = lats[Math.floor(lats.length / 2)];
+    const kmPerLat = 111.13;
+    const kmPerLng = 111.32 * Math.cos(medLat * Math.PI / 180);
+    const maxSq = maxDistKm * maxDistKm;
+    return valid.filter(p => {
+      const dx = (p[0] - medLng) * kmPerLng;
+      const dy = (p[1] - medLat) * kmPerLat;
+      return (dx * dx + dy * dy) < maxSq;
+    });
+  }
+
+  let cachedLandPolygons = null;
+  function getLandPolygonsCached() {
+    if (cachedLandPolygons) return cachedLandPolygons;
+    let topo = TOPO || (typeof window !== 'undefined' ? window.JR_TOPO : null);
+    let topojsonLib = (typeof window !== 'undefined' && window.topojson) ? window.topojson : null;
+
+    if ((!topo || !topojsonLib) && typeof require !== 'undefined') {
+      try {
+        if (!topojsonLib) topojsonLib = require('./topojson-client.min.js');
+      } catch (e) {}
+      try {
+        if (!topo) {
+          const fs = require('fs');
+          const path = require('path');
+          const vm = require('vm');
+          const code = fs.readFileSync(path.join(__dirname, 'data', 'borders.js'), 'utf8');
+          const sandbox = { window: {} };
+          vm.runInNewContext(code, sandbox);
+          topo = sandbox.window.JR_TOPO;
+        }
+      } catch (e) {}
+    }
+
+    if (!topo || !topo.objects || !topo.objects.japan || !topojsonLib || !topojsonLib.feature) {
+      return null;
+    }
+
+    const geo = topojsonLib.feature(topo, topo.objects.japan);
+    const list = [];
+    const features = (geo && geo.type === 'FeatureCollection' && Array.isArray(geo.features))
+      ? geo.features
+      : (geo ? [geo] : []);
+
+    for (const feat of features) {
+      const geom = feat && feat.geometry ? feat.geometry : feat;
+      if (!geom) continue;
+      const polys = geom.type === 'Polygon' ? [geom.coordinates]
+        : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
+      for (const poly of polys) {
+        if (!poly || !poly[0] || poly[0].length < 3) continue;
+        const outer = poly[0];
+        let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+        for (let i = 0; i < outer.length; i++) {
+          const pt = outer[i];
+          if (pt[0] < minLng) minLng = pt[0];
+          if (pt[0] > maxLng) maxLng = pt[0];
+          if (pt[1] < minLat) minLat = pt[1];
+          if (pt[1] > maxLat) maxLat = pt[1];
+        }
+        list.push({ rings: poly, minLng, maxLng, minLat, maxLat });
+      }
+    }
+
+    cachedLandPolygons = list;
+    return cachedLandPolygons;
+  }
+
+  function isPointInLandPolygons(lng, lat, landPolygons) {
+    if (!landPolygons || landPolygons.length === 0) return true;
+    const pt = [lng, lat];
+    for (let i = 0; i < landPolygons.length; i++) {
+      const p = landPolygons[i];
+      if (lng < p.minLng || lng > p.maxLng || lat < p.minLat || lat > p.maxLat) continue;
+      if (pointInRing(pt, p.rings[0])) {
+        let inHole = false;
+        for (let h = 1; h < p.rings.length; h++) {
+          if (pointInRing(pt, p.rings[h])) {
+            inHole = true;
+            break;
+          }
+        }
+        if (!inHole) return true;
+      }
+    }
+    return false;
+  }
+
+  function computeConvexHull(points) {
+    if (!points || points.length < 3) return points ? points.slice() : [];
+    const sorted = points.slice().sort((a, b) => (a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1]));
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lower = [];
+    for (let i = 0; i < sorted.length; i++) {
+      const p = sorted[i];
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
+        lower.pop();
+      }
+      lower.push(p);
+    }
+    const upper = [];
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const p = sorted[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
+        upper.pop();
+      }
+      upper.push(p);
+    }
+    lower.pop();
+    upper.pop();
+    return lower.concat(upper);
+  }
+
   /**
    * ポリライン [lng, lat] 列を一定間隔（km）でサンプリングして outArr へ追加する
+   * （日本国外座標・60km以上の異常ジャンプ線分をスキップ）
    */
   function samplePolylinePointsKm(lnglats, stepKm, kmPerLng, kmPerLat, outArr) {
     if (!lnglats || lnglats.length === 0) return;
-    outArr.push(lnglats[0]);
-    let accumKm = 0;
-    for (let i = 1; i < lnglats.length; i++) {
-      const p0 = lnglats[i - 1];
-      const p1 = lnglats[i];
-      const dx = (p1[0] - p0[0]) * kmPerLng;
-      const dy = (p1[1] - p0[1]) * kmPerLat;
+    let prevValid = null;
+    for (let i = 0; i < lnglats.length; i++) {
+      const pt = lnglats[i];
+      if (!isValidJapanLngLat(pt)) continue;
+      if (!prevValid) {
+        outArr.push(pt);
+        prevValid = pt;
+        continue;
+      }
+      const dx = (pt[0] - prevValid[0]) * kmPerLng;
+      const dy = (pt[1] - prevValid[1]) * kmPerLat;
       const segKm = Math.hypot(dx, dy);
-      if (segKm <= 0) continue;
-      if (accumKm + segKm >= stepKm) {
-        let distAlong = stepKm - accumKm;
-        while (distAlong <= segKm) {
+      if (segKm > 60) {
+        prevValid = pt;
+        continue;
+      }
+      if (segKm > 0) {
+        let distAlong = stepKm;
+        while (distAlong < segKm) {
           const t = distAlong / segKm;
-          outArr.push([p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t]);
+          outArr.push([prevValid[0] + (pt[0] - prevValid[0]) * t, prevValid[1] + (pt[1] - prevValid[1]) * t]);
           distAlong += stepKm;
         }
-        accumKm = segKm - (distAlong - stepKm);
-      } else {
-        accumKm += segKm;
       }
+      outArr.push(pt);
+      prevValid = pt;
     }
-    outArr.push(lnglats[lnglats.length - 1]);
   }
 
   function pointInRing(pt, ring) {
@@ -1512,22 +1717,26 @@
   }
 
   /**
-   * 符号付き距離場 + 空間ハッシュ + Marching Squares + Chaikin スムージングで
-   * エリア内を包み込み、エリア外駅を巻き込まない GeoJSON Polygon / MultiPolygon を生成する
+   * 凸包 + 空間ハッシュ + Flood Fill + 符号付き距離場 + Marching Squares + Chaikin スムージングで
+   * エリア内部を穴なく塗りつぶし、エリア外駅を巻き込まない GeoJSON Polygon / MultiPolygon を生成する
    */
   function buildZoneAreaPolygons(inPoints, outPoints, options = {}) {
-    if (!inPoints || inPoints.length === 0) return null;
+    const cleanIn = filterPointsByMedianRadius(inPoints, 450);
+    if (cleanIn.length === 0) return null;
 
-    const maxRadiusKm = options.maxRadiusKm || 5;
+    const edgeRadiusKm = options.edgeRadiusKm || options.maxRadiusKm || 5;
+    const interiorFillRadiusKm = options.interiorFillRadiusKm || Math.max(edgeRadiusKm * 2, 10);
+    const searchCellKm = Math.max(edgeRadiusKm, interiorFillRadiusKm);
     const gridRes = options.gridResolution || 60;
     const smoothIterations = (options.smoothIterations !== undefined) ? options.smoothIterations : 2;
+    const landPolygons = options.landPolygons || null;
     const minIslandAreaKm2 = (options.minIslandAreaKm2 !== undefined)
       ? options.minIslandAreaKm2
-      : Math.max(0.05, maxRadiusKm * maxRadiusKm * 0.05);
+      : Math.max(0.05, edgeRadiusKm * edgeRadiusKm * 0.05);
 
     let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
-    for (let i = 0; i < inPoints.length; i++) {
-      const p = inPoints[i];
+    for (let i = 0; i < cleanIn.length; i++) {
+      const p = cleanIn[i];
       if (p[0] < minLng) minLng = p[0];
       if (p[0] > maxLng) maxLng = p[0];
       if (p[1] < minLat) minLat = p[1];
@@ -1538,7 +1747,7 @@
     const kmPerLat = 111.13;
     const kmPerLng = 111.32 * Math.cos(midLat * Math.PI / 180);
 
-    const padKm = maxRadiusKm * 1.35;
+    const padKm = edgeRadiusKm * 1.4;
     const padLat = padKm / kmPerLat;
     const padLng = padKm / kmPerLng;
 
@@ -1552,19 +1761,42 @@
     const dLng = (gMaxLng - gMinLng) / cols;
     const dLat = (gMaxLat - gMinLat) / rows;
 
-    // 空間ハッシュグリッド構築（高速近傍探索）
-    function buildSpatialHash(points, cellKm, filterToBounds) {
-      const cellDegLng = cellKm / kmPerLng;
-      const cellDegLat = cellKm / kmPerLat;
+    const cleanOut = [];
+    if (outPoints && outPoints.length > 0) {
+      const outPadLng = (searchCellKm + padKm) / kmPerLng;
+      const outPadLat = (searchCellKm + padKm) / kmPerLat;
+      for (let i = 0; i < outPoints.length; i++) {
+        const p = outPoints[i];
+        if (!isValidJapanLngLat(p)) continue;
+        if (p[0] < minLng - outPadLng || p[0] > maxLng + outPadLng ||
+            p[1] < minLat - outPadLat || p[1] > maxLat + outPadLat) {
+          continue;
+        }
+        cleanOut.push(p);
+      }
+    }
+
+    // ステップ1: 凸包（Convex Hull）の算出
+    const hullRing = computeConvexHull(cleanIn);
+    let hullMinLng = Infinity, hullMaxLng = -Infinity, hullMinLat = Infinity, hullMaxLat = -Infinity;
+    for (let i = 0; i < hullRing.length; i++) {
+      const p = hullRing[i];
+      if (p[0] < hullMinLng) hullMinLng = p[0];
+      if (p[0] > hullMaxLng) hullMaxLng = p[0];
+      if (p[1] < hullMinLat) hullMinLat = p[1];
+      if (p[1] > hullMaxLat) hullMaxLat = p[1];
+    }
+
+    // ステップ2: 空間ハッシュ（細粒度セル + リング拡張で searchCellKm まで厳密高速探索）
+    const hashCellKm = Math.max(edgeRadiusKm, 3.0);
+    const maxHashRings = Math.max(1, Math.ceil(searchCellKm / hashCellKm));
+
+    function buildSpatialHash(points) {
+      const cellDegLng = hashCellKm / kmPerLng;
+      const cellDegLat = hashCellKm / kmPerLat;
       const mapHash = new Map();
       for (let i = 0; i < points.length; i++) {
         const p = points[i];
-        if (filterToBounds) {
-          if (p[0] < gMinLng - cellDegLng || p[0] > gMaxLng + cellDegLng ||
-              p[1] < gMinLat - cellDegLat || p[1] > gMaxLat + cellDegLat) {
-            continue;
-          }
-        }
         const gx = Math.floor((p[0] - gMinLng) / cellDegLng);
         const gy = Math.floor((p[1] - gMinLat) / cellDegLat);
         const key = (gx + 32768) * 65536 + (gy + 32768);
@@ -1578,62 +1810,225 @@
       return { mapHash, cellDegLng, cellDegLat };
     }
 
-    function queryNearestKm(lng, lat, hashObj) {
+    function queryNearestKmBounded(lng, lat, hashObj, maxRingsLimit) {
+      if (!hashObj || hashObj.mapHash.size === 0) return searchCellKm * 2;
       const gx = Math.floor((lng - gMinLng) / hashObj.cellDegLng);
       const gy = Math.floor((lat - gMinLat) / hashObj.cellDegLat);
       let minSq = Infinity;
-      for (let ox = -1; ox <= 1; ox++) {
-        for (let oy = -1; oy <= 1; oy++) {
-          const key = (gx + ox + 32768) * 65536 + (gy + oy + 32768);
+
+      for (let ring = 0; ring <= maxRingsLimit; ring++) {
+        if (ring === 0) {
+          const key = (gx + 32768) * 65536 + (gy + 32768);
           const bucket = hashObj.mapHash.get(key);
-          if (!bucket) continue;
-          for (let k = 0; k < bucket.length; k++) {
-            const p = bucket[k];
-            const dx = (p[0] - lng) * kmPerLng;
-            const dy = (p[1] - lat) * kmPerLat;
-            const dSq = dx * dx + dy * dy;
-            if (dSq < minSq) minSq = dSq;
+          if (bucket) {
+            for (let k = 0; k < bucket.length; k++) {
+              const p = bucket[k];
+              const dx = (p[0] - lng) * kmPerLng;
+              const dy = (p[1] - lat) * kmPerLat;
+              const dSq = dx * dx + dy * dy;
+              if (dSq < minSq) minSq = dSq;
+            }
           }
+        } else {
+          for (let ox = -ring; ox <= ring; ox++) {
+            for (let oy = -ring; oy <= ring; oy++) {
+              if (Math.abs(ox) !== ring && Math.abs(oy) !== ring) continue;
+              const key = (gx + ox + 32768) * 65536 + (gy + oy + 32768);
+              const bucket = hashObj.mapHash.get(key);
+              if (!bucket) continue;
+              for (let k = 0; k < bucket.length; k++) {
+                const p = bucket[k];
+                const dx = (p[0] - lng) * kmPerLng;
+                const dy = (p[1] - lat) * kmPerLat;
+                const dSq = dx * dx + dy * dy;
+                if (dSq < minSq) minSq = dSq;
+              }
+            }
+          }
+          const boundKm = ring * hashCellKm;
+          if (minSq <= boundKm * boundKm) break;
         }
       }
-      return minSq < Infinity ? Math.sqrt(minSq) : Infinity;
+      return minSq < Infinity ? Math.sqrt(minSq) : searchCellKm * 2;
     }
 
-    const inHash = buildSpatialHash(inPoints, maxRadiusKm, false);
-    const outHash = buildSpatialHash(outPoints || [], maxRadiusKm * 1.25, true);
+    const inHash = buildSpatialHash(cleanIn);
+    const outHash = buildSpatialHash(cleanOut);
 
-    // 符号付き距離場評価
+    // ステップ3: insideMask[r][c] の構築
     const stride = cols + 1;
-    const field = new Float64Array((rows + 1) * stride);
+    const totalNodes = (rows + 1) * stride;
+    const insideMask = new Uint8Array(totalNodes);
+    const dInArr = new Float32Array(totalNodes);
+    const dOutArr = new Float32Array(totalNodes);
+
     for (let r = 0; r <= rows; r++) {
       const lat = gMinLat + r * dLat;
       const rowOffset = r * stride;
+      const isPerimeterRow = (r === 0 || r === rows);
       for (let c = 0; c <= cols; c++) {
+        const idx = rowOffset + c;
+        if (isPerimeterRow || c === 0 || c === cols) {
+          insideMask[idx] = 0;
+          dInArr[idx] = searchCellKm;
+          dOutArr[idx] = 0;
+          continue;
+        }
+
         const lng = gMinLng + c * dLng;
-        const dIn = queryNearestKm(lng, lat, inHash);
-        if (dIn > maxRadiusKm) {
-          field[rowOffset + c] = maxRadiusKm - dIn;
+        const inHull = (hullRing.length >= 3 &&
+          lng >= hullMinLng && lng <= hullMaxLng &&
+          lat >= hullMinLat && lat <= hullMaxLat &&
+          pointInRing([lng, lat], hullRing));
+
+        // 高速化: 凸包外で細粒度1リング（edgeRadiusKm超）に無ければ確実に0
+        const dIn = queryNearestKmBounded(lng, lat, inHash, inHull ? maxHashRings : 1);
+        const dOut = (dIn <= searchCellKm)
+          ? queryNearestKmBounded(lng, lat, outHash, maxHashRings)
+          : searchCellKm * 2;
+
+        dInArr[idx] = dIn;
+        dOutArr[idx] = dOut;
+
+        if (dIn >= dOut * 0.96) {
+          insideMask[idx] = 0;
+        } else if (dIn <= edgeRadiusKm) {
+          insideMask[idx] = 1;
+        } else if (inHull && dIn <= interiorFillRadiusKm) {
+          insideMask[idx] = landPolygons ? (isPointInLandPolygons(lng, lat, landPolygons) ? 1 : 0) : 1;
         } else {
-          const dOut = queryNearestKm(lng, lat, outHash);
-          field[rowOffset + c] = Math.min(maxRadiusKm - dIn, (dOut - dIn) * 0.9);
+          insideMask[idx] = 0;
+        }
+      }
+    }
+
+    // ステップ4: 外周 BFS (Flood Fill) で内側の閉じた穴（エリア外駅を含まない穴）を完全に埋める
+    const exteriorMask = new Uint8Array(totalNodes);
+    const bfsQueue = new Int32Array(totalNodes);
+    let qHead = 0;
+    let qTail = 0;
+
+    for (let r = 0; r <= rows; r++) {
+      for (let c = 0; c <= cols; c++) {
+        if (r !== 0 && r !== rows && c !== 0 && c !== cols) continue;
+        const idx = r * stride + c;
+        if (insideMask[idx] === 0 && exteriorMask[idx] === 0) {
+          exteriorMask[idx] = 1;
+          bfsQueue[qTail++] = idx;
+        }
+      }
+    }
+
+    while (qHead < qTail) {
+      const curIdx = bfsQueue[qHead++];
+      const cr = (curIdx / stride) | 0;
+      const cc = curIdx - cr * stride;
+
+      if (cr > 0) {
+        const nIdx = curIdx - stride;
+        if (insideMask[nIdx] === 0 && exteriorMask[nIdx] === 0) { exteriorMask[nIdx] = 1; bfsQueue[qTail++] = nIdx; }
+      }
+      if (cr < rows) {
+        const nIdx = curIdx + stride;
+        if (insideMask[nIdx] === 0 && exteriorMask[nIdx] === 0) { exteriorMask[nIdx] = 1; bfsQueue[qTail++] = nIdx; }
+      }
+      if (cc > 0) {
+        const nIdx = curIdx - 1;
+        if (insideMask[nIdx] === 0 && exteriorMask[nIdx] === 0) { exteriorMask[nIdx] = 1; bfsQueue[qTail++] = nIdx; }
+      }
+      if (cc < cols) {
+        const nIdx = curIdx + 1;
+        if (insideMask[nIdx] === 0 && exteriorMask[nIdx] === 0) { exteriorMask[nIdx] = 1; bfsQueue[qTail++] = nIdx; }
+      }
+    }
+
+    // エリア外駅が存在するグリッド頂点周辺を事前マーク
+    const hasOutNode = new Uint8Array(totalNodes);
+    for (let i = 0; i < cleanOut.length; i++) {
+      const p = cleanOut[i];
+      const oc = Math.floor((p[0] - gMinLng) / dLng);
+      const or = Math.floor((p[1] - gMinLat) / dLat);
+      for (let dr = 0; dr <= 1; dr++) {
+        const rr = or + dr;
+        if (rr < 0 || rr > rows) continue;
+        for (let dc = 0; dc <= 1; dc++) {
+          const cc = oc + dc;
+          if (cc < 0 || cc > cols) continue;
+          hasOutNode[rr * stride + cc] = 1;
+        }
+      }
+    }
+
+    // 外周から到達できない 0 セルの連結成分ごとに、エリア外駅が含まれなければ insideMask = 1 に反転
+    const holeVisited = new Uint8Array(totalNodes);
+    for (let idx = 0; idx < totalNodes; idx++) {
+      if (insideMask[idx] === 0 && exteriorMask[idx] === 0 && holeVisited[idx] === 0) {
+        let compHead = 0;
+        let compTail = 0;
+        let containsOut = false;
+        holeVisited[idx] = 1;
+        bfsQueue[compTail++] = idx;
+
+        while (compHead < compTail) {
+          const curIdx = bfsQueue[compHead++];
+          if (hasOutNode[curIdx]) containsOut = true;
+          const cr = (curIdx / stride) | 0;
+          const cc = curIdx - cr * stride;
+
+          const tryPush = (nIdx) => {
+            if (insideMask[nIdx] === 0 && exteriorMask[nIdx] === 0 && holeVisited[nIdx] === 0) {
+              holeVisited[nIdx] = 1;
+              bfsQueue[compTail++] = nIdx;
+            }
+          };
+          if (cr > 0) tryPush(curIdx - stride);
+          if (cr < rows) tryPush(curIdx + stride);
+          if (cc > 0) tryPush(curIdx - 1);
+          if (cc < cols) tryPush(curIdx + 1);
+        }
+
+        if (!containsOut) {
+          for (let k = 0; k < compTail; k++) {
+            insideMask[bfsQueue[k]] = 1;
+          }
+        }
+      }
+    }
+
+    // ステップ5: 符号付き距離場 field の生成（全点有限値・外周は必ず負値 -edgeRadiusKm）
+    const field = new Float64Array(totalNodes);
+    for (let r = 0; r <= rows; r++) {
+      const rowOffset = r * stride;
+      const isPerimeterRow = (r === 0 || r === rows);
+      for (let c = 0; c <= cols; c++) {
+        const idx = rowOffset + c;
+        if (isPerimeterRow || c === 0 || c === cols) {
+          field[idx] = -edgeRadiusKm;
+        } else if (insideMask[idx] === 1) {
+          const diff = (dOutArr[idx] - dInArr[idx]) * 0.5;
+          const safeDiff = Number.isFinite(diff) ? diff : edgeRadiusKm;
+          field[idx] = Math.max(0.15, Math.min(edgeRadiusKm, safeDiff));
+        } else {
+          const diff = dInArr[idx] - dOutArr[idx];
+          const safeDiff = Number.isFinite(diff) ? diff : edgeRadiusKm;
+          field[idx] = -Math.max(0.15, Math.min(edgeRadiusKm, Math.max(0.15, safeDiff)));
         }
       }
     }
 
     // Marching Squares で val = 0 の等高線セグメント抽出（トポロジーキーで完全連結）
-    // 辺番号: 0=bottom(BL-BR), 1=right(BR-TR), 2=top(TR-TL), 3=left(TL-BL)
     const MS_TABLE = [
       [],
       [[3, 0]],
       [[0, 1]],
       [[3, 1]],
       [[1, 2]],
-      null, // saddle 5
+      null,
       [[0, 2]],
       [[3, 2]],
       [[2, 3]],
       [[2, 0]],
-      null, // saddle 10
+      null,
       [[2, 1]],
       [[1, 3]],
       [[1, 0]],
@@ -1678,7 +2073,8 @@
       }
       if (!edgeCoords.has(key)) {
         let t = (va === vb) ? 0.5 : (va / (va - vb));
-        if (t < 0.001) t = 0.001;
+        if (!Number.isFinite(t)) t = 0.5;
+        else if (t < 0.001) t = 0.001;
         else if (t > 0.999) t = 0.999;
         edgeCoords.set(key, [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]);
       }
@@ -1727,7 +2123,10 @@
 
       while (curr && !visitedEdges.has(curr)) {
         visitedEdges.add(curr);
-        ring.push(edgeCoords.get(curr));
+        const pt = edgeCoords.get(curr);
+        if (isValidJapanLngLat(pt)) {
+          ring.push(pt);
+        }
         const nbs = edgeAdj.get(curr) || [];
         let next = null;
         for (let i = 0; i < nbs.length; i++) {
@@ -1789,9 +2188,18 @@
         cur.polyIdx = polygons.length;
         polygons.push([closed]);
       } else if (nearestParentIdx >= 0 && ringMeta[nearestParentIdx].polyIdx !== undefined) {
-        // 穴リングは CW（signedArea < 0）
-        if (cur.signedArea > 0) closed.reverse();
-        polygons[ringMeta[nearestParentIdx].polyIdx].push(closed);
+        // 穴リング内にエリア外駅が1つも含まれない場合は穴としてくり抜かず完全ベタ塗りを保証
+        let holeHasOutStation = false;
+        for (let k = 0; k < cleanOut.length; k++) {
+          if (pointInRing(cleanOut[k], cur.pts)) {
+            holeHasOutStation = true;
+            break;
+          }
+        }
+        if (holeHasOutStation) {
+          if (cur.signedArea > 0) closed.reverse();
+          polygons[ringMeta[nearestParentIdx].polyIdx].push(closed);
+        }
       }
     }
 
@@ -1860,6 +2268,7 @@
       if (hasConv) convStations.push(st);
     }
 
+    const landPolygons = getLandPolygonsCached();
     const defMap = fareEngine.SUBURBAN_DEFINITION;
     const stationSets = fareEngine.buildSuburbanStationSets(LINES, STATIONS) || {};
     const features = [];
@@ -1873,7 +2282,7 @@
       let sumLat = 0;
       for (const stId of areaSet) {
         const st = STATIONS[stId];
-        if (st && st.lat != null && st.lng != null) {
+        if (st && isValidJapanLngLat([st.lng, st.lat])) {
           inPoints.push([st.lng, st.lat]);
           sumLat += st.lat;
         }
@@ -1889,19 +2298,7 @@
         def.fullLines.forEach(lineId => {
           const line = lineById[lineId];
           if (!line || line.category === 'shinkansen') return;
-          const offsetMeters = line.trackOffset || 0;
-          let lineChains = [];
-          if (tracks[line.id] && tracks[line.id].length > 0) {
-            lineChains = tracks[line.id].map(chain => {
-              const latlngs = chain.map(pt => (pt[0] > 90 ? [pt[1], pt[0]] : pt));
-              const pts = offsetMeters !== 0 ? offsetLineMeters(latlngs, offsetMeters) : latlngs;
-              return pts.map(pt => [pt[1], pt[0]]);
-            });
-          } else {
-            const pathIds = line.trackPath || line.stations || [];
-            const lnglats = pathIds.map(id => STATIONS[id]).filter(Boolean).map(st => [st.lng, st.lat]);
-            if (lnglats.length >= 2) lineChains = [lnglats];
-          }
+          const lineChains = resolveLineLatLngChains(line, tracks).map(pts => pts.map(pt => [pt[1], pt[0]]));
           lineChains.forEach(chain => samplePolylinePointsKm(chain, 4.0, kmPerLng, kmPerLat, inPoints));
         });
       }
@@ -1918,15 +2315,17 @@
       const outPoints = [];
       for (let i = 0; i < convStations.length; i++) {
         const st = convStations[i];
-        if (!areaSet.has(st.id)) {
+        if (!areaSet.has(st.id) && isValidJapanLngLat([st.lng, st.lat])) {
           outPoints.push([st.lng, st.lat]);
         }
       }
 
       const geometry = buildZoneAreaPolygons(inPoints, outPoints, {
-        maxRadiusKm: 11,
-        gridResolution: 90,
+        edgeRadiusKm: 9.0,
+        interiorFillRadiusKm: 42.0,
+        gridResolution: 110,
         smoothIterations: 2,
+        landPolygons: landPolygons,
         minIslandAreaKm2: 8.0
       });
 
@@ -2071,7 +2470,7 @@
       let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
       for (const stId of zoneStationIds) {
         const st = STATIONS[stId];
-        if (!st || st.lat == null || st.lng == null) continue;
+        if (!st || !isValidJapanLngLat([st.lng, st.lat])) continue;
         inPoints.push([st.lng, st.lat]);
         if (st.lng < minLng) minLng = st.lng;
         if (st.lng > maxLng) maxLng = st.lng;
@@ -2086,7 +2485,7 @@
       const sampleStepKm = isYamanote ? 0.5 : 1.0;
 
       // 該当ゾーンをかすめる在来線のみ高速抽出してサンプリング
-      const bPad = 0.1;
+      const bPad = 0.15;
       convLines.forEach(line => {
         const chains = [line.stations, ...(line.branches || [])];
         let touchesZone = false;
@@ -2105,17 +2504,19 @@
       for (let i = 0; i < convStations.length; i++) {
         const st = convStations[i];
         if (!zoneStationIds.has(st.id) &&
+            isValidJapanLngLat([st.lng, st.lat]) &&
             st.lng >= minLng - bPad && st.lng <= maxLng + bPad &&
             st.lat >= minLat - bPad && st.lat <= maxLat + bPad) {
           outPoints.push([st.lng, st.lat]);
         }
       }
 
-      const maxRadiusKm = isYamanote ? 1.6 : 2.8;
       const geometry = buildZoneAreaPolygons(inPoints, outPoints, {
-        maxRadiusKm,
-        gridResolution: 60,
+        edgeRadiusKm: isYamanote ? 0.7 : 1.8,
+        interiorFillRadiusKm: isYamanote ? 8.0 : 10.0,
+        gridResolution: 75,
         smoothIterations: 2,
+        landPolygons: null,
         minIslandAreaKm2: isYamanote ? 0.12 : 0.35
       });
 
@@ -2328,7 +2729,7 @@
         },
         paint: {
           'fill-color': ['get', 'color'],
-          'fill-opacity': 0.22
+          'fill-opacity': 0.18
         }
       }, areaBeforeId);
 
@@ -2363,7 +2764,7 @@
         },
         paint: {
           'fill-color': ['get', 'color'],
-          'fill-opacity': 0.26
+          'fill-opacity': 0.28
         }
       }, areaBeforeId);
 
@@ -2546,26 +2947,7 @@
 
     LINES.forEach(line => {
       const isShinkansen = line.category === "shinkansen";
-      const offsetMeters = line.trackOffset || 0;
-      let lineChains = [];
-
-      if (TRACKS[line.id] && TRACKS[line.id].length > 0) {
-        lineChains = TRACKS[line.id].map(chain => {
-          const latlngs = chain.map(pt => (pt[0] > 90 ? [pt[1], pt[0]] : pt));
-          return offsetMeters !== 0 ? offsetLineMeters(latlngs, offsetMeters) : latlngs;
-        });
-      } else {
-        const pathStationIds = line.trackPath || line.stations;
-        const rawLatlngs = [];
-        pathStationIds.forEach(stId => {
-          const st = STATIONS[stId];
-          if (st) rawLatlngs.push([st.lat, st.lng]);
-        });
-        if (rawLatlngs.length >= 2) {
-          lineChains = [offsetMeters !== 0 ? offsetLineMeters(rawLatlngs, offsetMeters) : rawLatlngs];
-        }
-      }
-
+      const lineChains = resolveLineLatLngChains(line, TRACKS);
       if (lineChains.length === 0) return;
 
       const allCoordsForLine = [];
@@ -10407,6 +10789,7 @@
       buildCityZonesOverlayGeoJSON,
       buildZoneAreaPolygons,
       pointInGeoJSONGeometry,
+      resolveLineLatLngChains,
       buildZoneAreaPolygons,
       pointInGeoJSONGeometry,
       applyZoneOverlayVisibility,
@@ -10451,6 +10834,7 @@
       buildCityZonesOverlayGeoJSON,
       buildZoneAreaPolygons,
       pointInGeoJSONGeometry,
+      resolveLineLatLngChains,
       attachStationGhostOverlay,
       setStationInputValue,
       clearStationInputValue,

@@ -455,6 +455,103 @@
     if (tracks['tokai-tokaido'] && tracks['tokai-tokaido'][4]) {
       tracks['tokai-tokaido'][4].splice(98, 0, [34.96935, 137.05999]); // 三河安城
     }
+
+    // 東海道本線支線（品鶴線：品川〜西大井〜武蔵小杉〜新川崎〜鶴見 ＆ 相鉄・JR直通：武蔵小杉〜羽沢横浜国大）
+    if (tracks['tokaido'] && tracks['yokosuka-sobu-rapid'] && tracks['yokosuka-sobu-rapid'][0]) {
+      const ysr = tracks['yokosuka-sobu-rapid'][0];
+      const hinkaku = ysr.slice(247, 318).reverse(); // 品川 [35.62927,139.73844] -> 鶴見 [35.50637,139.67578]
+      const sotetsuViaTsurumi = [
+        ...ysr.slice(249, 279).reverse(), // 武蔵小杉〜新川崎〜鶴見北付近 [35.50958,139.67649]
+        [35.5058, 139.6695],
+        [35.5020, 139.6540],
+        [35.4970, 139.6340],
+        [35.4910, 139.6120],
+        [35.4855, 139.5950],
+        [35.48123, 139.58613] // 羽沢横浜国大
+      ];
+      tracks['tokaido'].push(hinkaku, sotetsuViaTsurumi);
+    }
+
+    // 南武線（浜川崎支線：尻手〜八丁畷〜川崎新町〜小田栄〜浜川崎）
+    if (tracks['nambu']) {
+      tracks['nambu'].push([
+        [35.53037, 139.68459], // 尻手（本線接続）
+        [35.53098, 139.68430], // 尻手
+        [35.52890, 139.68520],
+        [35.52640, 139.68740],
+        [35.52307, 139.69138], // 八丁畷
+        [35.52080, 139.69480],
+        [35.51833, 139.69926], // 川崎新町
+        [35.51442, 139.70508], // 小田栄
+        [35.51190, 139.70940],
+        [35.50973, 139.71377], // 浜川崎
+        [35.50978, 139.71398]  // 浜川崎（鶴見線接続）
+      ]);
+    }
+
+    // 気仙沼線（前谷地〜和渕〜のの岳〜陸前豊里〜御岳堂〜柳津）
+    if (!tracks['kesennuma-line'] || tracks['kesennuma-line'].length === 0) {
+      tracks['kesennuma-line'] = [[
+        [38.51210, 141.19439], // 前谷地
+        [38.51780, 141.20750],
+        [38.52589, 141.22046], // 和渕
+        [38.53900, 141.22420],
+        [38.55266, 141.22582], // のの岳
+        [38.56750, 141.23350],
+        [38.58231, 141.24351], // 陸前豊里
+        [38.59550, 141.25350],
+        [38.60574, 141.26474], // 御岳堂
+        [38.60950, 141.28400],
+        [38.61182, 141.30636]  // 柳津
+      ]];
+    }
+
+    // 全国残存チェーン分断箇所の連結補完
+    prependPoint('suigun-line', 1, [36.45587, 140.49253]); // 上菅谷（常陸太田支線）
+    if (tracks['hokkaido-kaikyo'] && tracks['hokkaido-kaikyo'].length >= 3) {
+      appendPoint('hokkaido-kaikyo', 0, tracks['hokkaido-kaikyo'][1][0]);
+      appendPoint('hokkaido-kaikyo', 1, tracks['hokkaido-kaikyo'][2][0]);
+    }
+    if (tracks['tokai-tokaido'] && tracks['tokai-tokaido'][6] && tracks['tokai-tokaido'][7]) {
+      appendPoint('tokai-tokaido', 6, tracks['tokai-tokaido'][7][0]);
+    }
+    if (tracks['sanyo-main'] && tracks['sanyo-main'][4] && tracks['sanyo-main'][7]) {
+      const ch4 = tracks['sanyo-main'][4];
+      const ch7 = tracks['sanyo-main'][7];
+      tracks['sanyo-main'].push([ch4[ch4.length - 1], ch7[ch7.length - 1]]);
+    }
+    if (tracks['kyushu-kagoshima'] && tracks['kyushu-kagoshima'].length >= 13) {
+      const ch5 = tracks['kyushu-kagoshima'][5];
+      const ch3 = tracks['kyushu-kagoshima'][3];
+      const ch12 = tracks['kyushu-kagoshima'][12];
+      const ch1 = tracks['kyushu-kagoshima'][1];
+      tracks['kyushu-kagoshima'].push(
+        [ch5[ch5.length - 1], ch3[0]],
+        [ch3[ch3.length - 1], ch12[ch12.length - 1]],
+        [ch12[0], [33.86819, 130.74348], ch1[ch1.length - 1]]
+      );
+    }
+    if (tracks['kyushu-nippo'] && tracks['kyushu-nippo'].length >= 9) {
+      const ch3 = tracks['kyushu-nippo'][3];
+      const ch8 = tracks['kyushu-nippo'][8];
+      const ch2 = tracks['kyushu-nippo'][2];
+      tracks['kyushu-nippo'].push(
+        [ch3[ch3.length - 1], ch8[0]],
+        [ch8[ch8.length - 1], ch2[ch2.length - 1]]
+      );
+    }
+    if (tracks['kyushu-chikuhi'] && tracks['kyushu-chikuhi'].length >= 2) {
+      const ch0 = tracks['kyushu-chikuhi'][0];
+      const ch1 = tracks['kyushu-chikuhi'][1];
+      tracks['kyushu-chikuhi'].push([
+        ch0[ch0.length - 1],
+        [33.44592, 129.96870], // 唐津
+        [33.43100, 129.97450],
+        [33.41300, 129.97900],
+        [33.39326, 129.98127], // 山本
+        ch1[0]
+      ]);
+    }
   }
 
   _patchTrackContinuity(JR_TRACKS);

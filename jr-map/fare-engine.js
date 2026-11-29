@@ -566,9 +566,15 @@
     'osaka::tennoji': 11.0,
     'osaka::jr-nanba': 7.3,
     // 横浜 (yokohama)
-    'yokohama::shin-yokohama': 6.1,
-    'yokohama::ofuna': 17.7,
+    'yokohama::kawasaki': 10.6,
+    'yokohama::yako': 13.2,
+    'yokohama::shitte': 12.3,
+    'yokohama::hamakawasaki': 12.8,
     'yokohama::tsurumi': 7.1,
+    'yokohama::shin-yokohama': 6.1,
+    'yokohama::nagatsuta': 19.5,
+    'yokohama::totsuka': 12.1,
+    'yokohama::hongodai': 18.5,
     // 名古屋 (nagoya)
     'nagoya::kanayama': 3.3,
     'nagoya::chikusa': 6.1,
