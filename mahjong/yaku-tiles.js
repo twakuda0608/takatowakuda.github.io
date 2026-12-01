@@ -1,5 +1,5 @@
 // 麻雀牌レンダリングエンジン
-// 本物の麻雀牌を忠実に再現した公式ベクターSVG（CC0 / Public Domain）を使用
+// Riichi Mahjong Tiles by FluffyStuff (CC BY 4.0) を使用
 
 const TILE_MAP = {
   // 萬子

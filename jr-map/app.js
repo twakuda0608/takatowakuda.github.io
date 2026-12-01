@@ -8722,12 +8722,18 @@
       params.set('fare', fareType);
     }
     const query = params.toString();
-    const newUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
-    window.history.replaceState({ jrRoute: true }, '', newUrl);
+    if (query) {
+      window.location.replace(`#${query}`);
+    } else if (window.location.hash) {
+      window.location.replace('#');
+    }
   }
 
   function restoreRouteFromUrl() {
-    const params = new URLSearchParams(window.location.search);
+    const hashQuery = window.location.hash && window.location.hash.length > 1
+      ? window.location.hash.slice(1)
+      : '';
+    const params = new URLSearchParams(hashQuery || window.location.search);
     const fromId = params.get('from');
     const toId = params.get('to');
     const mode = params.get('mode');
@@ -10238,7 +10244,11 @@
     pairReversedMap.clear();
 
     try {
-      window.history.replaceState({}, '', window.location.pathname);
+      if (window.location.search) {
+        window.history.replaceState({}, '', window.location.pathname);
+      } else if (window.location.hash) {
+        window.location.replace('#');
+      }
     } catch (e) {}
 
     const shinkansenChk = document.getElementById('chk-use-shinkansen');

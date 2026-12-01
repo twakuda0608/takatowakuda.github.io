@@ -3,18 +3,23 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow">
   <title>漢字の学習年</title>
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
   <link rel="apple-touch-icon" href="/Wave.jpg">
   <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-5XPYDMQ921');
-</script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){dataLayer.push(arguments);};
+    if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
+      var gs = document.createElement('script');
+      gs.async = true;
+      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
+      document.head.appendChild(gs);
+      gtag('js', new Date());
+      gtag('config', 'G-5XPYDMQ921');
+    }
+  </script>
   <link rel="stylesheet" href="/common.css">
   <link rel="stylesheet" href="style.css">
 </head>

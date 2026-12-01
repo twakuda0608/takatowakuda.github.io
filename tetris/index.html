@@ -3,18 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Python × tkinter テトリス完全攻略カリキュラム</title>
-  <meta name="description" content="中学生からプログラミングのプロへ！Pythonとtkinterだけでつくる公式仕様テトリス完全攻略カリキュラム。全12回の図解満載Webテキスト。">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Python × tkinter テトリス風落ちものパズル完全攻略カリキュラム</title>
+  <meta name="description" content="中学生からプログラミングのプロへ！Pythonとtkinterだけでつくるテトリス風落ちものパズル完全攻略カリキュラム。全12回の図解満載Webテキスト。">
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
   <link rel="apple-touch-icon" href="/Wave.jpg">
   
   <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-5XPYDMQ921');
+    window.gtag = function(){dataLayer.push(arguments);};
+    if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
+      var gs = document.createElement('script');
+      gs.async = true;
+      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
+      document.head.appendChild(gs);
+      gtag('js', new Date());
+      gtag('config', 'G-5XPYDMQ921');
+    }
   </script>
 
   <!-- 共通スタイル -->
@@ -56,7 +62,7 @@
   <div class="hero-header">
     <div class="hero-inner">
       <div class="hero-badge">塾・プログラミング学習カリキュラム</div>
-      <h1 class="hero-title">Python × tkinter でつくる<br>公式仕様テトリス完全攻略テキスト</h1>
+      <h1 class="hero-title">Python × tkinter でつくる<br>テトリス風落ちものパズル完全攻略テキスト</h1>
       <p class="hero-subtitle">中学生からプログラミングのプロへ！図解満載＆カラーコードで見るゲームアルゴリズム</p>
       
       <div class="meta-tags">
@@ -90,11 +96,11 @@
   <div class="toc-scroll">
     <div class="toc-section-title">第1部：MVP基本完成編</div>
     <ul class="toc-list">
-      <li><a href="#lesson-1" class="toc-link" data-target="lesson-1"><span class="toc-num">第1回</span><span class="toc-title">tkinterの基本とお絵かき</span></a></li><li><a href="#lesson-2" class="toc-link" data-target="lesson-2"><span class="toc-num">第2回</span><span class="toc-title">10×20の盤面とブロックの定義</span></a></li><li><a href="#lesson-3" class="toc-link" data-target="lesson-3"><span class="toc-num">第3回</span><span class="toc-title">動かそう！移動・落下・ゲームループ</span></a></li><li><a href="#lesson-4" class="toc-link" data-target="lesson-4"><span class="toc-num">第4回</span><span class="toc-title">絶対にすり抜けない！当たり判定 can_place</span></a></li><li><a href="#lesson-5" class="toc-link" data-target="lesson-5"><span class="toc-num">第5回</span><span class="toc-title">くるっと回そう！回転の仕組み</span></a></li><li><a href="#lesson-6" class="toc-link" data-target="lesson-6"><span class="toc-num">第6回</span><span class="toc-title">盤面固定・ライン消去・基本テトリス完成！</span></a></li>
+      <li><a href="#lesson-1" class="toc-link" data-target="lesson-1"><span class="toc-num">第1回</span><span class="toc-title">tkinterの基本とお絵かき</span></a></li><li><a href="#lesson-2" class="toc-link" data-target="lesson-2"><span class="toc-num">第2回</span><span class="toc-title">10×20の盤面とブロックの定義</span></a></li><li><a href="#lesson-3" class="toc-link" data-target="lesson-3"><span class="toc-num">第3回</span><span class="toc-title">動かそう！移動・落下・ゲームループ</span></a></li><li><a href="#lesson-4" class="toc-link" data-target="lesson-4"><span class="toc-num">第4回</span><span class="toc-title">絶対にすり抜けない！当たり判定 can_place</span></a></li><li><a href="#lesson-5" class="toc-link" data-target="lesson-5"><span class="toc-num">第5回</span><span class="toc-title">くるっと回そう！回転の仕組み</span></a></li><li><a href="#lesson-6" class="toc-link" data-target="lesson-6"><span class="toc-num">第6回</span><span class="toc-title">盤面固定・ライン消去・基本落ちものパズル完成！</span></a></li>
     </ul>
     <div class="toc-section-title">第2部：プロ仕様アップグレード編</div>
     <ul class="toc-list">
-      <li><a href="#lesson-7" class="toc-link" data-target="lesson-7"><span class="toc-num">第7回</span><span class="toc-title">落下予測！ゴーストブロック（影）の仕組み</span></a></li><li><a href="#lesson-8" class="toc-link" data-target="lesson-8"><span class="toc-num">第8回</span><span class="toc-title">公平なランダム！「7-bag」システムの秘密</span></a></li><li><a href="#lesson-9" class="toc-link" data-target="lesson-9"><span class="toc-num">第9回</span><span class="toc-title">ギリギリ操作！ロックディレイ（遊び時間）</span></a></li><li><a href="#lesson-10" class="toc-link" data-target="lesson-10"><span class="toc-num">第10回</span><span class="toc-title">ホールド機能＆NEXTミノ表示</span></a></li><li><a href="#lesson-11" class="toc-link" data-target="lesson-11"><span class="toc-num">第11回</span><span class="toc-title">壁キックの奇跡！公式回転「SRS」</span></a></li><li><a href="#lesson-12" class="toc-link" data-target="lesson-12"><span class="toc-num">第12回</span><span class="toc-title">T-Spin判定＆テトリス究極完成！</span></a></li>
+      <li><a href="#lesson-7" class="toc-link" data-target="lesson-7"><span class="toc-num">第7回</span><span class="toc-title">落下予測！ゴーストブロック（影）の仕組み</span></a></li><li><a href="#lesson-8" class="toc-link" data-target="lesson-8"><span class="toc-num">第8回</span><span class="toc-title">公平なランダム！「7-bag」システムの秘密</span></a></li><li><a href="#lesson-9" class="toc-link" data-target="lesson-9"><span class="toc-num">第9回</span><span class="toc-title">ギリギリ操作！ロックディレイ（遊び時間）</span></a></li><li><a href="#lesson-10" class="toc-link" data-target="lesson-10"><span class="toc-num">第10回</span><span class="toc-title">ホールド機能＆NEXTミノ表示</span></a></li><li><a href="#lesson-11" class="toc-link" data-target="lesson-11"><span class="toc-num">第11回</span><span class="toc-title">壁キックの奇跡！SRS回転「壁キック」</span></a></li><li><a href="#lesson-12" class="toc-link" data-target="lesson-12"><span class="toc-num">第12回</span><span class="toc-title">T-Spin判定＆落ちものパズル究極完成！</span></a></li>
     </ul>
     <div class="toc-section-title">教材リソース</div>
     <ul class="toc-list toc-links">
@@ -113,19 +119,19 @@
 <h2 class="sub-heading-2">【本書の特徴と学習の進め方】</h2>
 <h3 class="sub-heading-3">第1部：MVP基本完成編（第1回〜第6回）</h3>
 <ul class="content-list">
-<li>画面の座標とお絵かきから始め、6回で「100%遊べる本格テトリス」を完成させます。</li>
+<li>画面の座標とお絵かきから始め、6回で「100%遊べる本格落ちものパズル」を完成させます。</li>
 <li>途中で授業のコマ数が足りなくなったり、進度が遅れても、第6回で全員がゲーム完成の感動を体験できます！</li>
 </ul>
 <h3 class="sub-heading-3">第2部：プロ仕様アップグレード編（第7回〜第12回）</h3>
 <ul class="content-list">
-<li>完成したテトリスに、世界の公式テトリスと同じ神機能を1つずつ追加します。</li>
+<li>完成した基本パズルに、定番の落ちものパズルと同じ便利機能を1つずつ追加します。</li>
 <li>落下予測の影（ゴースト）、7-bag公平乱数、ロックディレイ（遊び時間）、ホールド＆NEXT表示、SRS壁キック、T-Spin判定を完全攻略！</li>
 </ul>
 <h2 class="sub-heading-2">【全12回の学習ロードマップ】</h2>
-<div class="table-responsive"><table class="curriculum-table"><thead><tr><th>部</th><th>回</th><th>テーマ</th><th>身につくこと・ゴール</th><th>完全実行ファイル</th></tr></thead><tbody><tr><td><strong>第1部<br/>基本<br/>完成</strong></td><td>第1回</td><td>tkinterとお絵かき</td><td>ウィンドウ作成、Canvas、単色ブロック描画、画面座標</td><td><code>lesson1_canvas.py</code></td></tr><tr><td></td><td>第2回</td><td>マス目とミノの定義</td><td>四角形から10×20方眼紙へ！盤面リスト・ミノ7種・完成コード</td><td><code>lesson2_grid_blocks.py</code></td></tr><tr><td></td><td>第3回</td><td>移動・落下・ループ</td><td>root.after()自動落下、←/→移動、↓ソフト、↑ハード</td><td><code>lesson3_movement.py</code></td></tr><tr><td></td><td>第4回</td><td>当たり判定 can_place</td><td>壁・床・ブロックとの衝突判定（動かす前のお試し一歩）</td><td><code>lesson4_collision.py</code></td></tr><tr><td></td><td>第5回</td><td>回転の仕組み（数学）</td><td>転置と反転の2ステップ魔法、A/Dキー回転、めり込み防止</td><td><code>lesson5_rotation.py</code></td></tr><tr><td></td><td>第6回</td><td>★基本テトリス完成！</td><td>盤面固定、ライン消去、ゲームオーバー【ここで完全遊べる！】</td><td><code>lesson6_basic_tetris.py</code></td></tr><tr><td><strong>第2部<br/>プロ<br/>進化</strong></td><td>第7回</td><td>ゴーストブロック（影）</td><td>落下予想位置をグレーの影でリアルタイム表示！</td><td><code>lesson7_ghost.py</code></td></tr><tr><td></td><td>第8回</td><td>7-bagシステム</td><td>7種類が袋から均等に出る「7種1巡」の公平な仕組み</td><td><code>lesson8_bag.py</code></td></tr><tr><td></td><td>第9回</td><td>ロックディレイ</td><td>底に着いても約0.5秒間操作できる遊び時間</td><td><code>lesson9_lock_delay.py</code></td></tr><tr><td></td><td>第10回</td><td>ホールド＆NEXT表示</td><td>Spaceキーでキープ・交換（1手1回制限）、NEXT枠表示</td><td><code>lesson10_hold_next.py</code></td></tr><tr><td></td><td>第11回</td><td>公式回転「SRS」</td><td>狭い隙間や壁際でもスッと回る壁キックテーブル</td><td><code>lesson11_srs.py</code></td></tr><tr><td></td><td>第12回</td><td>T-Spin判定＆究極完成</td><td>3コーナー判定によるTスピン演出、究極完全版</td><td><code>lesson12_complete.py</code></td></tr></tbody></table></div>
+<div class="table-responsive"><table class="curriculum-table"><thead><tr><th>部</th><th>回</th><th>テーマ</th><th>身につくこと・ゴール</th><th>完全実行ファイル</th></tr></thead><tbody><tr><td><strong>第1部<br/>基本<br/>完成</strong></td><td>第1回</td><td>tkinterとお絵かき</td><td>ウィンドウ作成、Canvas、単色ブロック描画、画面座標</td><td><code>lesson1_canvas.py</code></td></tr><tr><td></td><td>第2回</td><td>マス目とミノの定義</td><td>四角形から10×20方眼紙へ！盤面リスト・ミノ7種・完成コード</td><td><code>lesson2_grid_blocks.py</code></td></tr><tr><td></td><td>第3回</td><td>移動・落下・ループ</td><td>root.after()自動落下、←/→移動、↓ソフト、↑ハード</td><td><code>lesson3_movement.py</code></td></tr><tr><td></td><td>第4回</td><td>当たり判定 can_place</td><td>壁・床・ブロックとの衝突判定（動かす前のお試し一歩）</td><td><code>lesson4_collision.py</code></td></tr><tr><td></td><td>第5回</td><td>回転の仕組み（数学）</td><td>転置と反転の2ステップ魔法、A/Dキー回転、めり込み防止</td><td><code>lesson5_rotation.py</code></td></tr><tr><td></td><td>第6回</td><td>★基本落ちものパズル完成！</td><td>盤面固定、ライン消去、ゲームオーバー【ここで完全遊べる！】</td><td><code>lesson6_basic_tetris.py</code></td></tr><tr><td><strong>第2部<br/>プロ<br/>進化</strong></td><td>第7回</td><td>ゴーストブロック（影）</td><td>落下予想位置をグレーの影でリアルタイム表示！</td><td><code>lesson7_ghost.py</code></td></tr><tr><td></td><td>第8回</td><td>7-bagシステム</td><td>7種類が袋から均等に出る「7種1巡」の公平な仕組み</td><td><code>lesson8_bag.py</code></td></tr><tr><td></td><td>第9回</td><td>ロックディレイ</td><td>底に着いても約0.5秒間操作できる遊び時間</td><td><code>lesson9_lock_delay.py</code></td></tr><tr><td></td><td>第10回</td><td>ホールド＆NEXT表示</td><td>Spaceキーでキープ・交換（1手1回制限）、NEXT枠表示</td><td><code>lesson10_hold_next.py</code></td></tr><tr><td></td><td>第11回</td><td>SRS回転「壁キック」</td><td>狭い隙間や壁際でもスッと回る壁キックテーブル</td><td><code>lesson11_srs.py</code></td></tr><tr><td></td><td>第12回</td><td>T-Spin判定＆究極完成</td><td>3コーナー判定によるTスピン演出、究極完全版</td><td><code>lesson12_complete.py</code></td></tr></tbody></table></div>
 
 <div class="callout callout-keys">
-  <div class="callout-header"><span class="callout-icon">🎮</span><span class="callout-tag">公式テトリス準拠 統一操作キー一覧</span></div>
+  <div class="callout-header"><span class="callout-icon">🎮</span><span class="callout-tag">落ちものパズル標準 統一操作キー一覧</span></div>
   <div class="keys-grid">
     <div class="key-item"><kbd class="key-badge">← / →</kbd><span class="key-desc">左右移動</span></div><div class="key-item"><kbd class="key-badge">↓</kbd><span class="key-desc">ソフトドロップ（下に1マス進む）</span></div><div class="key-item"><kbd class="key-badge">↑</kbd><span class="key-desc">ハードドロップ（一瞬で底まで急降下して即固定！）</span></div><div class="key-item"><kbd class="key-badge">A</kbd><span class="key-desc">左回転（反時計回り）</span></div><div class="key-item"><kbd class="key-badge">D</kbd><span class="key-desc">右回転（時計回り）</span></div><div class="key-item"><kbd class="key-badge">Space</kbd><span class="key-desc">ホールド（手持ちを一時キープ・交換、第10回〜）</span></div><div class="key-item"><kbd class="key-badge">P</kbd><span class="key-desc">ポーズ（一時停止）</span></div><div class="key-item"><kbd class="key-badge">R</kbd><span class="key-desc">リスタート（やり直し）</span></div>
   </div>
@@ -181,7 +187,7 @@
 </div>
 
 <p class="content-p">数学のグラフと違い、<strong>コンピュータの画面は『左上端』が (0, 0) で、『下に行くほど Y が増える』</strong>ルールです。</p>
-<p class="content-p">テトリス盤面は横10マス×縦20マス。1マス20pxとすると、全体は「幅 200px × 高さ 400px」になります。</p>
+<p class="content-p">盤面は横10マス×縦20マス。1マス20pxとすると、全体は「幅 200px × 高さ 400px」になります。</p>
 <div class="callout callout-point"><div class="callout-header"><span class="callout-icon">💡</span><span class="callout-tag">ポイント</span></div><div class="callout-body"><strong>【ポイント】なぜ root.mainloop() が必要なの？</strong><br>Pythonは最後の行まで進むと自動終了してしまいます。<code>root.mainloop()</code> を呼ぶことで、「キー入力や閉じるボタンを押すまで画面を開いたまま待機する」見張り番がスタートします！</div></div>
 <h3 class="sub-heading-3">2. tkinterの基本構造：ウィンドウ(root) ＋ 画用紙(Canvas) ＋ pack()</h3>
 <p class="content-p">Pythonでゲーム画面を作るとき、画面は「①外枠の額縁（root）」「②お絵かき画用紙（Canvas）」「③ペタッと貼る（pack()）」の3つでできています！</p>
@@ -225,7 +231,7 @@
 </ol>
 <ul class="content-list">
 <li><strong>第1引数 <code>root</code></strong>: この画用紙を「どの外枠（親ウィンドウ）に乗せるか」を指定します。</li>
-<li><strong><code>width=200, height=400</code></strong>: 画用紙の横幅と縦幅です。テトリス盤面は横10マス×縦20マスで、1マス20pxにするため「200×400px」の大きさに設定しています。</li>
+<li><strong><code>width=200, height=400</code></strong>: 画用紙の横幅と縦幅です。盤面は横10マス×縦20マスで、1マス20pxにするため「200×400px」の大きさに設定しています。</li>
 <li><strong><code>bg="#12121c"</code></strong>: background（背景色）の略です。<code>"#12121c"</code> は16進数のカラーコードで、夜空のような引き締まったダークネイビー色を指定しています。</li>
 </ul>
 <ol class="content-list">
@@ -315,7 +321,7 @@ root.mainloop() # ★見張り番（画面を開いたまま待機）</code></pr
 
 <div class="lesson-goal"><span class="goal-tag">GOAL</span><div class="goal-text">四角形1個から10×20マスへ！方眼紙グリッドを引き、テトリミノの形と記憶棚（field）を定義する</div></div>
 <h3 class="sub-heading-3">1. なぜ方眼紙が引けるのか？forループと座標の数学解剖</h3>
-<p class="content-p">第1回では画面に四角形を1個描いただけでした。テトリスを作るには、まず画面全体に10×20マスの方眼紙（グリッド線）を引く必要があります！</p>
+<p class="content-p">第1回では画面に四角形を1個描いただけでした。テトリス風パズルを作るには、まず画面全体に10×20マスの方眼紙（グリッド線）を引く必要があります！</p>
 
 <div class="diagram-box">
   <div class="diagram-title">📐 方眼紙生成の数学：for ループと range(0, 200, 20) のマジック</div>
@@ -474,7 +480,7 @@ root.mainloop()</code></pre>
 
 <div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><strong>【動作確認】一瞬で方眼紙が完成！</strong><br>① 実行すると黒い画面に青灰色の10×20マスの方眼紙が出現します！<br>② <code>for x in range(0, 200, 20)</code> のループで、20px間隔の美しいマス目が引かれます。</div></div>
 <h3 class="sub-heading-3">3. 【ステップ2】テトリミノをとりあえず1個置く完全コード（lesson2_step2_one_piece.py）</h3>
-<p class="content-p">方眼紙ができたので、その上にテトリスのブロック（Tミノ）を1個置いてみましょう！</p>
+<p class="content-p">方眼紙ができたので、その上に落ちものパズルのブロック（Tミノ）を1個置いてみましょう！</p>
 <p class="content-p">コンピュータにブロックの形を教えるには、<strong>0と1のマス目スタンプ（2次元リスト）</strong> を使います。</p>
 
 <div class="code-container">
@@ -495,7 +501,7 @@ shape = [
 <p class="content-p">マス目 <code>(start_x=3, start_y=5)</code> に置くときは、<strong>『マス目番号 × 20』</strong> でピクセル座標を計算します！</p>
 
 <div class="diagram-box">
-  <div class="diagram-title">🧱 テトリス公式 7種類のミノ（0＝空マス / 1＝ブロック）</div>
+  <div class="diagram-title">🧱 テトリス風落ちものパズル 7種類のミノ（0＝空マス / 1＝ブロック）</div>
   <div class="tetrimino-grid-container">
     <div class="mino-card mino-i">
       <div class="mino-name">Iミノ（4×4）</div>
@@ -628,7 +634,7 @@ root.mainloop()</code></pre>
 
 <div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><strong>【動作確認】マス目にミノがカチッと出現！</strong><br>① 方眼紙のマス目（X=3, Y=5）に紫色のTミノがピッタリ収まって表示されます！<br>② 2重ループ <code>if cell == 1</code> により、1があるマスだけに四角形を描画しています。</div></div>
 <h3 class="sub-heading-3">4. 積み上がるブロックを覚える記憶棚「field[y][x]」とは？</h3>
-<p class="content-p">テトリスでは、落ちてきたブロックが底にどんどん積み上がっていきます。</p>
+<p class="content-p">落ちものパズルでは、落ちてきたブロックが底にどんどん積み上がっていきます。</p>
 <p class="content-p">コンピュータは、<strong>「どのマスに何色のブロックが置いてあるか」</strong> をマス目ごとのメモ帳に記録しています。そのメモ帳が <strong><code>field</code>（フィールド）</strong> です！</p>
 
 <div class="diagram-box">
@@ -702,7 +708,7 @@ field = [[None for _ in range(COLUMNS)] for _ in range(ROWS)]</code></pre>
       <li><span class="diff-badge add">追加</span> <code>field</code>：盤面リスト（20行×10列の二次元配列で積み上がるブロックを記憶）</li>
       <li><span class="diff-badge add">追加</span> <code>field[19][3..6]</code>：実験用の赤色テストブロック4マスを配置</li>
       <li><span class="diff-badge add">追加</span> <code>SHAPES</code> 辞書：Tだけでなく全7種類のテトリミノを完全定義</li>
-      <li><span class="diff-badge add">追加</span> <code>COLORS</code> 辞書：全7種ミノの公式カラーコード</li>
+      <li><span class="diff-badge add">追加</span> <code>COLORS</code> 辞書：全7種ミノの標準カラーコード</li>
       <li><span class="diff-badge add">追加</span> <code>draw()</code>：画面消去・グリッド・field・現在ミノをまとめて再描画</li>
       <li><span class="diff-badge add">追加</span> <code>on_key(e)</code>：Spaceキーで別のミノに切り替えるキーイベント処理</li>
     </ul>
@@ -1836,7 +1842,7 @@ root.mainloop()</code></pre>
 
   <div class="lesson-pagination">
     <a href="#lesson-4" class="lesson-nav-btn prev"><span class="nav-dir">← 前の回</span><span class="nav-label">第4回：絶対にすり抜けない！当たり判定 can_place</span></a>
-    <a href="#lesson-6" class="lesson-nav-btn next"><span class="nav-dir">次の回 →</span><span class="nav-label">第6回：盤面固定・ライン消去・基本テトリス完成！</span></a>
+    <a href="#lesson-6" class="lesson-nav-btn next"><span class="nav-dir">次の回 →</span><span class="nav-label">第6回：盤面固定・ライン消去・基本落ちものパズル完成！</span></a>
   </div>
 </section>
 
@@ -1846,7 +1852,7 @@ root.mainloop()</code></pre>
     <span class="part-badge">第1部：MVP基本完成編</span>
     <span class="lesson-num-badge">第6回</span>
   </div>
-  <h2 class="lesson-title">盤面固定・ライン消去・基本テトリス完成！</h2>
+  <h2 class="lesson-title">盤面固定・ライン消去・基本落ちものパズル完成！</h2>
 
 <div class="lesson-goal"><span class="goal-tag">GOAL</span><div class="goal-text">底に着いたミノを盤面に焼き付け、動かないブロックに変える</div></div>
 <h3 class="sub-heading-3">1. 盤面固定 lock_piece()</h3>
@@ -1999,7 +2005,7 @@ root.mainloop()</code></pre>
 </div>
 
 <h3 class="sub-heading-3">4. 【祝・第1部完成コード】lesson6_basic_tetris.py</h3>
-<p class="content-p">落下・移動・回転・固定・ライン消去・ゲームオーバー！100%遊べる本格テトリスの完全コードです。</p>
+<p class="content-p">落下・移動・回転・固定・ライン消去・ゲームオーバー！100%遊べる本格落ちものパズルの完全コードです。</p>
 
 <div class="callout callout-diff">
   <div class="callout-header"><span class="callout-icon">💡</span><span class="callout-tag">第5回完成形からの変更・追加ポイント</span></div>
@@ -2026,7 +2032,7 @@ root.mainloop()</code></pre>
 import random
 
 root = tk.Tk()
-root.title(&quot;第6回：祝・基本テトリス完成版！&quot;)
+root.title(&quot;第6回：祝・基本落ちものパズル完成版！&quot;)
 
 CELL_SIZE = 20
 COLUMNS, ROWS = 10, 20
@@ -2133,7 +2139,7 @@ spawn_block(); draw(); auto_drop()
 root.mainloop()</code></pre>
 </div>
 
-<div class="callout callout-info"><div class="callout-header"><span class="callout-icon">📘</span><span class="callout-tag">ワンポイント解説</span></div><div class="callout-body">★★★ 祝・第1部完成！完全テトリスが完成しました！ ★★★<br>このスクリプトを実行してみましょう！横一列にブロックを並べると、気持ちよくライン消去されます。<br>第2部では、世界の公式テトリスと同じ神機能（ゴースト、7-bag、ロックディレイ、ホールド、SRS、T-Spin）を1つずつ追加します！</div></div>
+<div class="callout callout-info"><div class="callout-header"><span class="callout-icon">📘</span><span class="callout-tag">ワンポイント解説</span></div><div class="callout-body">★★★ 祝・第1部完成！基本落ちものパズルが完成しました！ ★★★<br>このスクリプトを実行してみましょう！横一列にブロックを並べると、気持ちよくライン消去されます。<br>第2部では、定番の落ちものパズルと同じ便利機能（ゴースト、7-bag、ロックディレイ、ホールド、SRS、T-Spin）を1つずつ追加します！</div></div>
 <hr class="section-divider">
 
   <div class="lesson-pagination">
@@ -2229,7 +2235,7 @@ root.mainloop()</code></pre>
 
 <div class="callout callout-info"><div class="callout-header"><span class="callout-icon">📘</span><span class="callout-tag">ワンポイント解説</span></div><div class="callout-body">実体を先に描くと、着地時にゴーストの暗い色で実体が上書きされてしまいます！必ず影を先に描きましょう。</div></div>
 <h3 class="sub-heading-3">3. 【完成形コード】lesson7_ghost.py</h3>
-<p class="content-p">第6回の完成テトリスに、落下予測の影を描画する「ゴースト機能」を追加した完全コードです。</p>
+<p class="content-p">第6回の完成パズルに、落下予測の影を描画する「ゴースト機能」を追加した完全コードです。</p>
 
 <div class="callout callout-diff">
   <div class="callout-header"><span class="callout-icon">💡</span><span class="callout-tag">第6回完成形からの変更・追加ポイント</span></div>
@@ -2369,7 +2375,7 @@ root.mainloop()</code></pre>
 <hr class="section-divider">
 
   <div class="lesson-pagination">
-    <a href="#lesson-6" class="lesson-nav-btn prev"><span class="nav-dir">← 前の回</span><span class="nav-label">第6回：盤面固定・ライン消去・基本テトリス完成！</span></a>
+    <a href="#lesson-6" class="lesson-nav-btn prev"><span class="nav-dir">← 前の回</span><span class="nav-label">第6回：盤面固定・ライン消去・基本落ちものパズル完成！</span></a>
     <a href="#lesson-8" class="lesson-nav-btn next"><span class="nav-dir">次の回 →</span><span class="nav-label">第8回：公平なランダム！「7-bag」システムの秘密</span></a>
   </div>
 </section>
@@ -2382,11 +2388,11 @@ root.mainloop()</code></pre>
   </div>
   <h2 class="lesson-title">公平なランダム！「7-bag」システムの秘密</h2>
 
-<div class="lesson-goal"><span class="goal-tag">GOAL</span><div class="goal-text">公式テトリスの公平な抽選アルゴリズム「7種1巡」を実装する</div></div>
-<h3 class="sub-heading-3">1. サイコロ乱数の罠 ＆ 公式「紙袋シャッフル」システム</h3>
+<div class="lesson-goal"><span class="goal-tag">GOAL</span><div class="goal-text">公平な抽選アルゴリズム「7種1巡」を実装する</div></div>
+<h3 class="sub-heading-3">1. サイコロ乱数の罠 ＆ 標準的な「紙袋シャッフル」システム</h3>
 
 <div class="diagram-box">
-  <div class="diagram-title">🎒 7-bag（公平乱数）：サイコロ乱数と公式「紙袋」の比較</div>
+  <div class="diagram-title">🎒 7-bag（公平乱数）：サイコロ乱数と「紙袋」方式の比較</div>
   <div class="bag-comparison-grid">
     <div class="bag-card bag-bad">
       <div class="bag-badge badge-bad">普通の乱数（サイコロ）</div>
@@ -2396,7 +2402,7 @@ root.mainloop()</code></pre>
       </div>
     </div>
     <div class="bag-card bag-good">
-      <div class="bag-badge badge-good">公式 7-bag（紙袋方式）</div>
+      <div class="bag-badge badge-good">7-bag（紙袋方式）</div>
       <div class="bag-content">
         <p>「全7種を袋に入れてシャッフルし、1個ずつ取り出す」</p>
         <div class="bag-pass">✅ 必ず7手ごとに全種類が1回ずつ均等に出る！戦略的なプレイが可能！</div>
@@ -2406,10 +2412,10 @@ root.mainloop()</code></pre>
 </div>
 
 <p class="content-p">サイコロのように <code>random.choice()</code> で選ぶと、同じミノが連続したり棒ミノが何分も来ない「ミノ枯渇」が起きます。</p>
-<p class="content-p">公式テトリスでは、7種類のミノを<strong>紙袋に入れてシャッフルし、1個ずつ取り出す「7-bag」</strong>を採用しています！</p>
+<p class="content-p">テトリス風落ちものパズルでは、7種類のミノを<strong>紙袋に入れてシャッフルし、1個ずつ取り出す「7-bag」</strong>を採用しています！</p>
 
 <div class="diagram-box">
-  <div class="diagram-title">🎒 7-bag（公平乱数）：サイコロ乱数と公式「紙袋」の比較</div>
+  <div class="diagram-title">🎒 7-bag（公平乱数）：サイコロ乱数と「紙袋」方式の比較</div>
   <div class="bag-comparison-grid">
     <div class="bag-card bag-bad">
       <div class="bag-badge badge-bad">普通の乱数（サイコロ）</div>
@@ -2419,7 +2425,7 @@ root.mainloop()</code></pre>
       </div>
     </div>
     <div class="bag-card bag-good">
-      <div class="bag-badge badge-good">公式 7-bag（紙袋方式）</div>
+      <div class="bag-badge badge-good">7-bag（紙袋方式）</div>
       <div class="bag-content">
         <p>「全7種を袋に入れてシャッフルし、1個ずつ取り出す」</p>
         <div class="bag-pass">✅ 必ず7手ごとに全種類が1回ずつ均等に出る！戦略的なプレイが可能！</div>
@@ -2430,7 +2436,7 @@ root.mainloop()</code></pre>
 
 <div class="callout callout-info"><div class="callout-header"><span class="callout-icon">📘</span><span class="callout-tag">ワンポイント解説</span></div><div class="callout-body"><strong>【棒ミノ（I）が出ない間隔は【最大でも12手】！】</strong><br>第1巡で最初に出て、第2巡で最後に出る最悪ケースでも、最大12手以内に必ず棒が来ます！プレイヤーは戦略を立てられます。</div></div>
 <h3 class="sub-heading-3">2. 【完成形コード】lesson8_bag.py</h3>
-<p class="content-p">第7回のコードに、公式テトリス準拠の公平な抽選アルゴリズム「7-bagシステム」を追加した完全コードです。</p>
+<p class="content-p">第7回のコードに、標準仕様準拠の公平な抽選アルゴリズム「7-bagシステム」を追加した完全コードです。</p>
 
 <div class="callout callout-diff">
   <div class="callout-header"><span class="callout-icon">💡</span><span class="callout-tag">第7回完成形からの変更・追加ポイント</span></div>
@@ -2620,7 +2626,7 @@ root.mainloop()</code></pre>
 </div>
 
 <p class="content-p">底に着いた瞬間に即固定されると、横への滑り込み（スライド）や回転入れが一切できず操作不能になります。</p>
-<p class="content-p">公式ルールでは、底に着いても<strong>約0.5秒（500ms）の猶予</strong>が与えられ、動かすたびに猶予が延長されます！</p>
+<p class="content-p">一般的な落ちものパズルルールでは、底に着いても<strong>約0.5秒（500ms）の猶予</strong>が与えられ、動かすたびに猶予が延長されます！</p>
 
 <div class="diagram-box">
   <div class="diagram-title">⏱️ ロックディレイ：着地後 0.5秒の「遊び時間」</div>
@@ -3114,7 +3120,7 @@ root.mainloop()</code></pre>
 
   <div class="lesson-pagination">
     <a href="#lesson-9" class="lesson-nav-btn prev"><span class="nav-dir">← 前の回</span><span class="nav-label">第9回：ギリギリ操作！ロックディレイ（遊び時間）</span></a>
-    <a href="#lesson-11" class="lesson-nav-btn next"><span class="nav-dir">次の回 →</span><span class="nav-label">第11回：壁キックの奇跡！公式回転「SRS」</span></a>
+    <a href="#lesson-11" class="lesson-nav-btn next"><span class="nav-dir">次の回 →</span><span class="nav-label">第11回：壁キックの奇跡！SRS回転「壁キック」</span></a>
   </div>
 </section>
 
@@ -3124,7 +3130,7 @@ root.mainloop()</code></pre>
     <span class="part-badge">第2部：プロ仕様アップグレード編</span>
     <span class="lesson-num-badge">第11回</span>
   </div>
-  <h2 class="lesson-title">壁キックの奇跡！公式回転「SRS」</h2>
+  <h2 class="lesson-title">壁キックの奇跡！SRS回転「壁キック」</h2>
 
 <div class="lesson-goal"><span class="goal-tag">GOAL</span><div class="goal-text">壁際や狭い隙間でもスッと回る「SRS壁キック」を実装する</div></div>
 <h3 class="sub-heading-3">1. 「回転詰まり」を解消するSRS（スーパーローテーションシステム）</h3>
@@ -3147,7 +3153,7 @@ root.mainloop()</code></pre>
     <!-- 右：SRSの5段階テスト -->
     <g transform="translate(345, 25)">
       <rect x="0" y="0" width="300" height="140" fill="#1e1e2d" stroke="#10b981" rx="8"/>
-      <text x="15" y="25" fill="#34d399" font-size="12" font-weight="bold">【公式SRSの壁キックテスト】</text>
+      <text x="15" y="25" fill="#34d399" font-size="12" font-weight="bold">【SRSの壁キックテスト】</text>
       <text x="15" y="50" fill="#cbd5e1" font-size="10.5">第1テスト: その場で回せるか？ (0, 0) ➔ 失敗×</text>
       <text x="15" y="70" fill="#fde047" font-size="11" font-weight="bold">第2テスト: 左に1マスずらせるか？ (-1, 0) ➔ 成功○！</text>
       <text x="15" y="90" fill="#cbd5e1" font-size="10">第3〜5テスト: 斜めや上にずらして置ける場所を探す！</text>
@@ -3157,7 +3163,7 @@ root.mainloop()</code></pre>
 </div>
 
 <p class="content-p">壁にピッタリくっついていると、回転後の形が壁の外にはみ出るため普通の回転では回らなくなります。</p>
-<p class="content-p">公式テトリスでは、<strong>「壁を蹴って（キック！）少しズラした位置に入らないか試す」</strong>ことでスパスパ回ります！</p>
+<p class="content-p">テトリス風落ちものパズルでは、<strong>「壁を蹴って（キック！）少しズラした位置に入らないか試す」</strong>ことでスパスパ回ります！</p>
 <h3 class="sub-heading-3">2. SRSの5段階テストと右端壁キックの実例</h3>
 
 <div class="diagram-box">
@@ -3178,7 +3184,7 @@ root.mainloop()</code></pre>
     <!-- 右：SRSの5段階テスト -->
     <g transform="translate(345, 25)">
       <rect x="0" y="0" width="300" height="140" fill="#1e1e2d" stroke="#10b981" rx="8"/>
-      <text x="15" y="25" fill="#34d399" font-size="12" font-weight="bold">【公式SRSの壁キックテスト】</text>
+      <text x="15" y="25" fill="#34d399" font-size="12" font-weight="bold">【SRSの壁キックテスト】</text>
       <text x="15" y="50" fill="#cbd5e1" font-size="10.5">第1テスト: その場で回せるか？ (0, 0) ➔ 失敗×</text>
       <text x="15" y="70" fill="#fde047" font-size="11" font-weight="bold">第2テスト: 左に1マスずらせるか？ (-1, 0) ➔ 成功○！</text>
       <text x="15" y="90" fill="#cbd5e1" font-size="10">第3〜5テスト: 斜めや上にずらして置ける場所を探す！</text>
@@ -3206,7 +3212,7 @@ root.mainloop()</code></pre>
     <!-- 右：SRSの5段階テスト -->
     <g transform="translate(345, 25)">
       <rect x="0" y="0" width="300" height="140" fill="#1e1e2d" stroke="#10b981" rx="8"/>
-      <text x="15" y="25" fill="#34d399" font-size="12" font-weight="bold">【公式SRSの壁キックテスト】</text>
+      <text x="15" y="25" fill="#34d399" font-size="12" font-weight="bold">【SRSの壁キックテスト】</text>
       <text x="15" y="50" fill="#cbd5e1" font-size="10.5">第1テスト: その場で回せるか？ (0, 0) ➔ 失敗×</text>
       <text x="15" y="70" fill="#fde047" font-size="11" font-weight="bold">第2テスト: 左に1マスずらせるか？ (-1, 0) ➔ 成功○！</text>
       <text x="15" y="90" fill="#cbd5e1" font-size="10">第3〜5テスト: 斜めや上にずらして置ける場所を探す！</text>
@@ -3217,13 +3223,13 @@ root.mainloop()</code></pre>
 
 <div class="callout callout-info"><div class="callout-header"><span class="callout-icon">📘</span><span class="callout-tag">ワンポイント解説</span></div><div class="callout-body"><br>・<strong>テスト1 (0, 0)</strong>: その場で回す ➔ 壁に激突して失敗×<br>・<strong>テスト2 (-1, 0)</strong>: 左に1マスずらす ➔ <strong>成功○！ここに決定！</strong><br>・テスト3: 斜め上 (-1, -1)  |  テスト4: 上に2マス (0, 2)  |  テスト5: 左上 (-1, 2)</div></div>
 <h3 class="sub-heading-3">3. 【完成形コード】lesson11_srs.py</h3>
-<p class="content-p">第10回のコードに、壁際や狭い隙間でもスッと回る「公式SRS壁キックテーブル」と5段階テストを組み込んだ完全コードです。ホールドやNEXT表示、7-bagの快適環境のまま、公式テトリスの爽快な回転感を体験できます！</p>
+<p class="content-p">第10回のコードに、壁際や狭い隙間でもスッと回る「SRS壁キックテーブル」と5段階テストを組み込んだ完全コードです。ホールドやNEXT表示、7-bagの快適環境のまま、SRS回転の爽快な操作感を体験できます！</p>
 
 <div class="callout callout-diff">
   <div class="callout-header"><span class="callout-icon">💡</span><span class="callout-tag">第10回完成形からの変更・追加ポイント</span></div>
   <div class="callout-body">
     <ul class="diff-list">
-      <li><span class="diff-badge add">追加</span> <code>SRS_KICKS</code>：公式スーパーローテーションシステムのオフセット座標テーブル</li>
+      <li><span class="diff-badge add">追加</span> <code>SRS_KICKS</code>：スーパーローテーションシステム（SRS）のオフセット座標テーブル</li>
       <li><span class="diff-badge add">追加</span> <code>rotation = 0</code>：現在の向き状態（0:上, 1:右, 2:下, 3:左）を追跡</li>
       <li><span class="diff-badge add">追加</span> <code>try_srs_rotate(is_right)</code>：衝突時に5箇所のズレ位置をお試し判定してスッと回す壁キック回転関数</li>
       <li><span class="diff-badge mod">変更</span> <code>on_key(e)</code> の Dキー・Aキーを <code>try_srs_rotate(True)</code> / <code>try_srs_rotate(False)</code> に置き換え</li>
@@ -3243,7 +3249,7 @@ root.mainloop()</code></pre>
 import random
 
 root = tk.Tk()
-root.title(&quot;第11回：公式仕様 SRS壁キック回転&quot;)
+root.title(&quot;第11回：SRS準拠 壁キック回転&quot;)
 
 CELL_SIZE = 20
 COLUMNS, ROWS = 10, 20
@@ -3254,7 +3260,7 @@ frame = tk.Frame(root, bg=&quot;#12121c&quot;); frame.pack()
 canvas = tk.Canvas(frame, width=MAIN_W, height=MAIN_H, bg=&quot;#12121c&quot;); canvas.pack(side=tk.LEFT)
 side_canvas = tk.Canvas(frame, width=SIDE_W, height=MAIN_H, bg=&quot;#1a1a28&quot;); side_canvas.pack(side=tk.LEFT)
 
-# ★【今回追加】公式SRS壁キックオフセットテーブル（JLSTZ用）
+# ★【今回追加】SRS壁キックオフセットテーブル（JLSTZ用）
 SRS_KICKS = {
     (0, 1): [(0, 0), (-1, 0), (-1, -1), (0, 2), (-1, 2)],
     (1, 0): [(0, 0), (1, 0), (1, 1), (0, -2), (1, -2)],
@@ -3308,7 +3314,7 @@ def get_ghost_y():
 def rot_r(s): return [list(x) for x in zip(*s[::-1])]
 def rot_l(s): return [list(x) for x in zip(*s)][::-1]
 
-def try_srs_rotate(is_right): # ★【今回追加】公式仕様：SRS壁キック5段階テスト！
+def try_srs_rotate(is_right): # ★【今回追加】標準仕様：SRS壁キック5段階テスト！
     global current_shape, rotation, current_x, current_y
     if current_type == &quot;O&quot;: return  # Oミノは回転不要
     new_rot = (rotation + 1) % 4 if is_right else (rotation - 1) % 4
@@ -3415,12 +3421,12 @@ draw(); auto_drop()
 root.mainloop()</code></pre>
 </div>
 
-<div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><br>① 左右の壁にピッタリくっついた状態で A/D キーを押すと、壁を蹴って内側にズレながら回転します！<br>② 普通なら引っかかって回らない狭い場所でも、スパスパ快適に回転できる公式の操作感を体感しましょう！</div></div>
+<div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><br>① 左右の壁にピッタリくっついた状態で A/D キーを押すと、壁を蹴って内側にズレながら回転します！<br>② 普通なら引っかかって回らない狭い場所でも、スパスパ快適に回転できる快適な操作感を体感しましょう！</div></div>
 <hr class="section-divider">
 
   <div class="lesson-pagination">
     <a href="#lesson-10" class="lesson-nav-btn prev"><span class="nav-dir">← 前の回</span><span class="nav-label">第10回：ホールド機能＆NEXTミノ表示</span></a>
-    <a href="#lesson-12" class="lesson-nav-btn next"><span class="nav-dir">次の回 →</span><span class="nav-label">第12回：T-Spin判定＆テトリス究極完成！</span></a>
+    <a href="#lesson-12" class="lesson-nav-btn next"><span class="nav-dir">次の回 →</span><span class="nav-label">第12回：T-Spin判定＆落ちものパズル究極完成！</span></a>
   </div>
 </section>
 
@@ -3430,7 +3436,7 @@ root.mainloop()</code></pre>
     <span class="part-badge">第2部：プロ仕様アップグレード編</span>
     <span class="lesson-num-badge">第12回</span>
   </div>
-  <h2 class="lesson-title">T-Spin判定＆テトリス究極完成！</h2>
+  <h2 class="lesson-title">T-Spin判定＆落ちものパズル究極完成！</h2>
 
 <div class="lesson-goal"><span class="goal-tag">GOAL</span><div class="goal-text">プロゲーマーの必須テクニック「Tスピン」を判定し演出しよう！</div></div>
 <h3 class="sub-heading-3">1. プロの神技「T-Spin」を見分ける【3コーナー判定】の幾何学</h3>
@@ -3514,7 +3520,7 @@ root.mainloop()</code></pre>
 import random
 
 root = tk.Tk()
-root.title(&quot;第12回：究極完成！T-Spin判定付き公式仕様テトリス&quot;)
+root.title(&quot;第12回：究極完成！T-Spin判定付きテトリス風落ちものパズル&quot;)
 
 CELL_SIZE = 20
 COLUMNS, ROWS = 10, 20
@@ -3525,7 +3531,7 @@ frame = tk.Frame(root, bg=&quot;#12121c&quot;); frame.pack()
 canvas = tk.Canvas(frame, width=MAIN_W, height=MAIN_H, bg=&quot;#12121c&quot;); canvas.pack(side=tk.LEFT)
 side_canvas = tk.Canvas(frame, width=SIDE_W, height=MAIN_H, bg=&quot;#1a1a28&quot;); side_canvas.pack(side=tk.LEFT)
 
-# 公式SRS壁キックオフセットテーブル（JLSTZ用）
+# SRS壁キックオフセットテーブル（JLSTZ用）
 SRS_KICKS = {
     (0, 1): [(0, 0), (-1, 0), (-1, -1), (0, 2), (-1, 2)],
     (1, 0): [(0, 0), (1, 0), (1, 1), (0, -2), (1, -2)],
@@ -3598,7 +3604,7 @@ def try_srs_rotate(is_right): # SRS壁キック回転
             return True
     return False
 
-def check_t_spin(): # ★【今回追加】公式仕様：3コーナー判定！
+def check_t_spin(): # ★【今回追加】標準仕様：3コーナー判定！
     if current_type != &quot;T&quot; or not last_action_was_rotate: return False
     cx, cy = current_x + 1, current_y + 1 # Tミノ中心
     corners = [(cx-1, cy-1), (cx+1, cy-1), (cx-1, cy+1), (cx+1, cy+1)]
@@ -3712,11 +3718,11 @@ draw(); auto_drop()
 root.mainloop()</code></pre>
 </div>
 
-<div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><br>① Tミノを回転させて狭い隙間にねじ込むと、画面上部に<strong>『★ T-SPIN! ★』</strong>と誇らしく演出が表示されます！<br>② これにて公式仕様テトリス完全攻略です！友だちに見せたり、自分好みに落下速度や色をカスタマイズしてみましょう！</div></div>
+<div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><br>① Tミノを回転させて狭い隙間にねじ込むと、画面上部に<strong>『★ T-SPIN! ★』</strong>と誇らしく演出が表示されます！<br>② これにてテトリス風落ちものパズル完全攻略です！友だちに見せたり、自分好みに落下速度や色をカスタマイズしてみましょう！</div></div>
 <h3 class="sub-heading-3">3. 究極完成！完全アーキテクチャと修了の証</h3>
 
 <div class="diagram-box">
-  <div class="diagram-title">🏛️ 公式仕様テトリス完全アーキテクチャ全体構造図</div>
+  <div class="diagram-title">🏛️ テトリス風落ちものパズル完全アーキテクチャ全体構造図</div>
   <svg viewBox="0 0 680 240" class="diagram-svg" role="img" aria-label="完全アーキテクチャ全体図">
     <rect width="680" height="240" fill="#12121c" rx="10"/>
 
@@ -3759,10 +3765,10 @@ root.mainloop()</code></pre>
   <div class="tspin-sub">3コーナー判定クリア！回転入れによる神技成立！</div>
 </div>
 
-<div class="callout callout-cert"><div class="callout-header"><span class="callout-icon">🏆</span><span class="callout-tag">公式仕様テトリス完全攻略マスター認定証</span></div><div class="callout-body">★【公式仕様テトリス完全攻略マスター認定証】★<br><strong>おめでとうございます！</strong><br>あなたは画面描画の基本から始め、2次元配列のデータ管理、ゲームループ、当たり判定、回転の幾何学、ゴースト、公平乱数、ロックディレイ、SRS壁キック、そしてT-Spin判定に至るまで、世界の公式テトリスを構成するすべての高度なアルゴリズムを自力で完全実装しました！<br>この教材で学んだ「お試し一歩の当たり判定」「二次元配列の転置と反転」「イベント駆動のゲームループ」は、あらゆるゲーム・アプリ開発で一生通用する本物のプログラミング力です。自信を持って次の挑戦へ進んでください！</div></div>
+<div class="callout callout-cert"><div class="callout-header"><span class="callout-icon">🏆</span><span class="callout-tag">テトリス風落ちものパズル完全攻略マスター認定証</span></div><div class="callout-body">★【テトリス風落ちものパズル完全攻略マスター認定証】★<br><strong>おめでとうございます！</strong><br>あなたは画面描画の基本から始め、2次元配列のデータ管理、ゲームループ、当たり判定、回転の幾何学、ゴースト、公平乱数、ロックディレイ、SRS壁キック、そしてT-Spin判定に至るまで、標準的な落ちものパズルを構成するすべての高度なアルゴリズムを自力で完全実装しました！<br>この教材で学んだ「お試し一歩の当たり判定」「二次元配列の転置と反転」「イベント駆動のゲームループ」は、あらゆるゲーム・アプリ開発で一生通用する本物のプログラミング力です。自信を持って次の挑戦へ進んでください！</div></div>
 
   <div class="lesson-pagination">
-    <a href="#lesson-11" class="lesson-nav-btn prev"><span class="nav-dir">← 前の回</span><span class="nav-label">第11回：壁キックの奇跡！公式回転「SRS」</span></a>
+    <a href="#lesson-11" class="lesson-nav-btn prev"><span class="nav-dir">← 前の回</span><span class="nav-label">第11回：壁キックの奇跡！SRS回転「壁キック」</span></a>
     <a href="#lesson-1" class="lesson-nav-btn complete"><span class="nav-dir">全12回修了！ 🏆</span><span class="nav-label">第1回へ戻る</span></a>
   </div>
 </section>
@@ -3775,7 +3781,7 @@ root.mainloop()</code></pre>
   <footer class="curriculum-footer">
     <div class="footer-inner">
       <p>© 2026 Takato Wakuda. All rights reserved.</p>
-      <p class="footer-note">本テキストは塾のプログラミング指導用として作成された公式準拠カリキュラムです。</p>
+      <p class="footer-note">本テキストは塾のプログラミング指導用として作成されたテトリス風落ちものパズル制作カリキュラムです。（学習用のオリジナル教材であり、公式製品とは関係ありません）</p>
       <div class="footer-links">
         <a href="/">トップページ</a>
         <a href="/learn/">学習ポータル</a>

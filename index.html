@@ -3,19 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
   <title>Takato Wakuda</title>
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
   <link rel="apple-touch-icon" href="/Wave.jpg">
   <link rel="manifest" href="/manifest.json">
   <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-5XPYDMQ921');
-</script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){dataLayer.push(arguments);};
+    if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
+      var gs = document.createElement('script');
+      gs.async = true;
+      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
+      document.head.appendChild(gs);
+      gtag('js', new Date());
+      gtag('config', 'G-5XPYDMQ921');
+    }
+  </script>
   <link rel="stylesheet" href="index.css">
 </head>
 <body>
@@ -76,8 +81,8 @@
           <span class="tool-desc"><span class="nb">プログラミングを</span><span class="nb">図で学べる</span><span class="nb">ページ集</span></span>
         </a></li>
         <li><a href="/tetris/">
-          <span class="tool-name"><span class="nb">テトリス</span><span class="nb">教材</span></span>
-          <span class="tool-desc"><span class="nb">Pythonでつくる</span><span class="nb">公式仕様テトリス</span><span class="nb">完全攻略</span></span>
+          <span class="tool-name"><span class="nb">落ちもの</span><span class="nb">パズル教材</span></span>
+          <span class="tool-desc"><span class="nb">Pythonでつくる</span><span class="nb">テトリス風</span><span class="nb">落ちものパズル</span></span>
         </a></li>
         <li><a href="/clip/">
           <span class="tool-name"><span class="nb">クリップ</span><span class="nb">ボード</span></span>

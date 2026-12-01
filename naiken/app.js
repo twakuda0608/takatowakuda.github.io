@@ -41,12 +41,12 @@ const CHECKLIST = [
       {
         name: '🔴 MUST（必須条件）',
         items: [
-          { id: 'pre_area',      type: 'check',  label: '中央線沿線（新宿〜西国分寺間）' },
-          { id: 'pre_station',   type: 'text',   label: '最寄り駅', ph: '例: 吉祥寺' },
+          { id: 'pre_area',      type: 'check',  label: '希望エリア・沿線内' },
+          { id: 'pre_station',   type: 'text',   label: '最寄り駅', ph: '例: 最寄り駅名' },
           { id: 'pre_walk',      type: 'walk',   label: '駅徒歩' },
-          { id: 'pre_layout',    type: 'check',  label: '1DK以上（部屋が2つ確保できる）' },
-          { id: 'pre_2person',   type: 'check',  label: '2人入居OK（同棲可）' },
-          { id: 'pre_rent',      type: 'num',    label: '賃料（管理費込）', suffix: '円', warn: v => v > 135000 ? '13.5万円超えています！' : '' },
+          { id: 'pre_layout',    type: 'check',  label: '希望の間取りを満たす' },
+          { id: 'pre_2person',   type: 'check',  label: '入居人数条件を満たす' },
+          { id: 'pre_rent',      type: 'num',    label: '賃料（管理費込）', suffix: '円' },
           { id: 'pre_age',       type: 'age',    label: '築年数' },
           { id: 'pre_structure', type: 'structure', label: '構造' },
           { id: 'pre_bath',      type: 'check',  label: 'バス・トイレ別' },
@@ -376,7 +376,6 @@ function renderPropertyList() {
 
   list.innerHTML = properties.map(p => {
     const prog       = calcProgress(p.checks ?? {});
-    const overBudget = p.rent && Number(p.rent) > 135000;
     const rentText   = p.rent ? `${Number(p.rent).toLocaleString()}円` : '賃料未入力';
     const walkText   = p.walkMin ? `徒歩${p.walkMin}分` : '';
     const stText     = [p.station, walkText].filter(Boolean).join('・');
@@ -389,7 +388,6 @@ function renderPropertyList() {
         <div class="prop-main">
           <div class="prop-name">${esc(p.name)}</div>
           <div class="prop-sub">${esc(subText)}</div>
-          ${overBudget ? '<div class="prop-warn">⚠️ 予算オーバー（13.5万円超）</div>' : ''}
           <div class="prog-wrap">
             <div class="prog-bar">
               <div class="${fillClass}" style="width:${prog.pct}%"></div>
@@ -488,7 +486,7 @@ function openProperty(id) {
     infoEl.innerHTML = `
       <input class="pi-name-inp" data-meta="name" value="${esc(prop.name)}" placeholder="物件名を入力">
       <div class="pi-rows">
-        <div class="pi-row"><span class="pi-lbl">住所</span><input class="pi-inp" data-meta="address" value="${esc(prop.address ?? '')}" placeholder="例: 武蔵野市吉祥寺..."></div>
+        <div class="pi-row"><span class="pi-lbl">住所</span><input class="pi-inp" data-meta="address" value="${esc(prop.address ?? '')}" placeholder="住所を入力"></div>
       </div>`;
     bindMetaEvents(infoEl);
   }
@@ -1010,19 +1008,6 @@ function bindMetaEvents(infoEl) {
       if (field === 'name') {
         const nameEl = document.getElementById('detail-name');
         if (nameEl) nameEl.textContent = value || '';
-      }
-      if (field === 'rent') {
-        const overBudget = value && value > 135000;
-        const wrapper = inp.closest('.pi-inp-w');
-        let overEl = wrapper?.querySelector('.pi-over');
-        if (overBudget && !overEl && wrapper) {
-          overEl = document.createElement('span');
-          overEl.className = 'pi-over';
-          overEl.textContent = '⚠️ 予算オーバー';
-          wrapper.appendChild(overEl);
-        } else if (!overBudget && overEl) {
-          overEl.remove();
-        }
       }
 
       const status = document.getElementById('save-status');

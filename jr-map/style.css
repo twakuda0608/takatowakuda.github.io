@@ -1103,6 +1103,17 @@ body.theme-dark .sheet-header.jr-station-sign {
   border-top: 2px dashed #64748b;
   height: 0;
 }
+.legend-credit {
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px solid var(--panel-border);
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+.mobile-map-credit {
+  display: none;
+}
 
 /* =======================================================
    レスポンシブデザイン (スマートフォン対応)
@@ -1268,6 +1279,22 @@ body.theme-dark .sheet-header.jr-station-sign {
 
   .map-legend {
     display: none; /* スマホ画面では領域確保のため凡例非表示 */
+  }
+  .mobile-map-credit {
+    display: block;
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    z-index: 800;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid var(--panel-border);
+    font-size: 9.5px;
+    line-height: 1.3;
+    color: var(--text-muted);
+    pointer-events: none;
+    max-width: calc(100vw - 20px);
   }
 
   .map-controls {
@@ -2519,6 +2546,14 @@ body.theme-dark .sheet-header.jr-station-sign {
   border: 1px solid #fecaca;
   padding: 4px 8px;
   border-radius: 4px;
+}
+.ticket-disclaimer {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #64748b;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed #cbd5e1;
 }
 
 /* 詳細区間アコーディオン */

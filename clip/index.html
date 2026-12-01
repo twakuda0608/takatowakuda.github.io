@@ -3,18 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
   <title>クリップボード</title>
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
   <link rel="apple-touch-icon" href="/Wave.jpg">
   <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-5XPYDMQ921');
-</script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){dataLayer.push(arguments);};
+    if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
+      var gs = document.createElement('script');
+      gs.async = true;
+      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
+      document.head.appendChild(gs);
+      gtag('js', new Date());
+      gtag('config', 'G-5XPYDMQ921');
+    }
+  </script>
   <link rel="stylesheet" href="/common.css">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -35,10 +40,12 @@
       <div class="or-divider"><span>または</span></div>
 
       <div class="room-entry">
-        <input type="text" id="room-input" class="room-input" placeholder="ルームコードを入力" maxlength="32" autocomplete="off" spellcheck="false">
-        <button id="room-btn" class="room-btn">入室</button>
+        <input type="text" id="room-input" class="room-input" placeholder="ルームコード（8文字以上）" maxlength="32" autocomplete="off" spellcheck="false">
+        <button id="room-random-btn" class="room-random-btn" type="button">自動生成</button>
+        <button id="room-btn" class="room-btn" type="button">入室</button>
       </div>
-      <p class="room-hint">同じコードを両デバイスで入力すると、ログインなしで共有できます</p>
+      <p id="room-error" class="room-error" style="display:none;" role="alert"></p>
+      <p class="room-hint">8文字以上の英数字・記号（-_）でルームを作成・参加します</p>
     </div>
   </div>
 
@@ -65,9 +72,11 @@
     <div class="content-wrap">
       <div id="main-room-section" class="main-room-section" style="display:none;">
         <div class="room-entry">
-          <input type="text" id="main-room-input" class="room-input" placeholder="ルームコードを入力して共有..." maxlength="32" autocomplete="off" spellcheck="false">
-          <button id="main-room-btn" class="room-btn">入室</button>
+          <input type="text" id="main-room-input" class="room-input" placeholder="ルームコード（8文字以上）" maxlength="32" autocomplete="off" spellcheck="false">
+          <button id="main-room-random-btn" class="room-random-btn" type="button">自動生成</button>
+          <button id="main-room-btn" class="room-btn" type="button">入室</button>
         </div>
+        <p id="main-room-error" class="room-error" style="display:none;" role="alert"></p>
       </div>
 
       <div class="post-area">

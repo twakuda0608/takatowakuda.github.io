@@ -3,18 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
   <title>麻雀テーブル</title>
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
   <link rel="apple-touch-icon" href="/Wave.jpg">
   <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-5XPYDMQ921');
-</script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){dataLayer.push(arguments);};
+    if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
+      var gs = document.createElement('script');
+      gs.async = true;
+      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
+      document.head.appendChild(gs);
+      gtag('js', new Date());
+      gtag('config', 'G-5XPYDMQ921');
+    }
+  </script>
   <link rel="stylesheet" href="/common.css">
 
   <style>
@@ -4399,9 +4404,9 @@
 
     function makeRoomId() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let roomId = '';
-      for (let i = 0; i < 6; i++) roomId += chars[Math.floor(Math.random() * chars.length)];
-      return roomId;
+      const bytes = new Uint8Array(8);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, b => chars[b % chars.length]).join('');
     }
 
     function getTableFirebase() {
@@ -6405,7 +6410,7 @@
         const isHaku = wind === '白';
         const cls = isHaku ? 'haku-w' : (WIND_CLASS[wind] || '');
         const label = isHaku ? '白（席固定）' : wind;
-        row.innerHTML = `<span class="sgm-result-name">${playerName(pIdx)}</span><span class="sgm-result-wind ${cls}">${label}</span>`;
+        row.innerHTML = `<span class="sgm-result-name">${escPersonal(playerName(pIdx))}</span><span class="sgm-result-wind ${cls}">${label}</span>`;
         list.appendChild(row);
       }
 
@@ -6413,7 +6418,7 @@
         const div = document.createElement('div');
         div.className = `sgm-seat ${pos}${pIdx === sgmHakuPlayer ? ' haku' : ''}`;
         const posLabel = { top:'上家', right:'下家', bottom:'自分', left:'対面' };
-        div.innerHTML = `<div class="sgm-seat-label">${posLabel[pos]}</div><div class="sgm-seat-name">${playerName(pIdx)}</div><div class="sgm-result-wind ${WIND_CLASS[wind] || ''}">${wind}</div>`;
+        div.innerHTML = `<div class="sgm-seat-label">${posLabel[pos]}</div><div class="sgm-seat-name">${escPersonal(playerName(pIdx))}</div><div class="sgm-result-wind ${WIND_CLASS[wind] || ''}">${wind}</div>`;
         return div;
       }
 
@@ -6880,7 +6885,7 @@
     function repopulateDealerRow() {
       for (let i = 0; i < 4; i++) {
         const b = document.getElementById(`ad-${i}`);
-        b.innerHTML = `<span style="font-size:11px;opacity:0.5;font-weight:600;flex-shrink:0;min-width:14px;text-align:center">${state.players[i].wind}</span><span style="font-size:14px;font-weight:800">${state.players[i].name}</span>`;
+        b.innerHTML = `<span style="font-size:11px;opacity:0.5;font-weight:600;flex-shrink:0;min-width:14px;text-align:center">${escPersonal(state.players[i].wind)}</span><span style="font-size:14px;font-weight:800">${escPersonal(state.players[i].name)}</span>`;
         b.classList.remove('sel');
         b.style.display = i === agWinner ? 'none' : '';
       }
@@ -7305,7 +7310,7 @@
         const after = state.players[i].score + d;
         const sign = d > 0 ? '+' : '';
         const col = d > 0 ? '#4ade80' : '#f87171';
-        html += `<div>${state.players[i].wind}: ${state.players[i].score.toLocaleString()} → <b>${after.toLocaleString()}</b> <span style="color:${col}">(${sign}${d.toLocaleString()})</span></div>`;
+        html += `<div>${escPersonal(state.players[i].wind)}: ${state.players[i].score.toLocaleString()} → <b>${after.toLocaleString()}</b> <span style="color:${col}">(${sign}${d.toLocaleString()})</span></div>`;
       }
       if (riichiPot > 0) html += `<div style="color:rgba(255,255,255,0.4);font-size:11px;margin-top:4px">リーチ棒 +${riichiPot.toLocaleString()}</div>`;
       document.getElementById('agariResult').innerHTML = html;
@@ -7425,7 +7430,7 @@
           const after = state.players[i].score + d;
           const sign = d > 0 ? '+' : '';
           const col = d > 0 ? '#4ade80' : '#f87171';
-          html += `<div>${state.players[i].wind}: ${state.players[i].score.toLocaleString()} → <b>${after.toLocaleString()}</b> <span style="color:${col}">(${sign}${d.toLocaleString()})</span></div>`;
+          html += `<div>${escPersonal(state.players[i].wind)}: ${state.players[i].score.toLocaleString()} → <b>${after.toLocaleString()}</b> <span style="color:${col}">(${sign}${d.toLocaleString()})</span></div>`;
         }
       }
       preview.innerHTML = html;
@@ -7570,7 +7575,7 @@
         const dColor = d > 0 ? '#4ade80' : d < 0 ? '#f87171' : 'rgba(255,255,255,0.4)';
         scoresHtml += `
           <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
-            <span style="font-weight:700"><span style="color:#fbbf24;margin-right:5px">${p.wind}</span>${p.name}</span>
+            <span style="font-weight:700"><span style="color:#fbbf24;margin-right:5px">${escPersonal(p.wind)}</span>${escPersonal(p.name)}</span>
             <span>
               <span style="color:rgba(255,255,255,0.5)">${beforeScores[i].toLocaleString()}</span>
               <span style="color:rgba(255,255,255,0.3);margin:0 4px">→</span>
@@ -7896,9 +7901,9 @@
         list.innerHTML = [...gameHistory].reverse().map((h, ri) => {
           const idx = gameHistory.length - 1 - ri;
           return `<div class="hist-item" data-idx="${idx}">
-            <div class="hist-round">${h.roundLabel}</div>
-            <div class="hist-label">${h.label}</div>
-            <div class="hist-scores">${h.scores}</div>
+            <div class="hist-round">${escPersonal(h.roundLabel)}</div>
+            <div class="hist-label">${escPersonal(h.label)}</div>
+            <div class="hist-scores">${escPersonal(h.scores)}</div>
           </div>`;
         }).join('');
         list.querySelectorAll('.hist-item').forEach(item => {
@@ -8102,11 +8107,11 @@
       let html = '';
       sorted.forEach((p, i) => {
         const col = i === 0 ? '#fbbf24' : 'rgba(255,255,255,0.75)';
-        html += `<div style="color:${col};font-weight:${i===0?'800':'600'}">${ranks[i]}　${p.name}　<b>${p.score.toLocaleString()}</b></div>`;
+        html += `<div style="color:${col};font-weight:${i===0?'800':'600'}">${ranks[i]}　${escPersonal(p.name)}　<b>${p.score.toLocaleString()}</b></div>`;
       });
       if (endKyotakuAwarded > 0 && endKyotakuRecipient >= 0) {
         const recip = state.players[endKyotakuRecipient];
-        html += `<div style="margin-top:10px;padding:6px 10px;background:rgba(74,222,128,0.12);border:1px solid rgba(74,222,128,0.3);border-radius:8px;font-size:11px;color:#4ade80;text-align:center">供託 ${endKyotakuAwarded.toLocaleString()}点を1位（${recip.name}）に加算</div>`;
+        html += `<div style="margin-top:10px;padding:6px 10px;background:rgba(74,222,128,0.12);border:1px solid rgba(74,222,128,0.3);border-radius:8px;font-size:11px;color:#4ade80;text-align:center">供託 ${endKyotakuAwarded.toLocaleString()}点を1位（${escPersonal(recip.name)}）に加算</div>`;
       } else if (endKyotakuExcluded > 0 || (settingKyotakuEnd === 'exclude' && state.kyotaku > 0)) {
         const exc = endKyotakuExcluded || (state.kyotaku * 1000);
         html += `<div style="margin-top:10px;padding:6px 10px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.15);border-radius:8px;font-size:11px;color:rgba(255,255,255,0.6);text-align:center">供託 ${exc.toLocaleString()}点（精算除外）</div>`;
@@ -8374,7 +8379,7 @@
       const p = state.players[winnerIdx];
       const total = mwSortedWinners.length;
       document.getElementById('mwWinnerLabel').innerHTML =
-        `<span style="font-size:11px;opacity:0.45;margin-right:6px">${mwWinnerStep+1} / ${total}</span><span style="color:#fbbf24">${p.wind}</span>　${p.name}`;
+        `<span style="font-size:11px;opacity:0.45;margin-right:6px">${mwWinnerStep+1} / ${total}</span><span style="color:#fbbf24">${escPersonal(p.wind)}</span>　${escPersonal(p.name)}`;
       mwHanIdx = mwWinnerData[mwWinnerStep].hanIdx;
       mwFu     = mwWinnerData[mwWinnerStep].fu;
       if (editingRoundIndex !== null && mwHanIdx < 0 && mwWinnerStep === 0) {
@@ -8498,7 +8503,7 @@
       mwWinners = new Set();
       mwLoser = -1;
       for (let i = 0; i < 4; i++) {
-        const pHtml = `<span style="font-size:11px;opacity:0.5;font-weight:600;flex-shrink:0;min-width:14px;text-align:center">${state.players[i].wind}</span><span style="font-size:14px;font-weight:800">${state.players[i].name}</span>`;
+        const pHtml = `<span style="font-size:11px;opacity:0.5;font-weight:600;flex-shrink:0;min-width:14px;text-align:center">${escPersonal(state.players[i].wind)}</span><span style="font-size:14px;font-weight:800">${escPersonal(state.players[i].name)}</span>`;
         document.getElementById(`mww-${i}`).innerHTML = pHtml;
         document.getElementById(`mww-${i}`).classList.remove('sel');
         document.getElementById(`mwl-${i}`).innerHTML = pHtml;
@@ -8652,7 +8657,7 @@
         const after = state.players[i].score + d;
         const sign = d > 0 ? '+' : '';
         const col = d > 0 ? '#4ade80' : '#f87171';
-        html += `<div>${state.players[i].wind}: ${state.players[i].score.toLocaleString()} → <b>${after.toLocaleString()}</b> <span style="color:${col}">(${sign}${d.toLocaleString()})</span></div>`;
+        html += `<div>${escPersonal(state.players[i].wind)}: ${state.players[i].score.toLocaleString()} → <b>${after.toLocaleString()}</b> <span style="color:${col}">(${sign}${d.toLocaleString()})</span></div>`;
       }
       preview.innerHTML = html;
       nextBtn.disabled = false;
@@ -8662,7 +8667,7 @@
     function openChonboModal() {
       cbPlayer = -1; cbPenaltyType = ''; cbHan = -1; cbFu = -1; cbDeltas = null;
       for (let i = 0; i < 4; i++) {
-        document.getElementById(`cb-p${i}`).innerHTML = `<span style="font-size:11px;opacity:0.5;font-weight:600;flex-shrink:0;min-width:14px;text-align:center">${state.players[i].wind}</span><span style="font-size:14px;font-weight:800">${state.players[i].name}</span>`;
+        document.getElementById(`cb-p${i}`).innerHTML = `<span style="font-size:11px;opacity:0.5;font-weight:600;flex-shrink:0;min-width:14px;text-align:center">${escPersonal(state.players[i].wind)}</span><span style="font-size:14px;font-weight:800">${escPersonal(state.players[i].name)}</span>`;
         document.getElementById(`cb-p${i}`).classList.remove('sel');
       }
       document.getElementById('cbMangan').classList.remove('sel');
@@ -8898,8 +8903,8 @@
         const row = document.createElement('div');
         row.className = 'se-row';
         row.innerHTML = `
-          <div class="se-wind${p.wind === '東' ? ' east' : ''}">${p.wind}</div>
-          <div class="se-name">${p.name}</div>
+          <div class="se-wind${p.wind === '東' ? ' east' : ''}">${escPersonal(p.wind)}</div>
+          <div class="se-name">${escPersonal(p.name)}</div>
           <div class="se-inp-wrap">
             <input class="se-inp" id="sei${i}" type="number" inputmode="numeric"
               value="${Math.round(p.score / 100)}" step="1">

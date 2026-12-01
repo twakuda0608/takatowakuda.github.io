@@ -84,6 +84,7 @@ body {
 
 .room-input {
   flex: 1;
+  min-width: 0;
   border: 1.5px solid var(--border);
   border-radius: 8px;
   padding: 9px 12px;
@@ -96,6 +97,29 @@ body {
 }
 
 .room-input:focus { border-color: var(--brand); }
+
+.room-random-btn {
+  background: var(--bg);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  white-space: nowrap;
+}
+
+.room-random-btn:hover { background: #e2e8f0; }
+
+.room-error {
+  font-size: 0.78rem;
+  color: var(--danger);
+  margin-top: 8px;
+  text-align: left;
+  font-weight: 600;
+}
 
 .room-btn {
   background: var(--brand);

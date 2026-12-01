@@ -159,10 +159,13 @@ function handleShortcut(e) {
 async function enterRoom() {
   const nextCode = normalizeCode(roomInput.value);
   const nextName = nameInput.value.trim() || "名無し";
-  if (!nextCode) {
+  if (nextCode.length < 6) {
+    roomInput.setCustomValidity("ルームコードは6文字以上で入力してください");
+    roomInput.reportValidity();
     roomInput.focus();
     return;
   }
+  roomInput.setCustomValidity("");
 
   roomCode = nextCode;
   playerName = nextName;
@@ -414,6 +417,7 @@ async function prepareRoomState() {
 }
 
 async function resetRound() {
+  if (role !== "host" || !roomCode) return;
   const nextRound = currentRound + 1;
   const nextKicked = compactKickedForNewRound(roomState.kicked);
   resetBtn.disabled = true;
@@ -609,10 +613,10 @@ function renderPlayers(players, roundBuzzes) {
       </div>
       ${scoreHtml}
       <span class="player-status ${stateClass}">${order ? `${order}着` : "未回答"}</span>
-      <button class="kick-btn" type="button">キック</button>
+      ${role === "host" ? '<button class="kick-btn" type="button">キック</button>' : ""}
     `;
     item.querySelector(".player-name").textContent = player.name || "名無し";
-    item.querySelector(".kick-btn").addEventListener("click", () => kickPlayer(player));
+    item.querySelector(".kick-btn")?.addEventListener("click", () => kickPlayer(player));
     if (isGame && role === "host") {
       item.querySelectorAll(".score-step-btn").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -626,6 +630,7 @@ function renderPlayers(players, roundBuzzes) {
 }
 
 async function kickPlayer(player) {
+  if (role !== "host" || !roomCode) return;
   const previous = roomState.kicked?.[player.id] || {};
   const previousHistory = { ...previous };
   delete previousHistory.active;
@@ -696,6 +701,7 @@ function renderKickedPlayers() {
 }
 
 async function restorePlayer(player) {
+  if (role !== "host" || !roomCode) return;
   const previousKicked = { ...(roomState.kicked || {}) };
   const previous = previousKicked[player.id];
   if (!isKickedEntry(previous)) return;
@@ -955,9 +961,9 @@ function normalizeCode(value) {
 
 function makeRoomCode() {
   const chars = "abcdefghijkmnpqrstuvwxyz23456789";
-  let code = "";
-  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-  return code;
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => chars[b % chars.length]).join("");
 }
 
 function makeSessionId() {

@@ -3,18 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="robots" content="noindex, nofollow">
   <title>JR 路線図 | Takato Wakuda</title>
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
   <link rel="apple-touch-icon" href="/Wave.jpg">
   <link rel="manifest" href="/manifest.json">
 
   <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-5XPYDMQ921');
+    window.gtag = function(){dataLayer.push(arguments);};
+    if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
+      var gs = document.createElement('script');
+      gs.async = true;
+      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
+      document.head.appendChild(gs);
+      gtag('js', new Date());
+      gtag('config', 'G-5XPYDMQ921');
+    }
   </script>
 
   <!-- MapLibre GL JS CSS & JS -->
@@ -532,6 +538,7 @@
               <!-- 特例バッジ -->
             </div>
             <div id="ticket-kilo-warning" class="ticket-kilo-warning" style="display: none;"></div>
+            <p class="ticket-disclaimer">※ 非公式の運賃・経路シミュレーション（参考値）であり、実際のJR旅客営業規則・運賃と異なる場合があります。地図境界データ出典：国土地理院 地球地図日本</p>
           </div>
 
           <!-- 詳細区間リスト -->
@@ -566,7 +573,9 @@
       <div class="legend-item"><span class="legend-line shinkansen"></span> 新幹線</div>
       <div class="legend-item"><span class="legend-line local"></span> 在来線</div>
       <div class="legend-item"><span class="legend-line border-line"></span> 県境</div>
+      <div class="legend-credit">境界データ出典：国土地理院 地球地図日本<br>※ 非公式シミュレーション（参考値）</div>
     </div>
+    <div class="mobile-map-credit">出典：国土地理院 地球地図日本 / 非公式シミュレーション（参考値）</div>
   </div>
 
   <!-- データ & ライブラリ読み込み -->

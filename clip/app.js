@@ -30,6 +30,18 @@ const EXPIRY_OPTIONS = [
 ];
 const LONG_CLIP_CHARS = 360;
 const LONG_CLIP_LINES = 8;
+const MIN_ROOM_CODE_LEN = 8;
+
+function sanitizeRoomCode(raw) {
+  return String(raw || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32);
+}
+
+function makeRandomRoomCode(length = 10) {
+  const chars = "abcdefghijkmnpqrstuvwxyz23456789";
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => chars[b % chars.length]).join("");
+}
 
 // DOM
 const loginScreen     = document.getElementById("login-screen");
@@ -44,11 +56,15 @@ const textInput       = document.getElementById("text-input");
 const postBtn         = document.getElementById("post-btn");
 const clipsList       = document.getElementById("clips-list");
 const emptyMsg        = document.getElementById("empty-msg");
-const roomInput       = document.getElementById("room-input");
-const roomBtn         = document.getElementById("room-btn");
-const mainRoomInput   = document.getElementById("main-room-input");
-const mainRoomBtn     = document.getElementById("main-room-btn");
-const mainRoomSection = document.getElementById("main-room-section");
+const roomInput         = document.getElementById("room-input");
+const roomBtn           = document.getElementById("room-btn");
+const roomRandomBtn     = document.getElementById("room-random-btn");
+const roomErrorEl       = document.getElementById("room-error");
+const mainRoomInput     = document.getElementById("main-room-input");
+const mainRoomBtn       = document.getElementById("main-room-btn");
+const mainRoomRandomBtn = document.getElementById("main-room-random-btn");
+const mainRoomErrorEl   = document.getElementById("main-room-error");
+const mainRoomSection   = document.getElementById("main-room-section");
 const roomSwitchInput   = document.getElementById("room-switch-input");
 const roomSwitchConfirm = document.getElementById("room-switch-confirm");
 const qrBtn             = document.getElementById("qr-btn");
@@ -113,9 +129,9 @@ function openRoomSwitchUI() {
 }
 
 function confirmRoomSwitch() {
-  const newCode = roomSwitchInput.value.trim().toLowerCase();
+  const newCode = sanitizeRoomCode(roomSwitchInput.value);
   closeRoomSwitchUI();
-  if (newCode && newCode !== roomCode) {
+  if (newCode.length >= MIN_ROOM_CODE_LEN && newCode !== roomCode) {
     roomClips = [];
     enterRoom(newCode);
   } else {
@@ -194,14 +210,42 @@ onAuthStateChanged(auth, user => {
 });
 
 // ---- Room mode ----
+function setRoomError(msg) {
+  [roomErrorEl, mainRoomErrorEl].forEach(el => {
+    if (!el) return;
+    el.textContent = msg || "";
+    el.style.display = msg ? "block" : "none";
+  });
+}
+
+roomRandomBtn?.addEventListener("click", () => {
+  setRoomError("");
+  roomInput.value = makeRandomRoomCode();
+  roomInput.focus();
+  roomInput.select();
+});
+mainRoomRandomBtn?.addEventListener("click", () => {
+  setRoomError("");
+  mainRoomInput.value = makeRandomRoomCode();
+  mainRoomInput.focus();
+  mainRoomInput.select();
+});
+
 roomBtn.addEventListener("click",     () => enterRoom(roomInput.value));
 mainRoomBtn.addEventListener("click", () => enterRoom(mainRoomInput.value));
 roomInput.addEventListener("keydown",     e => { if (e.key === "Enter") enterRoom(roomInput.value); });
 mainRoomInput.addEventListener("keydown", e => { if (e.key === "Enter") enterRoom(mainRoomInput.value); });
+roomInput.addEventListener("input", () => setRoomError(""));
+mainRoomInput.addEventListener("input", () => setRoomError(""));
 
 function enterRoom(raw) {
-  const code = (raw || "").trim().toLowerCase();
+  const code = sanitizeRoomCode(raw);
   if (!code) return;
+  if (code.length < MIN_ROOM_CODE_LEN) {
+    setRoomError(`ルームコードは${MIN_ROOM_CODE_LEN}文字以上の英数字・記号（-_）にしてください`);
+    return;
+  }
+  setRoomError("");
   roomClips = [];
   roomCode  = code;
   showMain();
@@ -614,13 +658,19 @@ function extractUrls(text) {
 
 function buildLinkPreviews(text) {
   const urls = extractUrls(text);
-  return urls.map(url => {
+  return urls.flatMap(url => {
     const href = url.startsWith("http") ? url : `https://${url}`;
-    let domain = href;
-    try { domain = new URL(href).hostname.replace(/^www\./, ""); } catch {}
+    let parsed;
+    try {
+      parsed = new URL(href);
+    } catch {
+      return [];
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return [];
+    const domain = parsed.hostname.replace(/^www\./, "");
 
     const a = document.createElement("a");
-    a.href      = href;
+    a.href      = parsed.href;
     a.target    = "_blank";
     a.rel       = "noopener noreferrer";
     a.className = "link-preview";
@@ -641,7 +691,7 @@ function buildLinkPreviews(text) {
     urlEl.textContent = href.length > 60 ? href.slice(0, 60) + "…" : href;
 
     a.append(favicon, domainEl, urlEl);
-    return a;
+    return [a];
   });
 }
 

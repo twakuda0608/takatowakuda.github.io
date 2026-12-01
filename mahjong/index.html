@@ -4,18 +4,23 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow">
   <title>麻雀ツール</title>
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
   <link rel="apple-touch-icon" href="/Wave.jpg">
   <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-5XPYDMQ921');
-</script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){dataLayer.push(arguments);};
+    if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
+      var gs = document.createElement('script');
+      gs.async = true;
+      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
+      document.head.appendChild(gs);
+      gtag('js', new Date());
+      gtag('config', 'G-5XPYDMQ921');
+    }
+  </script>
   <link rel="stylesheet" href="/common.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="yaku.css">
@@ -319,6 +324,9 @@
     </div>
 
     </div><!-- /.page-card -->
+    <p style="text-align:center;font-size:11px;color:#64748b;margin:14px 0 8px;">
+      麻雀牌SVG: <a href="https://github.com/FluffyStuff/riichi-mahjong-tiles" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">Riichi Mahjong Tiles</a> by FluffyStuff (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">CC BY 4.0</a>)
+    </p>
   </div>
 
   <script src="./app.js" type="module"></script>
