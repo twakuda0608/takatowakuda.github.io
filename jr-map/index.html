@@ -266,9 +266,16 @@
         <div class="route-options-container">
           <!-- 探索モード切り替え -->
           <div class="route-mode-group" id="route-mode-selector">
-            <button type="button" class="route-mode-btn active" data-mode="shortest" id="btn-mode-shortest">最短経路</button>
-            <button type="button" class="route-mode-btn" data-mode="oneway" id="btn-mode-oneway">重複区間なし</button>
+            <button type="button" class="route-mode-btn active" data-mode="route" id="btn-mode-route">経路検索</button>
             <button type="button" class="route-mode-btn" data-mode="cheapest" id="btn-mode-cheapest">最安きっぷ</button>
+          </div>
+
+          <!-- 経路検索モード専用オプション行 -->
+          <div id="route-single-options-row" class="route-single-options-row">
+            <label class="route-checkbox-label">
+              <input type="checkbox" id="chk-require-oneway">
+              <span>一筆書き（重複なし）</span>
+            </label>
           </div>
 
           <!-- 最安きっぷモード専用オプション行 -->
@@ -288,7 +295,7 @@
           </div>
 
           <div class="route-options">
-            <label class="route-checkbox-label">
+            <label class="route-checkbox-label" id="lbl-use-shinkansen">
               <input type="checkbox" id="chk-use-shinkansen">
               <span>新幹線利用</span>
             </label>
@@ -393,6 +400,22 @@
               </div>
               <div id="cheapest-tickets-list" class="cheapest-tickets-list"></div>
             </div>
+          </div>
+
+          <!-- 重複時ガイドバー（経路検索モードで重複区間発生時） -->
+          <div id="route-overlap-guide" class="route-overlap-guide" style="display: none;">
+            <div class="overlap-guide-text">重複区間があるため1枚の片道乗車券では発券できません（金額は合算参考値）。</div>
+            <button type="button" id="btn-overlap-to-cheapest" class="btn-overlap-to-cheapest">最安きっぷで分割計算 →</button>
+          </div>
+
+          <!-- 結果内分割提案パネル（経路検索モードで安くなる分割がある場合） -->
+          <div id="route-split-panel" class="route-split-panel" style="display: none;">
+            <div class="route-split-header">
+              <span id="route-split-summary-text" class="route-split-summary-text">分割購入でお得</span>
+              <span class="route-split-stopover-badge">途中下車不可（分割駅のみ下車可）</span>
+            </div>
+            <div id="route-split-tabs" class="route-split-tabs"></div>
+            <div id="route-split-tickets-list" class="cheapest-tickets-list route-split-tickets-list" style="display: none;"></div>
           </div>
 
           <!-- 券面操作バー（運賃種別切替・乗車日） -->

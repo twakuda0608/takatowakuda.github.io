@@ -5588,11 +5588,16 @@
     isOpen: false,
     mapPickMode: false,
     useShinkansen: false,
-    searchMode: 'shortest',
+    searchMode: 'route',
+    requireOneWay: false,
     shinkansenSegments: [], // [{ fromId, toId, fromName, toName, km, lineId }]
     activeRouteLayers: [],
     activePinLayers: [],
     lastResult: null,
+    baseRouteResult: null,   // 経路検索モードの元ルート（通し）
+    routeSplitResult: null,  // 経路検索モードの結果内分割計算結果
+    activeSplitIdx: -1,      // -1: 通し1枚表示, >=0: routeSplitResult.splits[idx]
+    activeSplitTicketIdx: 0, // 選択中分割案の中で表示中の切符インデックス
     cheapestPlanResult: null, // 最安きっぷ結果オブジェクト
     activePlanIdx: 0,        // 選択中のプラン案インデックス (0, 1, 2)
     activeTicketIdx: 0,      // 選択中の切符インデックス
@@ -6824,15 +6829,79 @@
       addViaBtn.addEventListener('keydown', handleAddVia);
     }
 
-    // 探索モード切り替えボタン (最短経路 / 重複区間なし / 最安きっぷ)
+    // 探索モード切り替えボタン (経路検索 / 最安きっぷ)
     // ※クリック時は即時計算せず、モード切り替えのみ行う
     const modeBtns = document.querySelectorAll('.route-mode-btn');
     modeBtns.forEach(btn => {
       btn.addEventListener('click', () => {
-        const mode = btn.getAttribute('data-mode') || 'shortest';
+        const mode = btn.getAttribute('data-mode') || 'route';
         updateRouteModeUI(mode);
       });
     });
+
+    // 経路検索モード専用: 一筆書き（重複なし）チェックボックス
+    const chkRequireOneWay = document.getElementById('chk-require-oneway');
+    if (chkRequireOneWay) {
+      chkRequireOneWay.addEventListener('change', (e) => {
+        ROUTE_STATE.requireOneWay = e.target.checked;
+        markInputChanged();
+      });
+    }
+
+    // 重複時ガイドバー: 最安きっぷで分割計算 → ボタン
+    const overlapToCheapestBtn = document.getElementById('btn-overlap-to-cheapest');
+    if (overlapToCheapestBtn) {
+      overlapToCheapestBtn.addEventListener('click', () => {
+        const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+        if (!baseRes || !baseRes.deptId) return;
+
+        const isSameDeptDest = (baseRes.deptId === baseRes.destId);
+        const viaIds = Array.isArray(baseRes.viaIds) ? baseRes.viaIds.slice() : [];
+        const hadShinkansenSegs = (ROUTE_STATE.shinkansenSegments && ROUTE_STATE.shinkansenSegments.length > 0);
+
+        // 訪問順おまかせ: OFF、発着同一なら周遊ON / 発着異なれば周遊OFF
+        ROUTE_STATE.cheapestAutoOrder = false;
+        const chkAutoOrder = document.getElementById('chk-cheapest-auto-order');
+        if (chkAutoOrder) chkAutoOrder.checked = false;
+
+        ROUTE_STATE.cheapestReturn = isSameDeptDest;
+        const chkReturn = document.getElementById('chk-cheapest-return');
+        if (chkReturn) chkReturn.checked = isSameDeptDest;
+
+        if (hadShinkansenSegs) {
+          ROUTE_STATE.useShinkansen = true;
+          const shChk = document.getElementById('chk-use-shinkansen');
+          if (shChk) shChk.checked = true;
+          showToast('特定区間の新幹線指定は解除し、自動最適化します', 2600);
+        }
+
+        // 発駅・経由駅（行きたい駅）・着駅を確実に維持
+        const deptInput = document.getElementById('route-dept-input');
+        if (deptInput && STATIONS[baseRes.deptId]) {
+          setStationInputValue(deptInput, STATIONS[baseRes.deptId]);
+        }
+
+        const viaContainer = document.getElementById('route-via-container');
+        if (viaContainer) {
+          viaContainer.innerHTML = '';
+          viaIds.forEach(vId => {
+            if (STATIONS[vId]) addViaStationRow(STATIONS[vId]);
+          });
+        }
+
+        const destInput = document.getElementById('route-dest-input');
+        if (destInput) {
+          if (isSameDeptDest) {
+            clearStationInputValue(destInput);
+          } else if (baseRes.destId && STATIONS[baseRes.destId]) {
+            setStationInputValue(destInput, STATIONS[baseRes.destId]);
+          }
+        }
+
+        updateRouteModeUI('cheapest');
+        executeRouteSearch();
+      });
+    }
 
     // 最安きっぷ専用オプションのイベント
     const chkCheapestReturn = document.getElementById('chk-cheapest-return');
@@ -7093,6 +7162,10 @@
         ROUTE_STATE.currentFareType = btn.getAttribute('data-type') || 'adult';
         if (ROUTE_STATE.searchMode === 'cheapest' && ROUTE_STATE.cheapestPlanResult) {
           executeRouteSearch();
+        } else if (ROUTE_STATE.searchMode === 'route' && (ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult)) {
+          const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+          evaluateAndRenderRouteSplitPanel(baseRes, { preserveSelection: true });
+          syncRouteToUrl(baseRes);
         } else if (ROUTE_STATE.lastResult) {
           renderMarsTicket(ROUTE_STATE.lastResult);
           syncRouteToUrl(ROUTE_STATE.lastResult);
@@ -7832,7 +7905,7 @@
         validityBadge.onclick = null;
         validityBadge.title = '重複のない片道一筆書き経路です';
       } else {
-        validityBadge.textContent = '※重複区間あり (クリックで移動)';
+        validityBadge.textContent = '※1枚発券不可（重複あり）';
         validityBadge.className = 'ticket-status-badge badge-overlap';
         validityBadge.style.cursor = 'pointer';
         validityBadge.title = 'クリックすると地図上の重複区間へズームします';
@@ -8440,7 +8513,7 @@
           returnToStart: !!ROUTE_STATE.cheapestReturn,
           autoOrder: !!ROUTE_STATE.cheapestAutoOrder,
           preferStopover: !!ROUTE_STATE.cheapestPreferStopover,
-          useShinkansen: !!ROUTE_STATE.useShinkansen,
+          useShinkansen: false,
           shsegs: [],
           fareType: ROUTE_STATE.currentFareType || 'adult',
           fare: fare,
@@ -8454,6 +8527,8 @@
         const fr = result.fareRules || {};
         const fare = fr.adultFare || fr.baseFare || 0;
 
+        const historyMode = ROUTE_STATE.requireOneWay ? 'oneway' : 'shortest';
+
         item = {
           deptId: result.deptId,
           destId: result.destId,
@@ -8461,7 +8536,8 @@
           deptName: deptMars,
           destName: destMars,
           viaNames: viaMarsList,
-          mode: ROUTE_STATE.searchMode,
+          mode: historyMode,
+          requireOneWay: !!ROUTE_STATE.requireOneWay,
           useShinkansen: ROUTE_STATE.useShinkansen,
           shsegs: (ROUTE_STATE.shinkansenSegments || []).map(s => ({ fromId: s.fromId, toId: s.toId })),
           fareType: ROUTE_STATE.currentFareType || 'adult',
@@ -8588,10 +8664,11 @@
     const deptInput = document.getElementById('route-dept-input');
     if (deptInput) setStationInputValue(deptInput, fromSt);
 
-    const mode = h.mode || 'shortest';
-    ROUTE_STATE.searchMode = mode;
+    const rawMode = h.mode || 'route';
+    const isCheapest = (rawMode === 'cheapest');
 
-    if (mode === 'cheapest') {
+    if (isCheapest) {
+      ROUTE_STATE.searchMode = 'cheapest';
       ROUTE_STATE.cheapestReturn = (h.returnToStart !== undefined) ? !!h.returnToStart : true;
       ROUTE_STATE.cheapestAutoOrder = (h.autoOrder !== undefined) ? !!h.autoOrder : true;
       ROUTE_STATE.cheapestPreferStopover = (h.preferStopover !== undefined) ? !!h.preferStopover : true;
@@ -8630,7 +8707,13 @@
       const toSt = STATIONS[h.destId];
       if (!toSt) return;
 
-      updateRouteModeUI(mode);
+      if (rawMode === 'oneway' || h.requireOneWay) {
+        ROUTE_STATE.requireOneWay = true;
+        updateRouteModeUI('oneway');
+      } else {
+        ROUTE_STATE.requireOneWay = false;
+        updateRouteModeUI('shortest');
+      }
 
       const viaContainer = document.getElementById('route-via-container');
       if (viaContainer) viaContainer.innerHTML = '';
@@ -8645,8 +8728,9 @@
       if (destInput) setStationInputValue(destInput, toSt);
     }
 
+    const activeUiMode = isCheapest ? 'cheapest' : 'route';
     document.querySelectorAll('.route-mode-btn').forEach(b => {
-      if (b.getAttribute('data-mode') === mode) b.classList.add('active');
+      if (b.getAttribute('data-mode') === activeUiMode) b.classList.add('active');
       else b.classList.remove('active');
     });
 
@@ -8699,8 +8783,9 @@
     if (result.viaIds && result.viaIds.length > 0) {
       params.set('via', result.viaIds.join(','));
     }
-    const mode = (result.options && result.options.mode) || ROUTE_STATE.searchMode;
-    if (mode && mode !== 'shortest') {
+    const mode = (result.options && result.options.mode)
+      || (ROUTE_STATE.searchMode === 'cheapest' ? 'cheapest' : (ROUTE_STATE.requireOneWay ? 'oneway' : 'shortest'));
+    if (mode && mode !== 'shortest' && mode !== 'route') {
       params.set('mode', mode);
       if (mode === 'cheapest') {
         if (!ROUTE_STATE.cheapestReturn) params.set('ret', '0');
@@ -8781,10 +8866,8 @@
       }
       updateRouteModeUI('cheapest');
     } else if (mode === 'oneway') {
-      ROUTE_STATE.searchMode = 'oneway';
       updateRouteModeUI('oneway');
     } else {
-      ROUTE_STATE.searchMode = 'shortest';
       updateRouteModeUI('shortest');
     }
 
@@ -9143,6 +9226,17 @@
   }
 
   function updateRouteModeUI(mode) {
+    // 後方互換: 'shortest' / 'oneway' は 2モード体制の 'route' へ正規化
+    if (mode === 'shortest') {
+      ROUTE_STATE.requireOneWay = false;
+      mode = 'route';
+    } else if (mode === 'oneway') {
+      ROUTE_STATE.requireOneWay = true;
+      mode = 'route';
+    } else if (mode !== 'cheapest') {
+      mode = 'route';
+    }
+
     ROUTE_STATE.searchMode = mode;
     const modeBtns = document.querySelectorAll('.route-mode-btn');
     modeBtns.forEach(b => {
@@ -9153,6 +9247,13 @@
       }
     });
 
+    const singleOptsRow = document.getElementById('route-single-options-row');
+    const chkRequireOneWay = document.getElementById('chk-require-oneway');
+    if (chkRequireOneWay) {
+      chkRequireOneWay.checked = !!ROUTE_STATE.requireOneWay;
+    }
+
+    const lblUseShinkansen = document.getElementById('lbl-use-shinkansen');
     const cheapestOptsRow = document.getElementById('cheapest-options-row');
     const toggleShinkansenBtn = document.getElementById('btn-toggle-shinkansen-segments');
     const shinkansenSegsPanel = document.getElementById('shinkansen-segments-panel');
@@ -9172,10 +9273,17 @@
     updateSheetRouteActionButtons();
 
     if (mode === 'cheapest') {
+      if (singleOptsRow) singleOptsRow.style.display = 'none';
+      if (lblUseShinkansen) lblUseShinkansen.style.display = 'none';
       if (cheapestOptsRow) cheapestOptsRow.style.display = 'flex';
       if (toggleShinkansenBtn) toggleShinkansenBtn.style.display = 'none';
       if (shinkansenSegsPanel) shinkansenSegsPanel.style.display = 'none';
       if (addViaBtn) addViaBtn.textContent = '＋ 行きたい駅追加';
+
+      const splitPanel = document.getElementById('route-split-panel');
+      if (splitPanel) splitPanel.style.display = 'none';
+      const overlapGuide = document.getElementById('route-overlap-guide');
+      if (overlapGuide) overlapGuide.style.display = 'none';
 
       const isReturn = ROUTE_STATE.cheapestReturn;
       if (destRow) destRow.style.display = isReturn ? 'none' : 'flex';
@@ -9187,6 +9295,8 @@
         addViaStationRow();
       }
     } else {
+      if (singleOptsRow) singleOptsRow.style.display = 'flex';
+      if (lblUseShinkansen) lblUseShinkansen.style.display = '';
       if (cheapestOptsRow) cheapestOptsRow.style.display = 'none';
       if (toggleShinkansenBtn) toggleShinkansenBtn.style.display = '';
       if (addViaBtn) addViaBtn.textContent = '＋ 経由駅追加';
@@ -9390,9 +9500,13 @@
     const errorMsg = document.getElementById('route-error-msg');
     const resultContainer = document.getElementById('route-result-container');
     const cheapestContainer = document.getElementById('cheapest-plan-container');
+    const splitPanel = document.getElementById('route-split-panel');
+    const overlapGuide = document.getElementById('route-overlap-guide');
     if (errorMsg) errorMsg.style.display = 'none';
     if (resultContainer) resultContainer.style.display = 'none';
     if (cheapestContainer) cheapestContainer.style.display = 'none';
+    if (splitPanel) splitPanel.style.display = 'none';
+    if (overlapGuide) overlapGuide.style.display = 'none';
 
     const deptInput = document.getElementById('route-dept-input');
     const destInput = document.getElementById('route-dest-input');
@@ -9458,7 +9572,7 @@
             destId: ROUTE_STATE.cheapestReturn ? null : (destSt ? destSt.id : null),
             keepOrder: !ROUTE_STATE.cheapestAutoOrder,
             preferStopover: ROUTE_STATE.cheapestPreferStopover,
-            useShinkansen: ROUTE_STATE.useShinkansen,
+            useShinkansen: false, // 最安きっぷでは新幹線利用を自動判定（在来線基調＋分断区間・単独駅・近郊解除のみ自動使用）
             fareType: ROUTE_STATE.currentFareType,
             maxPlans: 3
           };
@@ -9466,7 +9580,7 @@
           const optimizerResult = window.JR_OPTIMIZER_ENGINE.findCheapestTicketPlan(deptSt.id, viaStIds, optOptions);
 
           if (!optimizerResult || !optimizerResult.plans || optimizerResult.plans.length === 0) {
-            showRouteError('最安乗車券プランが見つかりませんでした。新幹線利用や訪問駅の設定をご確認ください。');
+            showRouteError('最安乗車券プランが見つかりませんでした。出発駅や行きたい駅の設定をご確認ください。');
             return;
           }
 
@@ -9480,7 +9594,7 @@
             deptId: deptSt.id,
             destId: destSt ? destSt.id : deptSt.id,
             viaIds: viaStIds,
-            options: { mode: 'cheapest', useShinkansen: ROUTE_STATE.useShinkansen }
+            options: { mode: 'cheapest', useShinkansen: false }
           });
           saveRouteHistory({
             success: true,
@@ -9549,10 +9663,11 @@
 
     // 特定新幹線区間の設定
     const shSegs = ROUTE_STATE.shinkansenSegments || [];
+    const engineSearchMode = ROUTE_STATE.requireOneWay ? 'oneway' : 'shortest';
 
     const options = {
       useShinkansen: ROUTE_STATE.useShinkansen,
-      searchMode: ROUTE_STATE.searchMode,
+      searchMode: engineSearchMode,
       shinkansenSegments: shSegs,
       forceShinkansenOnlyInSegments: (shSegs.length > 0)
     };
@@ -9564,41 +9679,32 @@
       return;
     }
 
+    ROUTE_STATE.baseRouteResult = result;
     ROUTE_STATE.lastResult = result;
+    ROUTE_STATE.routeSplitResult = null;
+    ROUTE_STATE.activeSplitIdx = -1;
+    ROUTE_STATE.activeSplitTicketIdx = 0;
+
+    if (cheapestContainer) cheapestContainer.style.display = 'none';
 
     // URLクエリ同期 & 探索履歴保存
-    syncRouteToUrl(result);
+    syncRouteToUrl({
+      ...result,
+      options: {
+        mode: engineSearchMode,
+        useShinkansen: ROUTE_STATE.useShinkansen,
+        shinkansenSegments: shSegs
+      }
+    });
     saveRouteHistory(result);
 
-    // 本格マルス券面 & 内訳カードを描画
-    renderMarsTicket(result);
+    // 重複区間あり時の案内バー制御
+    if (overlapGuide) {
+      overlapGuide.style.display = (!result.isOneWayTrip) ? 'flex' : 'none';
+    }
 
-    // 区間一覧を描画
-    const sectionsList = document.getElementById('route-sections-list');
-    sectionsList.innerHTML = '';
-    result.sections.forEach((sec, secIdx) => {
-      const item = document.createElement('div');
-      const isDup = sec.isDuplicate;
-      item.className = 'route-section-item' + (isDup ? ' is-duplicate' : '');
-      item.title = 'クリックでこの区間を地図上で強調表示';
-
-      item.innerHTML = `
-        <div class="route-section-bar" style="background:${isDup ? '#dc2626' : (sec.lineColor || '#0284c7')};"></div>
-        <div class="route-section-info">
-          <div class="route-section-line-name">
-            <span>${sec.lineName}</span>
-            <span class="mars-pill ${isDup ? 'pill-duplicate' : ''}">${isDup ? '重複' : sec.marsName}</span>
-          </div>
-          <div class="route-section-stations">${getStationUiName(sec.from || sec.deptName)} → ${getStationUiName(sec.to || sec.destName)} (${sec.stationCount}駅)</div>
-        </div>
-        <div class="route-section-kilo" style="${isDup ? 'color:#dc2626;font-weight:800;' : ''}">${sec.km.toFixed(1)} km</div>
-      `;
-
-      item.addEventListener('click', () => {
-        highlightRouteSection(secIdx);
-      });
-      sectionsList.appendChild(item);
-    });
+    // 結果内「分割購入」自動提案の評価＆描画 (通し1枚で表示しつつお得なら分割タブを表示)
+    evaluateAndRenderRouteSplitPanel(result, { preserveSelection: false });
 
     resultContainer.style.display = 'block';
 
@@ -9626,18 +9732,261 @@
       }
     }
 
-    // 初回検索時・表示直後の券面幅および経由幅安全計算
-    fitTicketRowWidth();
-    fitTicketViaWidth(result.marsString || '(直通)');
-
-    // 地図上にハイライト描画
-    drawRouteOnMap(result);
-
     // 探索ルートに基づいて新幹線候補チップを更新
     updateShinkansenCandidateChips();
 
     // 結果表示後は入力が変更されるまで経路探索ボタンを非活性 (グレーアウト)
     setSearchButtonEnabled(false);
+  }
+
+  // --- 通過路線・接続駅リストの共通描画ヘルパー ---
+  function renderRouteSectionsList(sections) {
+    const sectionsList = document.getElementById('route-sections-list');
+    if (!sectionsList) return;
+    sectionsList.innerHTML = '';
+    (sections || []).forEach((sec, secIdx) => {
+      const item = document.createElement('div');
+      const isDup = sec.isDuplicate;
+      item.className = 'route-section-item' + (isDup ? ' is-duplicate' : '');
+      item.title = 'クリックでこの区間を地図上で強調表示';
+
+      item.innerHTML = `
+        <div class="route-section-bar" style="background:${isDup ? '#dc2626' : (sec.lineColor || '#0284c7')};"></div>
+        <div class="route-section-info">
+          <div class="route-section-line-name">
+            <span>${sec.lineName}</span>
+            <span class="mars-pill ${isDup ? 'pill-duplicate' : ''}">${isDup ? '重複' : sec.marsName}</span>
+          </div>
+          <div class="route-section-stations">${getStationUiName(sec.from || sec.deptName)} → ${getStationUiName(sec.to || sec.destName)} (${sec.stationCount}駅)</div>
+        </div>
+        <div class="route-section-kilo" style="${isDup ? 'color:#dc2626;font-weight:800;' : ''}">${sec.km.toFixed(1)} km</div>
+      `;
+
+      item.addEventListener('click', () => {
+        highlightRouteSection(secIdx);
+      });
+      sectionsList.appendChild(item);
+    });
+  }
+
+  // --- 経路検索モード結果内「分割購入」自動提案の評価・描画 ---
+  function evaluateAndRenderRouteSplitPanel(baseResult, opts = {}) {
+    const splitPanel = document.getElementById('route-split-panel');
+    const summaryTextEl = document.getElementById('route-split-summary-text');
+    const tabsEl = document.getElementById('route-split-tabs');
+    const ticketsListEl = document.getElementById('route-split-tickets-list');
+
+    if (!baseResult) return;
+
+    let splitRes = null;
+    if (
+      ROUTE_STATE.searchMode === 'route' &&
+      baseResult.isOneWayTrip &&
+      baseResult.fareRules &&
+      baseResult.fareRules.isAvailable !== false &&
+      window.JR_OPTIMIZER_ENGINE &&
+      window.JR_OPTIMIZER_ENGINE.findOptimalSplitTickets
+    ) {
+      try {
+        splitRes = window.JR_OPTIMIZER_ENGINE.findOptimalSplitTickets(baseResult, {
+          fareType: ROUTE_STATE.currentFareType || 'adult',
+          skipGeometry: false
+        });
+      } catch (e) {
+        console.warn('findOptimalSplitTickets failed:', e);
+        splitRes = null;
+      }
+    }
+
+    if (!splitRes || !splitRes.hasCheaperSplit || !splitRes.splits || splitRes.splits.length === 0) {
+      ROUTE_STATE.routeSplitResult = null;
+      ROUTE_STATE.activeSplitIdx = -1;
+      ROUTE_STATE.activeSplitTicketIdx = 0;
+      if (splitPanel) splitPanel.style.display = 'none';
+      if (tabsEl) tabsEl.innerHTML = '';
+      if (ticketsListEl) {
+        ticketsListEl.innerHTML = '';
+        ticketsListEl.style.display = 'none';
+      }
+      selectRouteSplitOption(-1);
+      return;
+    }
+
+    ROUTE_STATE.routeSplitResult = splitRes;
+
+    // 運賃種別切替時など、選択中の分割段を維持可能なら維持
+    let targetSplitIdx = -1;
+    if (opts.preserveSelection && ROUTE_STATE.activeSplitIdx >= 0) {
+      if (ROUTE_STATE.activeSplitIdx < splitRes.splits.length) {
+        targetSplitIdx = ROUTE_STATE.activeSplitIdx;
+      } else {
+        targetSplitIdx = splitRes.splits.length - 1;
+      }
+    }
+
+    if (summaryTextEl) {
+      summaryTextEl.textContent = `分割購入で最大 -￥${splitRes.maxSavings.toLocaleString()} お得`;
+    }
+
+    if (tabsEl) {
+      tabsEl.innerHTML = '';
+
+      // 先頭タブ: 通し（1枚）
+      const throughTab = document.createElement('button');
+      throughTab.type = 'button';
+      throughTab.className = 'route-split-tab' + (targetSplitIdx === -1 ? ' active' : '');
+      throughTab.setAttribute('data-split-idx', '-1');
+      throughTab.innerHTML = `
+        <div class="tab-badge-row">
+          <div class="route-split-tab-title">通し（1枚）</div>
+          <span class="badge-baseline">基準</span>
+        </div>
+        <div class="route-split-tab-fare">￥${splitRes.throughFare.toLocaleString()}</div>
+        <span class="tab-diff zero">±￥0</span>
+      `;
+      throughTab.addEventListener('click', () => selectRouteSplitOption(-1));
+      tabsEl.appendChild(throughTab);
+
+      // 分割タブ群（2分割・3分割…、パレート最適のみ）
+      splitRes.splits.forEach((sp, sIdx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'route-split-tab' + (targetSplitIdx === sIdx ? ' active' : '');
+        btn.setAttribute('data-split-idx', String(sIdx));
+        const badgeHtml = sp.isCheapest ? '<span class="badge-cheapest">最安</span>' : '';
+        btn.innerHTML = `
+          <div class="tab-badge-row">
+            <div class="route-split-tab-title">${sp.splitCount}分割</div>
+            ${badgeHtml}
+          </div>
+          <div class="route-split-tab-fare">￥${sp.totalFare.toLocaleString()}</div>
+          <span class="tab-diff negative">-￥${sp.savings.toLocaleString()}</span>
+        `;
+        btn.addEventListener('click', () => selectRouteSplitOption(sIdx));
+        tabsEl.appendChild(btn);
+      });
+    }
+
+    if (splitPanel) splitPanel.style.display = 'flex';
+    selectRouteSplitOption(targetSplitIdx, opts.preserveSelection ? ROUTE_STATE.activeSplitTicketIdx : 0);
+  }
+
+  function selectRouteSplitOption(splitIdx, ticketIdx = 0) {
+    const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+    const splitRes = ROUTE_STATE.routeSplitResult;
+    const ticketsListEl = document.getElementById('route-split-tickets-list');
+
+    if (!splitRes || splitIdx < 0 || !splitRes.splits || !splitRes.splits[splitIdx]) {
+      ROUTE_STATE.activeSplitIdx = -1;
+      ROUTE_STATE.activeSplitTicketIdx = 0;
+
+      document.querySelectorAll('#route-split-tabs .route-split-tab').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-split-idx') === '-1');
+      });
+
+      if (ticketsListEl) {
+        ticketsListEl.innerHTML = '';
+        ticketsListEl.style.display = 'none';
+      }
+
+      if (baseRes) {
+        ROUTE_STATE.lastResult = baseRes;
+        renderMarsTicket(baseRes);
+        renderRouteSectionsList(baseRes.sections || []);
+        fitTicketRowWidth();
+        fitTicketViaWidth(baseRes.marsString || '(直通)');
+        drawRouteOnMap(baseRes);
+      }
+      return;
+    }
+
+    const splitPlan = splitRes.splits[splitIdx];
+    ROUTE_STATE.activeSplitIdx = splitIdx;
+    if (ticketIdx >= splitPlan.tickets.length) ticketIdx = 0;
+    ROUTE_STATE.activeSplitTicketIdx = ticketIdx;
+
+    document.querySelectorAll('#route-split-tabs .route-split-tab').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-split-idx') === String(splitIdx));
+    });
+
+    if (ticketsListEl) {
+      ticketsListEl.innerHTML = '';
+      ticketsListEl.style.display = 'flex';
+
+      const guideEl = document.createElement('div');
+      guideEl.className = 'cheapest-tickets-guide';
+      guideEl.textContent = '※各切符の色が地図上の路線カラーに対応（タップで券面を切替）';
+      ticketsListEl.appendChild(guideEl);
+
+      splitPlan.tickets.forEach((t, tIdx) => {
+        const card = document.createElement('div');
+        card.className = 'cheapest-ticket-card route-split-ticket-card' + (tIdx === ticketIdx ? ' active' : '');
+        card.setAttribute('data-split-ticket-idx', String(tIdx));
+
+        const ticketColor = CHEAPEST_TICKET_COLORS[tIdx % CHEAPEST_TICKET_COLORS.length];
+        card.style.borderLeft = `4px solid ${ticketColor}`;
+
+        const vDays = (t.validDays && t.validDays > 0) ? t.validDays : (t.routeResult?.fareRules?.validityDays || 1);
+        const isSuburban = !!(t.routeResult?.fareRules?.isSuburbanOnly);
+        const validText = (vDays === 1 || isSuburban) ? '当日限り' : `${vDays}日間`;
+        const stopoverBadge = t.stopoverAllowed
+          ? '<span class="cheapest-ticket-badge badge-stopover">途中下車可</span>'
+          : '<span class="cheapest-ticket-badge badge-no-stopover">途中下車不可</span>';
+
+        card.innerHTML = `
+          <div class="cheapest-ticket-card-header">
+            <div class="cheapest-ticket-title-row">
+              <span class="cheapest-ticket-num" style="background:${ticketColor};">[乗車券${tIdx + 1}]</span>
+              <span class="cheapest-ticket-stations">${t.deptName || ''} → ${t.destName || ''}</span>
+              ${stopoverBadge}
+            </div>
+            <div class="cheapest-ticket-fare">￥${(t.fare || 0).toLocaleString()}</div>
+          </div>
+          <div class="cheapest-ticket-meta">
+            <span>営業キロ: <strong>${t.totalKm ? t.totalKm.toFixed(1) : 0} km</strong></span>
+            <span>有効期間: <strong>${validText}</strong></span>
+            ${t.routeResult && t.routeResult.marsString ? `<span>経由: <em>${t.routeResult.marsString}</em></span>` : ''}
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          selectRouteSplitTicket(splitIdx, tIdx);
+        });
+        ticketsListEl.appendChild(card);
+      });
+    }
+
+    selectRouteSplitTicket(splitIdx, ticketIdx);
+  }
+
+  function selectRouteSplitTicket(splitIdx, ticketIdx) {
+    const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+    const splitRes = ROUTE_STATE.routeSplitResult;
+    if (!splitRes || !splitRes.splits || !splitRes.splits[splitIdx]) return;
+    const splitPlan = splitRes.splits[splitIdx];
+    if (!splitPlan || !splitPlan.tickets || splitPlan.tickets.length === 0) return;
+    if (ticketIdx >= splitPlan.tickets.length) ticketIdx = 0;
+
+    ROUTE_STATE.activeSplitTicketIdx = ticketIdx;
+
+    document.querySelectorAll('#route-split-tickets-list .route-split-ticket-card').forEach((c, idx) => {
+      c.classList.toggle('active', idx === ticketIdx);
+    });
+
+    const ticket = splitPlan.tickets[ticketIdx];
+    if (!ticket || !ticket.routeResult) return;
+
+    ROUTE_STATE.lastResult = ticket.routeResult;
+    renderMarsTicket(ticket.routeResult);
+    renderRouteSectionsList(ticket.routeResult.sections || []);
+    fitTicketRowWidth();
+    fitTicketViaWidth(ticket.routeResult.marsString || '(直通)');
+
+    drawMultiTicketOnMap(splitPlan, ticketIdx, {
+      deptId: baseRes ? baseRes.deptId : splitPlan.tickets[0].deptId,
+      destId: baseRes ? baseRes.destId : splitPlan.tickets[splitPlan.tickets.length - 1].destId,
+      visitIds: (baseRes && Array.isArray(baseRes.viaIds)) ? baseRes.viaIds : []
+    });
   }
 
   // 最安きっぷ用の切符固有カラーパレット (乗車券1〜6)
@@ -9647,6 +9996,10 @@
   function renderCheapestPlanResult(optimizerResult, planIdx = 0, ticketIdx = 0) {
     const container = document.getElementById('cheapest-plan-container');
     const resultContainer = document.getElementById('route-result-container');
+    const splitPanel = document.getElementById('route-split-panel');
+    const overlapGuide = document.getElementById('route-overlap-guide');
+    if (splitPanel) splitPanel.style.display = 'none';
+    if (overlapGuide) overlapGuide.style.display = 'none';
     if (!container) return;
     container.style.display = 'block';
     if (resultContainer) resultContainer.style.display = 'block';
@@ -9690,43 +10043,48 @@
       baselineBar.style.display = 'flex';
     }
 
-    // 1. プラン切替タブ (#cheapest-plan-tabs)
+    // 1. プラン切替タブ (#cheapest-plan-tabs) ※1案のみのときは非表示
     const tabsContainer = document.getElementById('cheapest-plan-tabs');
     if (tabsContainer) {
       tabsContainer.innerHTML = '';
-      plans.forEach((p, idx) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'cheapest-plan-tab' + (idx === planIdx ? ' active' : '');
-        const diff = p.diffFromBaseline !== undefined ? p.diffFromBaseline : (p.totalFare - baselineFare);
-        let diffHtml = '';
-        if (diff < 0) {
-          diffHtml = `<span class="tab-diff negative">通常比 -￥${Math.abs(diff).toLocaleString()}</span>`;
-        } else if (diff === 0) {
-          diffHtml = `<span class="tab-diff zero">通常と同額</span>`;
-        } else {
-          diffHtml = `<span class="tab-diff positive">通常比 +￥${diff.toLocaleString()}</span>`;
-        }
-        let badgeHtml = '';
-        if (p.isCheapest || p.totalFare === cheapestFare) {
-          badgeHtml = `<span class="badge-cheapest">最安</span>`;
-        } else if (p.isBaseline) {
-          badgeHtml = `<span class="badge-baseline">通常</span>`;
-        }
+      if (plans.length <= 1) {
+        tabsContainer.style.display = 'none';
+      } else {
+        tabsContainer.style.display = 'flex';
+        plans.forEach((p, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cheapest-plan-tab' + (idx === planIdx ? ' active' : '');
+          const diff = p.diffFromBaseline !== undefined ? p.diffFromBaseline : (p.totalFare - baselineFare);
+          let diffHtml = '';
+          if (diff < 0) {
+            diffHtml = `<span class="tab-diff negative">通常比 -￥${Math.abs(diff).toLocaleString()}</span>`;
+          } else if (diff === 0) {
+            diffHtml = `<span class="tab-diff zero">通常と同額</span>`;
+          } else {
+            diffHtml = `<span class="tab-diff positive">通常比 +￥${diff.toLocaleString()}</span>`;
+          }
+          let badgeHtml = '';
+          if (p.isCheapest || p.totalFare === cheapestFare) {
+            badgeHtml = `<span class="badge-cheapest">最安</span>`;
+          } else if (p.isBaseline) {
+            badgeHtml = `<span class="badge-baseline">通常</span>`;
+          }
 
-        btn.innerHTML = `
-          <div class="tab-badge-row">
-            <div class="cheapest-plan-tab-title">第${idx + 1}案</div>
-            ${badgeHtml}
-          </div>
-          <div class="cheapest-plan-tab-fare">￥${p.totalFare.toLocaleString()}</div>
-          ${diffHtml}
-        `;
-        btn.addEventListener('click', () => {
-          renderCheapestPlanResult(optimizerResult, idx, 0);
+          btn.innerHTML = `
+            <div class="tab-badge-row">
+              <div class="cheapest-plan-tab-title">第${idx + 1}案</div>
+              ${badgeHtml}
+            </div>
+            <div class="cheapest-plan-tab-fare">￥${p.totalFare.toLocaleString()}</div>
+            ${diffHtml}
+          `;
+          btn.addEventListener('click', () => {
+            renderCheapestPlanResult(optimizerResult, idx, 0);
+          });
+          tabsContainer.appendChild(btn);
         });
-        tabsContainer.appendChild(btn);
-      });
+      }
     }
 
     const curPlan = plans[planIdx];
@@ -9930,8 +10288,8 @@
     drawMultiTicketOnMap(plan, ticketIdx);
   }
 
-  // --- 最安プラン用の地図マルチ切符描画 (切符ごとの色分け＋選択中強調＋切替駅ピン) ---
-  function drawMultiTicketOnMap(plan, activeTicketIdx) {
+  // --- 最安プラン・結果内分割用の地図マルチ切符描画 (切符ごとの色分け＋選択中強調＋切替駅ピン) ---
+  function drawMultiTicketOnMap(plan, activeTicketIdx, mapMeta = null) {
     if (!map) return;
     clearSectionHighlight();
     if (!plan || !plan.tickets || plan.tickets.length === 0) return;
@@ -10051,7 +10409,9 @@
 
     // 3. ピンの配置 (WebGL レイヤー route-pins-source)
     const pinFeatures = [];
-    const deptId = ROUTE_STATE.cheapestPlanResult.deptId;
+    const metaSource = mapMeta || ROUTE_STATE.cheapestPlanResult || {};
+    const deptId = metaSource.deptId || (plan.tickets[0] && plan.tickets[0].deptId) || '';
+    const finalDestId = metaSource.destId || (plan.tickets[plan.tickets.length - 1] && plan.tickets[plan.tickets.length - 1].destId) || '';
     const deptSt = STATIONS[deptId];
     if (deptSt) {
       pinFeatures.push({
@@ -10071,8 +10431,8 @@
       });
     }
 
-    // 行きたい駅ピン
-    const visitIds = ROUTE_STATE.cheapestPlanResult.visitIds || [];
+    // 行きたい駅（または経由駅）ピン
+    const visitIds = metaSource.visitIds || [];
     visitIds.forEach((vId, idx) => {
       const vSt = STATIONS[vId];
       if (!vSt || vId === deptId) return;
@@ -10081,7 +10441,7 @@
         properties: {
           pinType: 'via',
           label: (idx + 1).toString(),
-          title: `行きたい駅${idx + 1}: ${vSt.name}`,
+          title: `${mapMeta ? '経由駅' : '行きたい駅'}${idx + 1}: ${vSt.name}`,
           color: '#0284c7',
           radius: 12,
           stationId: vId
@@ -10093,13 +10453,13 @@
       });
     });
 
-    // 複数切符時の切替・分岐駅ピン（例：山科、米原、熱海等）
+    // 複数切符時の切替・分岐駅ピン（例：蕨、大宮、山科、米原、熱海等）
     const addedBoundaryStations = new Set();
     if (plan.tickets.length >= 2) {
       plan.tickets.forEach(ticket => {
         const checkIds = [ticket.deptId, ticket.destId].filter(Boolean);
         checkIds.forEach(stId => {
-          if (stId === deptId || visitIds.includes(stId) || addedBoundaryStations.has(stId)) return;
+          if (stId === deptId || stId === finalDestId || visitIds.includes(stId) || addedBoundaryStations.has(stId)) return;
           const st = STATIONS[stId];
           if (!st) return;
           addedBoundaryStations.add(stId);
@@ -10147,9 +10507,12 @@
       }
     });
 
-    // 別途着駅（非周遊時など）のピン
-    if (activeTicket && activeTicket.destId && activeTicket.destId !== deptId && !visitIds.includes(activeTicket.destId) && !addedBoundaryStations.has(activeTicket.destId)) {
-      const destSt = STATIONS[activeTicket.destId];
+    // 最終着駅（非周遊時など）のピン
+    const displayDestId = (finalDestId && finalDestId !== deptId && !visitIds.includes(finalDestId) && !addedBoundaryStations.has(finalDestId))
+      ? finalDestId
+      : (activeTicket && activeTicket.destId && activeTicket.destId !== deptId && !visitIds.includes(activeTicket.destId) && !addedBoundaryStations.has(activeTicket.destId) ? activeTicket.destId : null);
+    if (displayDestId) {
+      const destSt = STATIONS[displayDestId];
       if (destSt) {
         pinFeatures.push({
           type: 'Feature',
@@ -10197,7 +10560,7 @@
   }
 
   function clearRouteEngineUI() {
-    const currentMode = ROUTE_STATE.searchMode || 'shortest';
+    const currentMode = ROUTE_STATE.searchMode || 'route';
 
     const deptInput = document.getElementById('route-dept-input');
     const destInput = document.getElementById('route-dest-input');
@@ -10212,6 +10575,19 @@
 
     const resultContainer = document.getElementById('route-result-container');
     if (resultContainer) resultContainer.style.display = 'none';
+
+    // 結果内分割パネル＆重複ガイドの非表示＆初期化
+    const splitPanel = document.getElementById('route-split-panel');
+    if (splitPanel) splitPanel.style.display = 'none';
+    const splitTabs = document.getElementById('route-split-tabs');
+    if (splitTabs) splitTabs.innerHTML = '';
+    const splitTicketsList = document.getElementById('route-split-tickets-list');
+    if (splitTicketsList) {
+      splitTicketsList.innerHTML = '';
+      splitTicketsList.style.display = 'none';
+    }
+    const overlapGuide = document.getElementById('route-overlap-guide');
+    if (overlapGuide) overlapGuide.style.display = 'none';
 
     // 最安プランコンテナの非表示＆初期化
     const cheapestContainer = document.getElementById('cheapest-plan-container');
@@ -10238,6 +10614,10 @@
     ROUTE_STATE.shinkansenSegments = [];
     ROUTE_STATE.currentFareType = 'adult';
     ROUTE_STATE.lastResult = null;
+    ROUTE_STATE.baseRouteResult = null;
+    ROUTE_STATE.routeSplitResult = null;
+    ROUTE_STATE.activeSplitIdx = -1;
+    ROUTE_STATE.activeSplitTicketIdx = 0;
     ROUTE_STATE.cheapestPlanResult = null;
     ROUTE_STATE.activePlanIdx = 0;
     ROUTE_STATE.activeTicketIdx = 0;

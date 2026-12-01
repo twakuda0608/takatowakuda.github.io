@@ -6,11 +6,15 @@
 (function() {
   let RouteEngine = null;
   let FareEngine = null;
+  let FareRulesData = null;
+  let CachedTracks = null;
 
   function initDependencies() {
     if (typeof window !== 'undefined') {
       RouteEngine = window.JR_ROUTE_ENGINE;
       FareEngine = window.JR_FARE_ENGINE;
+      FareRulesData = window.JR_FARE_RULES_DATA;
+      CachedTracks = window.JR_TRACKS || null;
     }
     if (!RouteEngine && typeof require !== 'undefined') {
       try {
@@ -20,6 +24,16 @@
     if (!FareEngine && typeof require !== 'undefined') {
       try {
         FareEngine = require('./fare-engine.js');
+      } catch (e) {}
+    }
+    if (!FareRulesData && typeof require !== 'undefined') {
+      try {
+        FareRulesData = require('./data/fare-rules-data.js');
+      } catch (e) {}
+    }
+    if (!CachedTracks && typeof require !== 'undefined') {
+      try {
+        CachedTracks = require('./data/tracks.js');
       } catch (e) {}
     }
   }
@@ -165,6 +179,730 @@
     }
 
     return true;
+  }
+
+  function resolveMasterData(options = {}) {
+    initDependencies();
+    let stations = options.stations || (typeof window !== 'undefined' ? (window.JR_STATIONS || window.STATIONS) : null);
+    let lines = options.lines || (typeof window !== 'undefined' ? window.JR_LINES : null);
+    let tracks = options.tracks || CachedTracks || (typeof window !== 'undefined' ? window.JR_TRACKS : null);
+
+    if ((!stations || !lines) && typeof require !== 'undefined') {
+      try {
+        const bd = require('./data/build-data.js');
+        if (!stations) stations = bd.JR_STATIONS;
+        if (!lines) lines = bd.JR_LINES;
+      } catch (e) {
+        try {
+          const bd = require('./jr-map/data/build-data.js');
+          if (!stations) stations = bd.JR_STATIONS;
+          if (!lines) lines = bd.JR_LINES;
+        } catch (e2) {}
+      }
+    }
+    if (!tracks && typeof require !== 'undefined') {
+      try {
+        tracks = require('./data/tracks.js');
+        CachedTracks = tracks;
+      } catch (e) {
+        try {
+          tracks = require('./jr-map/data/tracks.js');
+          CachedTracks = tracks;
+        } catch (e2) {}
+      }
+    }
+
+    stations = stations || {};
+    lines = lines || [];
+    let graph = options.graph || null;
+    if (!graph && RouteEngine) {
+      if (RouteEngine.getGraph) graph = RouteEngine.getGraph(stations, lines);
+      else if (RouteEngine.buildGraph) graph = RouteEngine.buildGraph(stations, lines);
+    }
+
+    return { stations, lines, tracks, graph };
+  }
+
+  /**
+   * セグメント列から連続座標ポリライン群・sections[].coords を再構築（経路不変・再探索禁止）
+   */
+  function attachSliceGeometry(subRouteResult, stations, lines, tracks) {
+    if (!subRouteResult || !Array.isArray(subRouteResult.fullSegments)) return subRouteResult;
+    const segs = subRouteResult.fullSegments;
+    const geometryLatlngs = [];
+    const normalPolylines = [];
+    const shinkansenPolylines = [];
+    const duplicatePolylines = [];
+
+    function pushChain(type, chain) {
+      if (!chain || chain.length === 0) return;
+      if (type === 'shinkansen') shinkansenPolylines.push(chain);
+      else normalPolylines.push(chain);
+    }
+
+    let currentChain = [];
+    let currentType = null;
+
+    for (let s = 0; s < segs.length; s++) {
+      const seg = segs[s];
+      let coords = (Array.isArray(seg.coords) && seg.coords.length > 0) ? seg.coords : null;
+      if (!coords && tracks && RouteEngine && RouteEngine.getSegmentCoords) {
+        coords = RouteEngine.getSegmentCoords(tracks, stations, seg.lineId, seg.from, seg.to, lines);
+      }
+      if (!coords || coords.length === 0) {
+        const st1 = stations[seg.from];
+        const st2 = stations[seg.to];
+        if (st1 && st2) {
+          coords = [[st1.lat, st1.lng], [st2.lat, st2.lng]];
+        } else {
+          coords = [];
+        }
+      }
+      seg.coords = coords;
+      if (coords.length === 0) continue;
+
+      if (geometryLatlngs.length > 0) {
+        geometryLatlngs.push(...coords.slice(1));
+      } else {
+        geometryLatlngs.push(...coords);
+      }
+
+      const segType = seg.isShinkansen ? 'shinkansen' : 'normal';
+      if (currentType === null) {
+        currentType = segType;
+        currentChain = [...coords];
+      } else if (currentType === segType) {
+        if (coords.length > 1) currentChain.push(...coords.slice(1));
+        else currentChain.push(...coords);
+      } else {
+        pushChain(currentType, currentChain);
+        currentType = segType;
+        currentChain = [...coords];
+      }
+    }
+    pushChain(currentType, currentChain);
+
+    if (Array.isArray(subRouteResult.sections)) {
+      let segCursor = 0;
+      subRouteResult.sections.forEach(sec => {
+        const secSegCount = Math.max(1, (sec.stations ? sec.stations.length - 1 : 1));
+        const secCoords = [];
+        for (let k = 0; k < secSegCount && segCursor + k < segs.length; k++) {
+          const c = segs[segCursor + k].coords;
+          if (c && c.length > 0) {
+            if (secCoords.length > 0) secCoords.push(...c.slice(1));
+            else secCoords.push(...c);
+          }
+        }
+        segCursor += secSegCount;
+        sec.coords = secCoords;
+      });
+    }
+
+    subRouteResult.geometryLatlngs = geometryLatlngs;
+    subRouteResult.normalPolylines = normalPolylines;
+    subRouteResult.shinkansenPolylines = shinkansenPolylines;
+    subRouteResult.duplicatePolylines = duplicatePolylines;
+    return subRouteResult;
+  }
+
+  /**
+   * メモ化付き厳密サブ区間評価ヘルパー
+   * 親 routeResult の fullSegments[i .. j-1] をそのまま切り出し、厳密運賃・マルス経由・ジオメトリを構築する
+   */
+  function buildExactSubTicket(routeResult, i, j, options = {}) {
+    if (!routeResult || !Array.isArray(routeResult.fullSegments)) return null;
+    const segs = routeResult.fullSegments;
+    if (i < 0 || j > segs.length || i >= j) return null;
+
+    const fareType = options.fareType || 'adult';
+    const buildGeometry = !!options.buildGeometry;
+    const cache = options.cache || null;
+    const cacheKey = `${i}:${j}:${fareType}`;
+
+    if (cache && cache.has(cacheKey)) {
+      const cached = cache.get(cacheKey);
+      if (buildGeometry && cached && cached.routeResult && (!cached.routeResult.geometryLatlngs || cached.routeResult.geometryLatlngs.length === 0)) {
+        const md = options._masterData || resolveMasterData(options);
+        attachSliceGeometry(cached.routeResult, md.stations, md.lines, md.tracks);
+      }
+      return cached;
+    }
+
+    const md = options._masterData || resolveMasterData(options);
+    const { stations, lines, tracks, graph } = md;
+
+    const subSegments = segs.slice(i, j).map(seg => ({
+      ...seg,
+      isDuplicate: false,
+      coords: Array.isArray(seg.coords) ? seg.coords.slice() : []
+    }));
+
+    const subAllStationIds = [subSegments[0].from, ...subSegments.map(s => s.to)];
+    const subDeptId = subAllStationIds[0];
+    const subDestId = subAllStationIds[subAllStationIds.length - 1];
+    const subDeptName = (stations[subDeptId] && stations[subDeptId].name) || subDeptId;
+    const subDestName = (stations[subDestId] && stations[subDestId].name) || subDestId;
+
+    const subLineRuns = [];
+    let subTotalTenths = 0;
+    let subHasShinkansen = false;
+    let subHasEstimated = false;
+    const unregisteredSet = new Set();
+
+    for (const seg of subSegments) {
+      const segTenths = Math.round((seg.dist || 0) * 10);
+      subTotalTenths += segTenths;
+      if (seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-'))) {
+        subHasShinkansen = true;
+      }
+      if (seg.isEstimated) {
+        subHasEstimated = true;
+        if (seg.lineName) unregisteredSet.add(seg.lineName);
+      }
+      if (subLineRuns.length === 0 || subLineRuns[subLineRuns.length - 1].lineId !== seg.lineId) {
+        subLineRuns.push({
+          lineId: seg.lineId,
+          lineName: seg.lineName,
+          marsName: seg.marsName,
+          color: seg.color,
+          isShinkansen: !!seg.isShinkansen,
+          from: seg.from,
+          to: seg.to,
+          stationIds: [seg.from, seg.to],
+          segments: [seg],
+          distTenths: segTenths,
+          dist: segTenths / 10,
+          hasDuplicate: false,
+          isEstimated: !!seg.isEstimated
+        });
+      } else {
+        const last = subLineRuns[subLineRuns.length - 1];
+        last.to = seg.to;
+        last.stationIds.push(seg.to);
+        last.segments.push(seg);
+        last.distTenths += segTenths;
+        last.dist = last.distTenths / 10;
+        if (seg.isEstimated) last.isEstimated = true;
+      }
+    }
+
+    const subTotalKm = subTotalTenths / 10;
+    const subSections = subLineRuns.map(r => ({
+      lineId: r.lineId,
+      lineName: r.lineName,
+      marsName: r.marsName,
+      lineColor: r.color,
+      isShinkansen: r.isShinkansen,
+      from: r.from,
+      to: r.to,
+      deptName: (stations[r.from] && stations[r.from].name) || r.from,
+      destName: (stations[r.to] && stations[r.to].name) || r.to,
+      km: Math.round(r.dist * 10) / 10,
+      stationCount: r.stationIds.length,
+      stations: r.stationIds,
+      coords: [],
+      isDuplicate: false,
+      isEstimated: !!r.isEstimated
+    }));
+
+    // 近郊区間完結の可能性がある場合のみ directShortestKm を厳密算出
+    let directShortestKm = subTotalKm;
+    if (subDeptId === subDestId) {
+      directShortestKm = 0.0;
+    } else if (!subHasShinkansen && graph && RouteEngine && RouteEngine.findLeg) {
+      const hasDetourHint = subLineRuns.length >= 2 || (Array.isArray(routeResult.viaIds) && routeResult.viaIds.length > 0);
+      if (hasDetourHint) {
+        const subInfo = (FareEngine && FareEngine.evaluateSuburbanArea)
+          ? FareEngine.evaluateSuburbanArea(subSections, subAllStationIds, stations, lines)
+          : null;
+        if (!subInfo || subInfo.isSuburbanOnly) {
+          try {
+            const directCache = options.directShortestCache || null;
+            const dKey = `${subDeptId}::${subDestId}`;
+            if (directCache && directCache.has(dKey)) {
+              directShortestKm = directCache.get(dKey);
+            } else {
+              const directLeg = RouteEngine.findLeg(graph, subDeptId, subDestId, {
+                allowShinkansen: false,
+                useShinkansen: false
+              });
+              if (directLeg && directLeg.length > 0) {
+                const directTenths = directLeg.reduce((sum, s) => sum + Math.round((s.dist || 0) * 10), 0);
+                directShortestKm = directTenths / 10;
+              }
+              if (directCache) directCache.set(dKey, directShortestKm);
+            }
+          } catch (e) {}
+        }
+      }
+    }
+
+    const subRouteResult = {
+      success: true,
+      deptId: subDeptId,
+      destId: subDestId,
+      deptName: subDeptName,
+      destName: subDestName,
+      viaIds: [],
+      marsString: '',
+      totalKm: subTotalKm,
+      directShortestKm: directShortestKm,
+      actualKm: subTotalKm,
+      hasEstimatedDistance: subHasEstimated,
+      unregisteredLines: Array.from(unregisteredSet),
+      isOneWayTrip: true,
+      isLoopRoute: (subDeptId === subDestId),
+      article70Applied: false,
+      article70ShortenKm: 0,
+      fareRules: null,
+      parallelRuleBadges: [],
+      sections: subSections,
+      fullSegments: subSegments,
+      geometryLatlngs: [],
+      normalPolylines: [],
+      shinkansenPolylines: [],
+      duplicatePolylines: [],
+      passedLineIds: Array.from(new Set(subSegments.map(s => s.lineId))),
+      isOneWay: true,
+      stops: [subDeptId, subDestId],
+      marsFormat: '',
+      marsNamesList: [],
+      totalDist: subTotalKm,
+      lineRuns: subLineRuns,
+      allStationIds: subAllStationIds,
+      duplicateStationIds: [],
+      graph: graph
+    };
+
+    const fareRules = (FareEngine && FareEngine.evaluateRouteFareAndRules)
+      ? FareEngine.evaluateRouteFareAndRules(subRouteResult, stations, lines, options)
+      : null;
+    subRouteResult.fareRules = fareRules;
+
+    let marsString = '';
+    let marsNamesList = [];
+    if (RouteEngine && RouteEngine.buildMarsTicketViaString) {
+      try {
+        const viaRes = RouteEngine.buildMarsTicketViaString(subLineRuns, fareRules, subDeptName, subDestName, stations, subSegments, options);
+        if (viaRes && viaRes.marsFormatString) {
+          marsString = viaRes.marsFormatString;
+          marsNamesList = viaRes.marsNamesList || [];
+        }
+      } catch (e) {}
+    }
+    if (!marsString) {
+      marsNamesList = subLineRuns.map(r => r.marsName || r.lineName).filter(Boolean);
+      marsString = marsNamesList.join('・');
+    }
+    subRouteResult.marsString = marsString;
+    subRouteResult.marsFormat = marsString;
+    subRouteResult.marsNamesList = marsNamesList;
+
+    if (buildGeometry) {
+      attachSliceGeometry(subRouteResult, stations, lines, tracks);
+    }
+
+    const exactFare = fareRules ? getTicketPrice(fareRules, fareType) : Infinity;
+    const validDays = (fareRules && fareRules.validityDays) ? fareRules.validityDays : 1;
+    const stopoverAllowed = !!(fareRules && fareRules.stopoverAllowed);
+
+    const ticketObj = {
+      role: 'split',
+      isSplitSlice: true,
+      sliceStart: i,
+      sliceEnd: j,
+      label: `乗車券（${subDeptName} → ${subDestName}）`,
+      typeName: '普通乗車券',
+      quantity: 1,
+      unitFare: exactFare,
+      subtotalFare: exactFare,
+      fare: exactFare,
+      deptId: subDeptId,
+      destId: subDestId,
+      deptName: subDeptName,
+      destName: subDestName,
+      totalKm: subTotalKm,
+      validDays: validDays,
+      stopoverAllowed: stopoverAllowed,
+      stopoverStations: [],
+      stopoverTargetIds: [],
+      extensionDropStation: null,
+      description: '',
+      routeResult: subRouteResult
+    };
+
+    if (cache) {
+      cache.set(cacheKey, ticketObj);
+    }
+    return ticketObj;
+  }
+
+  /**
+   * 全通過駅を対象とした最適分割乗車券探索（2・3・4…分割、パレート最適のみ返却）
+   */
+  function findOptimalSplitTickets(routeResult, options = {}) {
+    const fareType = options.fareType || 'adult';
+    const maxSplitsOpt = (typeof options.maxSplits === 'number' && options.maxSplits >= 2) ? options.maxSplits : 8;
+    const skipGeometry = !!options.skipGeometry;
+
+    const throughFareRaw = (routeResult && routeResult.fareRules) ? getTicketPrice(routeResult.fareRules, fareType) : Infinity;
+    const throughFare = Number.isFinite(throughFareRaw) ? throughFareRaw : 0;
+
+    if (!routeResult || !routeResult.success || !Array.isArray(routeResult.fullSegments) || routeResult.fullSegments.length < 2) {
+      return {
+        success: true,
+        throughFare,
+        hasCheaperSplit: false,
+        cheapestSplitFare: throughFare,
+        maxSavings: 0,
+        splits: []
+      };
+    }
+
+    if (routeResult.isOneWayTrip === false || !routeResult.fareRules || routeResult.fareRules.isAvailable === false || !Number.isFinite(throughFareRaw)) {
+      return {
+        success: true,
+        throughFare,
+        hasCheaperSplit: false,
+        cheapestSplitFare: throughFare,
+        maxSavings: 0,
+        splits: []
+      };
+    }
+
+    const md = resolveMasterData(options);
+    const { stations, lines, graph } = md;
+    const segs = routeResult.fullSegments;
+    const N = segs.length;
+    const maxSplits = Math.min(maxSplitsOpt, N);
+
+    const nodeIds = [segs[0].from, ...segs.map(s => s.to)];
+
+    // 1. 長さ N+1 の累積和配列を構築 (O(N)) - 0.1km 整数 (tenths) ベース
+    const cumTotal = new Int32Array(N + 1);
+    const cumTrunk = new Int32Array(N + 1);
+    const cumLocal = new Int32Array(N + 1);
+    const cumEast = new Int32Array(N + 1);
+    const cumCentral = new Int32Array(N + 1);
+    const cumWest = new Int32Array(N + 1);
+    const cumHokkaido = new Int32Array(N + 1);
+    const cumShikoku = new Int32Array(N + 1);
+    const cumKyushu = new Int32Array(N + 1);
+    const cumOsakaLoop = new Int32Array(N + 1);
+    const cumDenshaTokutei = new Int32Array(N + 1);
+
+    const westDenshaSet = (FareRulesData && FareRulesData.WEST_DENSHA_TOKUTEI_STATIONS) ? FareRulesData.WEST_DENSHA_TOKUTEI_STATIONS : null;
+    for (let idx = 0; idx <= N; idx++) {
+      const stId = nodeIds[idx];
+      const stName = (stations[stId] && stations[stId].name) ? stations[stId].name : stId;
+      const inDensha = (westDenshaSet && westDenshaSet.has(stName)) ? 1 : 0;
+      cumDenshaTokutei[idx] = (idx > 0 ? cumDenshaTokutei[idx - 1] : 0) + inDensha;
+    }
+
+    for (let s = 0; s < N; s++) {
+      const seg = segs[s];
+      const tenths = Math.round((seg.dist !== undefined ? seg.dist : (seg.km || 0)) * 10);
+      const comp = (FareEngine && FareEngine.getLineCompany)
+        ? FareEngine.getLineCompany(seg.lineId, seg.lineName, seg.from, seg.to, stations)
+        : 'east';
+      const isLocal = (FareRulesData && FareRulesData.isLocalLineSegment)
+        ? FareRulesData.isLocalLineSegment(seg.lineId, seg.from, seg.to, stations)
+        : false;
+
+      cumTotal[s + 1] = cumTotal[s] + tenths;
+      cumTrunk[s + 1] = cumTrunk[s] + (isLocal ? 0 : tenths);
+      cumLocal[s + 1] = cumLocal[s] + (isLocal ? tenths : 0);
+      cumEast[s + 1] = cumEast[s] + (comp === 'east' ? tenths : 0);
+      cumCentral[s + 1] = cumCentral[s] + (comp === 'central' ? tenths : 0);
+      cumWest[s + 1] = cumWest[s] + (comp === 'west' ? tenths : 0);
+      cumHokkaido[s + 1] = cumHokkaido[s] + (comp === 'hokkaido' ? tenths : 0);
+      cumShikoku[s + 1] = cumShikoku[s] + (comp === 'shikoku' ? tenths : 0);
+      cumKyushu[s + 1] = cumKyushu[s] + (comp === 'kyushu' ? tenths : 0);
+      cumOsakaLoop[s + 1] = cumOsakaLoop[s] + (seg.lineId === 'osaka-loop' ? 1 : 0);
+    }
+
+    // ノードの接続路線数・境界駅ボーナス (タイブレーク用)
+    const nodeJunctionScore = new Int32Array(N + 1);
+    for (let idx = 0; idx <= N; idx++) {
+      const stId = nodeIds[idx];
+      const st = stations[stId];
+      const stName = st ? st.name : stId;
+      let lineCount = (st && Array.isArray(st.lines)) ? st.lines.length : 1;
+      if (graph && graph.has(stId)) {
+        const edges = graph.get(stId) || [];
+        const distinctLines = new Set(edges.map(e => e.lineId));
+        if (distinctLines.size > lineCount) lineCount = distinctLines.size;
+      }
+      const borderBonus = COMPANY_BORDER_STATION_NAMES.has(stName) ? 20 : 0;
+      nodeJunctionScore[idx] = lineCount + borderBonus;
+    }
+
+    // 2. O(1) 概算運賃関数 estimateSubFare(i, j) と 全ペア事前計算テーブル (O(N^2))
+    const fareOptsScratch = {
+      company: 'east',
+      isInterCompany: false,
+      eastKm: 0,
+      hokkaidoKm: 0,
+      shikokuKm: 0,
+      kyushuKm: 0,
+      isLocalOnly: false,
+      isOsakaLoopOnly: false,
+      isDenshaTokuteiOnly: false
+    };
+
+    function estimateSubFare(i, j) {
+      const totalKm = (cumTotal[j] - cumTotal[i]) / 10;
+      if (totalKm <= 0) return 0;
+
+      const trunkKm = (cumTrunk[j] - cumTrunk[i]) / 10;
+      const localKm = (cumLocal[j] - cumLocal[i]) / 10;
+      const eastKm = (cumEast[j] - cumEast[i]) / 10;
+      const centralKm = (cumCentral[j] - cumCentral[i]) / 10;
+      const westKm = (cumWest[j] - cumWest[i]) / 10;
+      const hokkaidoKm = (cumHokkaido[j] - cumHokkaido[i]) / 10;
+      const shikokuKm = (cumShikoku[j] - cumShikoku[i]) / 10;
+      const kyushuKm = (cumKyushu[j] - cumKyushu[i]) / 10;
+
+      let activeCount = 0;
+      let primaryCompany = 'east';
+      let maxCompKm = -1;
+      if (eastKm > 0) { activeCount++; if (eastKm > maxCompKm) { maxCompKm = eastKm; primaryCompany = 'east'; } }
+      if (centralKm > 0) { activeCount++; if (centralKm > maxCompKm) { maxCompKm = centralKm; primaryCompany = 'central'; } }
+      if (westKm > 0) { activeCount++; if (westKm > maxCompKm) { maxCompKm = westKm; primaryCompany = 'west'; } }
+      if (hokkaidoKm > 0) { activeCount++; if (hokkaidoKm > maxCompKm) { maxCompKm = hokkaidoKm; primaryCompany = 'hokkaido'; } }
+      if (shikokuKm > 0) { activeCount++; if (shikokuKm > maxCompKm) { maxCompKm = shikokuKm; primaryCompany = 'shikoku'; } }
+      if (kyushuKm > 0) { activeCount++; if (kyushuKm > maxCompKm) { maxCompKm = kyushuKm; primaryCompany = 'kyushu'; } }
+      const isInterCompany = activeCount > 1;
+
+      let fareKm = totalKm;
+      if (trunkKm > 0 && localKm > 0) {
+        fareKm = Math.ceil(trunkKm + localKm * 1.1);
+      } else if (trunkKm === 0 && localKm > 0) {
+        fareKm = (localKm <= 10) ? localKm : Math.ceil(localKm * 1.1);
+      } else {
+        fareKm = trunkKm;
+      }
+
+      const isLocalOnly = (trunkKm === 0 && localKm > 0);
+      const segCount = j - i;
+      const isOsakaLoopOnly = (cumOsakaLoop[j] - cumOsakaLoop[i] === segCount) && fareKm <= 25;
+      const denshaCount = cumDenshaTokutei[j] - (i > 0 ? cumDenshaTokutei[i - 1] : 0);
+      const isDenshaTokuteiOnly = (
+        primaryCompany === 'west' &&
+        !isInterCompany &&
+        fareKm <= 100 &&
+        !!westDenshaSet &&
+        denshaCount === (segCount + 1)
+      );
+
+      fareOptsScratch.company = primaryCompany;
+      fareOptsScratch.isInterCompany = isInterCompany;
+      fareOptsScratch.eastKm = eastKm;
+      fareOptsScratch.hokkaidoKm = hokkaidoKm;
+      fareOptsScratch.shikokuKm = shikokuKm;
+      fareOptsScratch.kyushuKm = kyushuKm;
+      fareOptsScratch.isLocalOnly = isLocalOnly;
+      fareOptsScratch.isOsakaLoopOnly = isOsakaLoopOnly;
+      fareOptsScratch.isDenshaTokuteiOnly = isDenshaTokuteiOnly;
+
+      const adultFare = (FareEngine && FareEngine.calculateBaseFare)
+        ? FareEngine.calculateBaseFare(fareKm, fareOptsScratch)
+        : 0;
+
+      if (fareType === 'child') {
+        return Math.floor(adultFare / 2 / 10) * 10;
+      }
+      if (fareType === 'student') {
+        return (totalKm > 100.0) ? (Math.floor((adultFare * 0.8) / 10) * 10) : adultFare;
+      }
+      return adultFare;
+    }
+
+    const stride = N + 1;
+    const subFareTable = new Float64Array(stride * stride);
+    for (let i = 0; i < N; i++) {
+      const rowOffset = i * stride;
+      for (let j = i + 1; j <= N; j++) {
+        subFareTable[rowOffset + j] = estimateSubFare(i, j);
+      }
+    }
+
+    // 3. 2次元区間DP (k = 1 .. maxSplits)
+    const INF = 1e15;
+    const dp = Array.from({ length: maxSplits + 1 }, () => new Float64Array(N + 1).fill(INF));
+    const tie = Array.from({ length: maxSplits + 1 }, () => new Float64Array(N + 1).fill(INF));
+    const prevIdx = Array.from({ length: maxSplits + 1 }, () => new Int32Array(N + 1).fill(-1));
+
+    for (let j = 1; j <= N; j++) {
+      dp[1][j] = subFareTable[j];
+      tie[1][j] = j * j;
+      prevIdx[1][j] = 0;
+    }
+
+    for (let k = 2; k <= maxSplits; k++) {
+      const dpPrev = dp[k - 1];
+      const tiePrev = tie[k - 1];
+      const dpCur = dp[k];
+      const tieCur = tie[k];
+      const prevCur = prevIdx[k];
+      for (let j = k; j <= N; j++) {
+        let bestCost = INF;
+        let bestTie = INF;
+        let bestI = -1;
+        for (let i = k - 1; i < j; i++) {
+          const prevCost = dpPrev[i];
+          if (prevCost >= INF) continue;
+          const candCost = prevCost + subFareTable[i * stride + j];
+          const len = j - i;
+          // 同額時: 区間長二乗和(バランス)を小さく、主要接続駅(junctionScore)を大きく優先
+          const candTie = tiePrev[i] + len * len - nodeJunctionScore[i] * 2.0;
+          if (candCost < bestCost || (candCost === bestCost && candTie < bestTie)) {
+            bestCost = candCost;
+            bestTie = candTie;
+            bestI = i;
+          }
+        }
+        dpCur[j] = bestCost;
+        tieCur[j] = bestTie;
+        prevCur[j] = bestI;
+      }
+    }
+
+    // 4. メモ化付き厳密評価 + 境界前後 ±2駅 局所最適化 + パレート最適フィルタ
+    const exactCache = new Map();
+    const directShortestCache = new Map();
+    const evalOptsBase = {
+      fareType,
+      buildGeometry: false,
+      cache: exactCache,
+      directShortestCache,
+      _masterData: md
+    };
+
+    function getExactSubFare(i, j) {
+      const t = buildExactSubTicket(routeResult, i, j, evalOptsBase);
+      return t ? t.fare : Infinity;
+    }
+
+    const splits = [];
+    let bestFareSoFar = throughFareRaw;
+
+    for (let k = 2; k <= maxSplits; k++) {
+      if (prevIdx[k][N] === -1) continue;
+
+      // DPパスの復元: [0, p_1, ..., p_{k-1}, N]
+      const boundaries = new Array(k + 1);
+      boundaries[k] = N;
+      let cur = N;
+      let valid = true;
+      for (let m = k; m >= 1; m--) {
+        const p = prevIdx[m][cur];
+        if (p < 0) {
+          valid = false;
+          break;
+        }
+        boundaries[m - 1] = p;
+        cur = p;
+      }
+      if (!valid || boundaries[0] !== 0) continue;
+
+      // 境界前後 ±2駅 の座標降下局所最適化 (最大2パス)
+      for (let pass = 0; pass < 2; pass++) {
+        let changed = false;
+        for (let m = 1; m < k; m++) {
+          const left = boundaries[m - 1];
+          const right = boundaries[m + 1];
+          const curP = boundaries[m];
+          const minP = Math.max(left + 1, curP - 2);
+          const maxP = Math.min(right - 1, curP + 2);
+
+          let bestP = curP;
+          let bestPairFare = getExactSubFare(left, curP) + getExactSubFare(curP, right);
+          let bestPairJunc = nodeJunctionScore[curP];
+
+          for (let candP = minP; candP <= maxP; candP++) {
+            if (candP === curP) continue;
+            const candPairFare = getExactSubFare(left, candP) + getExactSubFare(candP, right);
+            const candJunc = nodeJunctionScore[candP];
+            if (candPairFare < bestPairFare || (candPairFare === bestPairFare && candJunc > bestPairJunc)) {
+              bestPairFare = candPairFare;
+              bestPairJunc = candJunc;
+              bestP = candP;
+            }
+          }
+
+          if (bestP !== curP) {
+            boundaries[m] = bestP;
+            changed = true;
+          }
+        }
+        if (!changed) break;
+      }
+
+      // 厳密合計運賃の算出
+      let exactTotalFare = 0;
+      let allValid = true;
+      for (let m = 0; m < k; m++) {
+        const subF = getExactSubFare(boundaries[m], boundaries[m + 1]);
+        if (!Number.isFinite(subF)) {
+          allValid = false;
+          break;
+        }
+        exactTotalFare += subF;
+      }
+      if (!allValid) continue;
+
+      // パレート最適フィルタ: 直前までの最安（通し含む）より厳密に安い場合のみ採用
+      if (exactTotalFare < bestFareSoFar) {
+        bestFareSoFar = exactTotalFare;
+
+        const splitTickets = [];
+        for (let m = 0; m < k; m++) {
+          const subT = buildExactSubTicket(routeResult, boundaries[m], boundaries[m + 1], {
+            fareType,
+            buildGeometry: !skipGeometry,
+            cache: exactCache,
+            directShortestCache,
+            _masterData: md
+          });
+          // 同じ境界でも他段と共有されないよう、必要なラベル等を複製したオブジェクトにする
+          splitTickets.push({
+            ...subT,
+            stopoverStations: [],
+            stopoverTargetIds: []
+          });
+        }
+
+        const splitStationIds = boundaries.slice(1, -1).map(idx => nodeIds[idx]);
+        const splitStationNames = splitStationIds.map(id => (stations[id] && stations[id].name) || id);
+
+        splits.push({
+          splitCount: k,
+          totalFare: exactTotalFare,
+          savings: throughFareRaw - exactTotalFare,
+          diffFromThrough: exactTotalFare - throughFareRaw,
+          isCheapest: false,
+          boundaries: boundaries.slice(),
+          splitStationIds,
+          splitStationNames,
+          tickets: splitTickets
+        });
+      }
+    }
+
+    if (splits.length > 0) {
+      splits[splits.length - 1].isCheapest = true;
+    }
+
+    return {
+      success: true,
+      throughFare: throughFareRaw,
+      hasCheaperSplit: splits.length > 0,
+      cheapestSplitFare: splits.length > 0 ? splits[splits.length - 1].totalFare : throughFareRaw,
+      maxSavings: splits.length > 0 ? splits[splits.length - 1].savings : 0,
+      splits
+    };
   }
 
   /**
@@ -755,7 +1493,8 @@
     const preferStopover = !!options.preferStopover;
     const fareType = options.fareType || 'adult';
     const maxPlans = options.maxPlans || 3;
-    let useShinkansen = !!options.useShinkansen;
+    const requestedShinkansen = !!options.useShinkansen;
+    let useShinkansen = requestedShinkansen;
 
     // visitIdsのサニタイズ（重複除去・deptId除外）
     let cleanVisitIds = [];
@@ -785,9 +1524,10 @@
       }
     }
 
-    // データ参照
-    const stations = options.stations || (typeof window !== 'undefined' ? window.JR_STATIONS : null) || {};
-    const lines = options.lines || (typeof window !== 'undefined' ? window.JR_LINES : null) || [];
+    // データ参照（Node.js環境でも自動解決）
+    const masterData = resolveMasterData(options);
+    const stations = masterData.stations;
+    const lines = masterData.lines;
     
     // 計算時間の安全ガード（絶対フリーズ防止）
     const startTime = Date.now();
@@ -796,12 +1536,7 @@
     const checkPhaseBudget = () => (Date.now() - startTime) > 1050;
 
     // 実キロ程を反映した内部グラフの構築（キャッシュ再利用）
-    let internalGraph = null;
-    if (RouteEngine.getGraph) {
-      internalGraph = RouteEngine.getGraph(stations, lines);
-    } else if (RouteEngine.buildGraph) {
-      internalGraph = RouteEngine.buildGraph(stations, lines);
-    }
+    let internalGraph = masterData.graph;
     if (!internalGraph) {
       internalGraph = new Map();
       lines.forEach(line => {
@@ -876,16 +1611,17 @@
         skipGeometry: true
       });
 
-      // 失敗時の新幹線フォールバック再探索は、新幹線単独駅を含む場合または searchMode === 'shortest' のみに限定
-      if ((!res || !res.success) && sShinkansen === false && !hasShinkansenOnlyStation && !opt.shinkansenSegments) {
-        if (sMode === 'shortest' || hasShinkansenOnlyStation) {
-          res = RouteEngine.searchMarsRoute(fromId, vias, toId, {
-            ...opt,
-            searchMode: sMode,
-            useShinkansen: true,
-            maxBacktrackAttempts: maxBacktrack,
-            skipGeometry: true
-          });
+      // 失敗時の新幹線フォールバック再探索（第三セクター分断等によりJR在来線単独で到達不能な場合のみ自動救済）
+      if ((!res || !res.success) && sShinkansen === false && !opt.shinkansenSegments) {
+        res = RouteEngine.searchMarsRoute(fromId, vias, toId, {
+          ...opt,
+          searchMode: sMode,
+          useShinkansen: true,
+          maxBacktrackAttempts: maxBacktrack,
+          skipGeometry: true
+        });
+        if (res && res.success) {
+          res.autoShinkansenFallback = true;
         }
       }
 
@@ -1787,6 +2523,97 @@
       });
     }
 
+    // 戦略6: 全通過駅・区間内最適分割（2・3・4…分割）
+    if (baselineTickets.length > 0 && !checkTimeBudget()) {
+      if (baselineTickets.length === 1) {
+        const baseT = baselineTickets[0];
+        const baseRes = baseT && baseT.routeResult;
+        if (baseRes && baseRes.success && baseRes.isOneWayTrip !== false) {
+          const splitRes = findOptimalSplitTickets(baseRes, {
+            fareType,
+            skipGeometry: true,
+            stations,
+            lines,
+            graph: internalGraph
+          });
+          if (splitRes && splitRes.hasCheaperSplit && splitRes.splits.length > 0) {
+            const toCandidatePlan = (sp) => {
+              const splitNamesText = sp.splitStationNames.join('・');
+              return {
+                title: `最適分割購入（${sp.splitCount}分割）`,
+                strategyTags: [`最適分割（${sp.splitCount}分割）`, '途中下車不可（分割駅のみ下車可）'],
+                totalFare: sp.totalFare,
+                totalKm: Math.round(sp.tickets.reduce((sum, t) => sum + (t.totalKm || 0), 0) * 10) / 10,
+                ticketCount: sp.tickets.length,
+                summaryNote: `${splitNamesText}駅で${sp.splitCount}枚に分割購入すると、通しより${sp.savings.toLocaleString()}円お得になります（分割駅のみ下車可）。`,
+                tickets: sp.tickets.map(t => ({ ...t }))
+              };
+            };
+
+            const bestSplit = splitRes.splits[splitRes.splits.length - 1];
+            candidatePlans.push(toCandidatePlan(bestSplit));
+
+            if (splitRes.splits.length >= 2) {
+              const midIdx = Math.floor((splitRes.splits.length - 1) / 2);
+              const midSplit = splitRes.splits[midIdx];
+              if (midSplit && midSplit.splitCount !== bestSplit.splitCount) {
+                candidatePlans.push(toCandidatePlan(midSplit));
+              }
+            }
+          }
+        }
+      } else {
+        // 複数区間の旅行: 各通常レグをそれぞれ最適分割し、合計がベースラインより安くなれば統合案を追加
+        const combinedTickets = [];
+        let combinedFare = 0;
+        let combinedKm = 0;
+        let anySplitApplied = false;
+        let totalSplitStations = [];
+
+        for (const baseT of baselineTickets) {
+          const baseRes = baseT && baseT.routeResult;
+          const origFare = baseT ? (baseT.subtotalFare || baseT.unitFare || 0) : 0;
+          if (baseRes && baseRes.success && baseRes.isOneWayTrip !== false && !checkTimeBudget()) {
+            const splitRes = findOptimalSplitTickets(baseRes, {
+              fareType,
+              skipGeometry: true,
+              stations,
+              lines,
+              graph: internalGraph
+            });
+            if (splitRes && splitRes.hasCheaperSplit && splitRes.splits.length > 0) {
+              const bestSplit = splitRes.splits[splitRes.splits.length - 1];
+              bestSplit.tickets.forEach(t => {
+                combinedTickets.push({ ...t });
+                combinedKm += (t.totalKm || 0);
+              });
+              combinedFare += bestSplit.totalFare;
+              anySplitApplied = true;
+              totalSplitStations.push(...bestSplit.splitStationNames);
+              continue;
+            }
+          }
+          combinedTickets.push({ ...baseT });
+          combinedFare += origFare;
+          combinedKm += (baseRes && typeof baseRes.totalKm === 'number') ? baseRes.totalKm : 0;
+        }
+
+        if (anySplitApplied && combinedFare < baselineFare) {
+          const splitCount = combinedTickets.length;
+          const savings = baselineFare - combinedFare;
+          candidatePlans.push({
+            title: `全区間・最適分割購入（${splitCount}枚構成）`,
+            strategyTags: [`最適分割（${splitCount}分割）`, '途中下車不可（分割駅のみ下車可）'],
+            totalFare: combinedFare,
+            totalKm: Math.round(combinedKm * 10) / 10,
+            ticketCount: splitCount,
+            summaryNote: `${totalSplitStations.join('・')}駅等で分割購入すると、通常購入より${savings.toLocaleString()}円お得になります（分割駅のみ下車可）。`,
+            tickets: combinedTickets
+          });
+        }
+      }
+    }
+
     // プラン属性（effectiveFare, stopoverTier, routeDeviationKm 等）の算出共通ヘルパー
     function evaluatePlanMetrics(p) {
       let requiresExpressTicket = false;
@@ -1944,6 +2771,7 @@
 
     // 上位プランの確定と完全ジオメトリ（skipGeometry: false）の再生成
     const fullResultCache = new Map();
+    const mdForGeo = resolveMasterData({ stations, lines, graph: internalGraph });
     topPlans.forEach((plan, idx) => {
       plan.rank = idx + 1;
       plan.planId = `plan-${idx + 1}`;
@@ -1955,7 +2783,10 @@
 
       // 各チケットの完全な routeResult を生成 & プロパティの正規化
       plan.tickets.forEach((ticket, tIdx) => {
-        if (ticket.routeResult) {
+        if (ticket.isSplitSlice && ticket.routeResult && Array.isArray(ticket.routeResult.fullSegments)) {
+          // 最適分割切符: 再探索せず親 fullSegments のジオメトリをそのまま復元（経路不変）
+          attachSliceGeometry(ticket.routeResult, mdForGeo.stations, mdForGeo.lines, mdForGeo.tracks);
+        } else if (ticket.routeResult) {
           const r = ticket.routeResult;
           const ticketHasSh = !!(r.sections && r.sections.some(s => s.isShinkansen)) || useShinkansen || !!(r.shinkansenSegments && r.shinkansenSegments.length > 0) || !!(ticket.shinkansenSegments && ticket.shinkansenSegments.length > 0);
           const shSegs = (r.options && r.options.shinkansenSegments) ? r.options.shinkansenSegments : (r.shinkansenSegments || (ticket.shinkansenSegments || []));
@@ -2029,6 +2860,22 @@
       plan.totalKm = Math.round(plan.tickets.reduce((sum, t) => sum + (t.routeResult ? t.routeResult.totalKm : 0), 0) * 10) / 10;
       plan.totalFare = plan.tickets.reduce((sum, t) => sum + (t.subtotalFare || t.unitFare || 0), 0);
       evaluatePlanMetrics(plan);
+
+      // 最安きっぷ新幹線自動化: ユーザー指定なしで新幹線区間を通る場合（JR在来線分断・新幹線単独駅）はその旨をタグ明示
+      if (!requestedShinkansen) {
+        const hasBypassInfo = plan.tickets.some(t => !!t.bypassDetails || (t.shinkansenSegments && t.shinkansenSegments.length > 0));
+        const usesAutoShinkansen = plan.tickets.some(t =>
+          t.routeResult && Array.isArray(t.routeResult.sections) && t.routeResult.sections.some(s => s.isShinkansen)
+        );
+        if (usesAutoShinkansen && !hasBypassInfo) {
+          const autoTag = hasShinkansenOnlyStation
+            ? '新幹線駅発着（要特急券）'
+            : 'JR在来線分断のため新幹線経由（要特急券）';
+          if (!plan.tags.includes(autoTag)) {
+            plan.tags.push(autoTag);
+          }
+        }
+      }
     });
 
     const cheapestIsBaseline = (cheapestFare === baselineFare);
@@ -2054,6 +2901,8 @@
   // エクスポート
   const OptimizerEngine = {
     findCheapestTicketPlan,
+    findOptimalSplitTickets,
+    buildExactSubTicket,
     findSuburbanBypassesWithShinkansen,
     getTicketPrice,
     canStopoverAll,
