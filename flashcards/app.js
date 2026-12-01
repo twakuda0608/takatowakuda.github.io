@@ -6,15 +6,7 @@ import {
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyBC0X3taGcEclIO8g7Lg7odIdTwaA6gnGY",
-  authDomain: "wakuda-tools.firebaseapp.com",
-  projectId: "wakuda-tools",
-  storageBucket: "wakuda-tools.firebasestorage.app",
-  messagingSenderId: "812175144918",
-  appId: "1:812175144918:web:e93ea5bec2fcad8810d677"
-};
+import { firebaseConfig } from "/firebase-config.js";
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
@@ -254,7 +246,7 @@ const els = {
 // Event Listeners
 els.loginBtn?.addEventListener("click", () => {
   signInWithPopup(auth, provider).catch((err) => {
-    if (err.code !== "auth/popup-closed-by-user") alert("ログインに失敗しました");
+    if (err.code !== "auth/popup-closed-by-user") showToast("ログインに失敗しました", "error");
   });
 });
 els.logoutBtn?.addEventListener("click", () => signOut(auth));
@@ -588,7 +580,7 @@ function startListening(uid) {
   }, (err) => {
     setSyncStatus("reconnect");
     if (err.code === "permission-denied") {
-      alert("Firestoreルールの確認");
+      showToast("Firestoreルールの確認", "error");
     }
   });
 }
@@ -672,7 +664,7 @@ async function deleteCurrentDeck() {
   const deck = decks.find((item) => item.id === currentDeckId);
   if (!deck) return;
   if (decks.length <= 1) {
-    alert("最後のカード集は削除できません");
+    showToast("最後のカード集は削除できません", "error");
     return;
   }
   if (!confirm(`「${deck.name}」を削除しますか？`)) return;
@@ -705,7 +697,7 @@ async function deleteCurrentDeck() {
     });
     render();
   } catch {
-    alert("削除に失敗しました");
+    showToast("削除に失敗しました", "error");
   } finally {
     if (els.deleteDeckBtn) els.deleteDeckBtn.disabled = false;
     if (els.deleteDeckFooterBtn) els.deleteDeckFooterBtn.disabled = false;
@@ -1112,7 +1104,7 @@ async function saveCardEdit(event) {
       updatedAt: serverTimestamp(),
     }));
   } catch {
-    alert("保存に失敗しました");
+    showToast("保存に失敗しました", "error");
   } finally {
     els.cardEditSaveBtn.disabled = false;
   }
@@ -1145,7 +1137,7 @@ async function deleteCardFromModal() {
     await saveWithStatus(() => deleteDoc(cardDoc(deletedId)));
     showUndo("カードを削除", () => setDoc(cardDoc(deletedId), cardToDoc(card)));
   } catch {
-    alert("削除に失敗しました");
+    showToast("削除に失敗しました", "error");
   }
 }
 
@@ -1826,7 +1818,7 @@ async function addCard(event) {
     els.backInput.style.height = "";
     els.frontInput.focus();
   } catch {
-    alert("追加に失敗しました");
+    showToast("追加に失敗しました", "error");
   } finally {
     btn.disabled = false;
   }
@@ -1859,7 +1851,7 @@ async function addBulkCards() {
     els.bulkInput.value = "";
     renderImportPreview();
   } catch {
-    alert("一括追加に失敗しました");
+    showToast("一括追加に失敗しました", "error");
   } finally {
     els.bulkAddBtn.disabled = false;
   }
@@ -2016,7 +2008,7 @@ function rowToCard(row, delim = ",") {
 
 function openCombineModal(initialDeckId = null) {
   if (decks.length < 2) {
-    alert("結合するにはカード集が2つ以上必要です。（カード集を追加してください）");
+    showToast("結合するにはカード集が2つ以上必要です。（カード集を追加してください）", "error");
     return;
   }
 
@@ -2085,7 +2077,7 @@ async function executeCombineDecks(event) {
   event.preventDefault();
   const selectedIds = getSelectedCombineDeckIds();
   if (selectedIds.length < 2) {
-    alert("結合するカード集を2つ以上選択してください。");
+    showToast("結合するカード集を2つ以上選択してください。", "error");
     return;
   }
 
@@ -2187,7 +2179,7 @@ async function executeCombineDecks(event) {
     showUndo(`カード集「${name}」を作成しました（${createdCards.length}枚）`, null);
   } catch (err) {
     console.error(err);
-    alert("結合処理に失敗しました。");
+    showToast("結合処理に失敗しました。", "error");
   } finally {
     els.combineSubmitBtn.disabled = false;
   }
@@ -2943,7 +2935,7 @@ function startDrillSession(resume = false) {
   drillHistory = [];
   const deckCards = getOrderedDeckCards();
   if (!deckCards.length) {
-    alert("カード集にカードがありません");
+    showToast("カード集にカードがありません", "error");
     return;
   }
 

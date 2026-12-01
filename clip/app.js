@@ -6,15 +6,7 @@ import {
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyBC0X3taGcEclIO8g7Lg7odIdTwaA6gnGY",
-  authDomain: "wakuda-tools.firebaseapp.com",
-  projectId: "wakuda-tools",
-  storageBucket: "wakuda-tools.firebasestorage.app",
-  messagingSenderId: "812175144918",
-  appId: "1:812175144918:web:e93ea5bec2fcad8810d677"
-};
+import { firebaseConfig } from "/firebase-config.js";
 
 const app      = initializeApp(firebaseConfig);
 const db       = getFirestore(app);
@@ -65,6 +57,7 @@ const mainRoomBtn       = document.getElementById("main-room-btn");
 const mainRoomRandomBtn = document.getElementById("main-room-random-btn");
 const mainRoomErrorEl   = document.getElementById("main-room-error");
 const mainRoomSection   = document.getElementById("main-room-section");
+const headerAuth        = document.getElementById("header-auth");
 const roomSwitchInput   = document.getElementById("room-switch-input");
 const roomSwitchConfirm = document.getElementById("room-switch-confirm");
 const qrBtn             = document.getElementById("qr-btn");
@@ -712,5 +705,5 @@ function refreshTimer(el, expireMs) {
 }
 
 // ---- Helpers ----
-function showMain()  { mainScreen.style.display = "block"; loginScreen.style.display = "none"; }
-function showLogin() { loginScreen.style.display = "flex"; mainScreen.style.display  = "none"; }
+function showMain()  { mainScreen.style.display = "block"; loginScreen.style.display = "none"; if (headerAuth) headerAuth.style.display = "flex"; }
+function showLogin() { loginScreen.style.display = "flex"; mainScreen.style.display  = "none"; if (headerAuth) headerAuth.style.display = "none"; }

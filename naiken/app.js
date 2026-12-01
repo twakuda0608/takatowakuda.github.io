@@ -7,17 +7,9 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup,
   onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { firebaseConfig } from "/firebase-config.js";
 
 // ── Firebase ─────────────────────────────────────────────────────────────────
-
-const firebaseConfig = {
-  apiKey: "AIzaSyBC0X3taGcEclIO8g7Lg7odIdTwaA6gnGY",
-  authDomain: "wakuda-tools.firebaseapp.com",
-  projectId: "wakuda-tools",
-  storageBucket: "wakuda-tools.firebasestorage.app",
-  messagingSenderId: "812175144918",
-  appId: "1:812175144918:web:e93ea5bec2fcad8810d677"
-};
 
 const app      = initializeApp(firebaseConfig);
 const db       = getFirestore(app);
@@ -317,19 +309,22 @@ let saveTimer     = null;
 
 onAuthStateChanged(auth, user => {
   currentUser = user;
+  const headerAuth = document.getElementById('header-auth');
   if (user) {
+    if (headerAuth) headerAuth.style.display = 'flex';
     const av = document.getElementById('user-avatar');
     if (av) av.src = user.photoURL ?? '';
     const un = document.getElementById('user-name');
     if (un) un.textContent = user.displayName || user.email;
     loadProperties();
   } else {
+    if (headerAuth) headerAuth.style.display = 'none';
     showView('view-login');
   }
 });
 
 document.getElementById('login-btn')?.addEventListener('click', () => {
-  signInWithPopup(auth, provider).catch(() => alert('ログインに失敗しました'));
+  signInWithPopup(auth, provider).catch(() => showToast('ログインに失敗しました', 'error'));
 });
 
 document.getElementById('logout-btn')?.addEventListener('click', async () => {
@@ -448,7 +443,7 @@ async function addProperty() {
     openProperty(ref.id);
   } catch (e) {
     console.error('addProperty:', e);
-    alert('追加に失敗しました');
+    showToast('追加に失敗しました', 'error');
   }
 }
 
@@ -460,7 +455,7 @@ async function deleteProperty(id) {
     renderPropertyList();
   } catch (e) {
     console.error('deleteProperty:', e);
-    alert('削除に失敗しました');
+    showToast('削除に失敗しました', 'error');
   }
 }
 

@@ -116,7 +116,7 @@ const dropPreview = document.getElementById("dropPreview");
 dz.addEventListener("drop", e => {
   const file = e.dataTransfer?.files?.[0];
   if (!file) return;
-  if (!file.type.startsWith("image/")) { alert("画像ファイルをドロップしてください"); return; }
+  if (!file.type.startsWith("image/")) { showToast("画像ファイルをドロップしてください", "error"); return; }
   const reader = new FileReader();
   reader.onload = ev => { dropPreview.src = ev.target.result; dropPreview.alt = file.name; };
   reader.readAsDataURL(file);

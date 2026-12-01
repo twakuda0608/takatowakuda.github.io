@@ -64,11 +64,11 @@ function fitCanvas() {
 // ── Toolbar ───────────────────────────────────────────────────────────────────
 btnCalibrate.addEventListener('click', () => enterMode('calibrate'));
 btnMeasure.addEventListener('click', () => {
-  if (!calibScale) { alert('先にキャリブレーションを完了してください。'); return; }
+  if (!calibScale) { showToast('先にキャリブレーションを完了してください。', 'error'); return; }
   enterMode('measure');
 });
 btnArea.addEventListener('click', () => {
-  if (!calibScale) { alert('先にキャリブレーションを完了してください。'); return; }
+  if (!calibScale) { showToast('先にキャリブレーションを完了してください。', 'error'); return; }
   enterMode('area');
 });
 btnUndo.addEventListener('click', undo);
@@ -248,11 +248,11 @@ realLenInput.addEventListener('keydown', e => { if (e.key === 'Enter') applyScal
 function applyScale() {
   if (!calibPts) return;
   const val = parseFloat(realLenInput.value);
-  if (isNaN(val) || val <= 0) { alert('有効な数値を入力してください。'); realLenInput.focus(); return; }
+  if (isNaN(val) || val <= 0) { showToast('有効な数値を入力してください。', 'error'); realLenInput.focus(); return; }
   const unit = unitSelect.value;
   const meters = unit === 'mm' ? val / 1000 : unit === 'cm' ? val / 100 : val;
   const px = pixDist(calibPts.p1, calibPts.p2);
-  if (px < 5) { alert('2点が近すぎます。もう少し離れた点を選んでください。'); return; }
+  if (px < 5) { showToast('2点が近すぎます。もう少し離れた点を選んでください。', 'error'); return; }
   calibScale = meters / px;
   calibDiv.hidden = true;
   btnMeasure.disabled = false; btnArea.disabled = false;

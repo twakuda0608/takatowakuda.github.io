@@ -4,26 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>内見チェックリスト</title>
+  <title>内見チェック | Takato Wakuda</title>
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
-  <link rel="apple-touch-icon" href="/Wave.jpg">
-  <!-- Google tag (gtag.js) -->
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function(){dataLayer.push(arguments);};
-    if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
-      var gs = document.createElement('script');
-      gs.async = true;
-      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
-      document.head.appendChild(gs);
-      gtag('js', new Date());
-      gtag('config', 'G-5XPYDMQ921');
-    }
-  </script>
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="stylesheet" href="/common.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header class="page-header" id="naiken-header">
+    <span class="page-header-title">内見チェック</span>
+    <div class="page-header-auth" id="header-auth" style="display:none;">
+      <img id="user-avatar" class="user-avatar" src="" alt="">
+      <span id="user-name" class="user-name"></span>
+      <button id="logout-btn" class="logout-btn">ログアウト</button>
+    </div>
+  </header>
 
   <!-- ── ローディング ─────────────────────────── -->
   <div id="view-loading" class="view">
@@ -53,14 +48,6 @@
 
   <!-- ── 物件一覧 ──────────────────────────────── -->
   <div id="view-list" class="view hidden">
-    <header class="page-header">
-      <span class="page-header-title">🏠 内見チェック</span>
-      <div class="page-header-auth">
-        <img id="user-avatar" class="user-avatar" src="" alt="">
-        <span id="user-name" class="user-name"></span>
-        <button id="logout-btn" class="logout-btn">ログアウト</button>
-      </div>
-    </header>
     <div class="list-body">
       <div id="property-list"></div>
       <button id="add-btn" class="add-btn">＋ 物件追加</button>

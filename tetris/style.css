@@ -277,6 +277,8 @@ body {
    メインレイアウト（2カラム）
    ───────────────────────────────────────────────────────── */
 .layout-container {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 1280px;
   margin: 32px auto;
   padding: 0 20px;
@@ -439,6 +441,9 @@ body {
 }
 
 .lesson-section.card {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: clip;
   background: var(--tetris-card-bg);
   border: 1px solid var(--tetris-border);
   border-radius: var(--tetris-radius);
@@ -634,6 +639,7 @@ figcaption {
    コードブロック
    ───────────────────────────────────────────────────────── */
 .code-container {
+  max-width: 100%;
   margin: 24px 0 28px;
   border-radius: 12px;
   overflow: hidden;
@@ -698,7 +704,10 @@ figcaption {
   color: #ffffff;
 }
 
+.code-container pre,
 .code-container pre[class*="language-"] {
+  box-sizing: border-box;
+  max-width: 100%;
   margin: 0;
   padding: 16px 20px;
   font-size: 0.88rem;
@@ -828,10 +837,19 @@ figcaption {
 .diff-list li {
   display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
   font-size: 0.88rem;
   color: #1f2937;
   line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.diff-list code,
+.content-p code,
+.content-list code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .diff-badge {
   display: inline-flex;
@@ -954,6 +972,9 @@ figcaption {
    図解コンポーネント（インライン SVG / HTML ダイアグラム）
    ───────────────────────────────────────────────────────── */
 .diagram-box {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
   background: #12121c;
   border: 1px solid #2d3748;
   border-radius: 12px;
@@ -1529,13 +1550,15 @@ figcaption {
    ───────────────────────────────────────────────────────── */
 @media (max-width: 1024px) {
   .layout-container {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     margin: 20px auto;
+    padding: 0 12px;
   }
 
   .main-content {
     grid-column: 1;
     width: 100%;
+    min-width: 0;
   }
 
   .sidebar-aside {
@@ -1616,6 +1639,19 @@ figcaption {
     align-items: flex-start;
     text-align: left;
     margin-left: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .bag-comparison-grid {
+    grid-template-columns: 1fr;
+  }
+  .lesson-section.card {
+    padding: 18px 14px 22px;
+  }
+  .meta-tag {
+    max-width: 100%;
+    white-space: normal;
   }
 }
 

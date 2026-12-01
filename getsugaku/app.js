@@ -8,15 +8,7 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup,
   onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyBC0X3taGcEclIO8g7Lg7odIdTwaA6gnGY",
-  authDomain: "wakuda-tools.firebaseapp.com",
-  projectId: "wakuda-tools",
-  storageBucket: "wakuda-tools.firebasestorage.app",
-  messagingSenderId: "812175144918",
-  appId: "1:812175144918:web:e93ea5bec2fcad8810d677"
-};
+import { firebaseConfig } from "/firebase-config.js";
 
 const app      = initializeApp(firebaseConfig);
 const db       = getFirestore(app);
@@ -80,7 +72,7 @@ const eChangeAmount   = document.getElementById('e-change-amount');
 // ===== Auth =====
 function login() {
   signInWithPopup(auth, provider).catch(err => {
-    if (err.code !== 'auth/popup-closed-by-user') alert('ログインに失敗しました');
+    if (err.code !== 'auth/popup-closed-by-user') showToast('ログインに失敗しました', 'error');
   });
 }
 loginBtn.addEventListener('click', login);
@@ -159,7 +151,7 @@ async function loadSettings(uid) {
 async function saveSettings() {
   try {
     await setDoc(doc(db, 'users', currentUser.uid), { payers, globalSplits, moveInDate, itemOrder }, { merge: true });
-  } catch { alert('設定の保存に失敗しました。Firestoreのルールを確認してください。'); }
+  } catch { showToast('設定の保存に失敗しました。Firestoreのルールを確認してください。', 'error'); }
 }
 
 // ===== Payer settings =====
@@ -397,7 +389,7 @@ function subscribePayments(uid) {
     payments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     render();
   }, err => {
-    if (err.code === 'permission-denied') alert('Firestoreのセキュリティルールを更新してください。');
+    if (err.code === 'permission-denied') showToast('Firestoreのセキュリティルールを更新してください。', 'error');
   });
 }
 
@@ -721,7 +713,7 @@ function openPaidModal(id, options = {}) {
   const occurrencesRaw = getOccurrencesAroundNow(p.nextPaymentDate, freq);
   const occurrences = occurrencesRaw.filter(d => amountForDate(p, d) > 0);
   if (occurrences.length === 0) {
-    alert('記録できる支払い予定がありません');
+    showToast('記録できる支払い予定がありません', 'error');
     return;
   }
 
@@ -783,7 +775,7 @@ document.getElementById('paid-form').addEventListener('submit', async e => {
     const amount    = parseFloat(document.getElementById('pm-amount').value);
     await markPaid(paidModalData.id, date, payerName, amount);
     closePaidModal();
-  } catch { alert('保存に失敗しました'); }
+  } catch { showToast('保存に失敗しました', 'error'); }
   btn.disabled = false;
 });
 
@@ -1439,7 +1431,7 @@ addForm.addEventListener('submit', async e => {
     addCustomGroup.style.display = 'none';
     addAmortizeGroup.style.display = 'none';
   } catch (err) {
-    alert(err.message === 'amount-change' ? '金額変更の年目と金額を入力してください' : '追加に失敗しました');
+    showToast(err.message === 'amount-change' ? '金額変更の年目と金額を入力してください' : '追加に失敗しました', 'error');
   }
   btn.disabled = false;
 });
@@ -1760,7 +1752,7 @@ editForm.addEventListener('submit', async e => {
     });
     closeModal();
   } catch (err) {
-    alert(err.message === 'amount-change' ? '金額変更の年目と金額を入力してください' : '保存に失敗しました');
+    showToast(err.message === 'amount-change' ? '金額変更の年目と金額を入力してください' : '保存に失敗しました', 'error');
   }
   btn.disabled = false;
 });

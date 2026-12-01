@@ -2,8 +2,8 @@
   --bg: #f5f7fa;
   --card: #ffffff;
   --border: #e4e4e4;
-  --brand: #2563eb;
-  --brand-dark: #1d4ed8;
+  --brand: #0078d7;
+  --brand-dark: #005bb5;
   --brand-light: #eff6ff;
   --text: #1e293b;
   --muted: #64748b;
@@ -596,7 +596,7 @@ body {
 .due-badge {
   font-size: .7rem;
   font-weight: 700;
-  background: #2563eb;
+  background: var(--brand, #0078d7);
   color: white;
   border-radius: 100px;
   padding: 1px 7px;

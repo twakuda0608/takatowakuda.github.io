@@ -4,24 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Python × tkinter テトリス風落ちものパズル完全攻略カリキュラム</title>
+  <title>落ちものパズル教材 | Takato Wakuda</title>
   <meta name="description" content="中学生からプログラミングのプロへ！Pythonとtkinterだけでつくるテトリス風落ちものパズル完全攻略カリキュラム。全12回の図解満載Webテキスト。">
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
-  <link rel="apple-touch-icon" href="/Wave.jpg">
-  
-  <!-- Google tag (gtag.js) -->
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function(){dataLayer.push(arguments);};
-    if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
-      var gs = document.createElement('script');
-      gs.async = true;
-      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
-      document.head.appendChild(gs);
-      gtag('js', new Date());
-      gtag('config', 'G-5XPYDMQ921');
-    }
-  </script>
+  <link rel="apple-touch-icon" href="/icon-192.png">
 
   <!-- 共通スタイル -->
   <link rel="stylesheet" href="/common.css">
@@ -32,29 +18,18 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.css">
 </head>
 <body>
-  <span class="back-fab" style="display:none;" aria-hidden="true"></span>
-
-  <!-- トップバー -->
-  <header class="top-nav-bar">
-    <div class="top-nav-inner">
-      <div class="top-nav-left">
-        <a href="/" class="site-home-link" title="トップページに戻る">
-          <img src="/Wave.jpg" alt="" class="site-logo">
-          <span class="site-name">Takato Wakuda</span>
-        </a>
-        <span class="nav-sep">/</span>
-        <span class="nav-current">tetris</span>
-      </div>
-      <div class="top-nav-right">
-        <button class="nav-btn toc-trigger-btn" id="toc-toggle-btn" aria-label="目次を開く">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
-          <span>目次</span>
-        </button>
-        <a href="TETRIS_TEXTBOOK_v1.pdf" download class="nav-btn pdf-btn" title="PDF版をダウンロード">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-          <span>PDF保存</span>
-        </a>
-      </div>
+  <!-- 共通ヘッダー -->
+  <header class="page-header">
+    <span class="page-header-title">落ちものパズル教材</span>
+    <div class="page-header-actions">
+      <button class="nav-btn toc-trigger-btn" id="toc-toggle-btn" type="button" aria-label="目次を開く">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        <span>目次</span>
+      </button>
+      <a href="TETRIS_TEXTBOOK_v1.pdf" download class="nav-btn pdf-btn" title="PDF版をダウンロード">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        <span>PDF保存</span>
+      </a>
     </div>
   </header>
 
@@ -3778,17 +3753,15 @@ root.mainloop()</code></pre>
   </div>
 
   <!-- フッター -->
-  <footer class="curriculum-footer">
-    <div class="footer-inner">
-      <p>© 2026 Takato Wakuda. All rights reserved.</p>
-      <p class="footer-note">本テキストは塾のプログラミング指導用として作成されたテトリス風落ちものパズル制作カリキュラムです。（学習用のオリジナル教材であり、公式製品とは関係ありません）</p>
-      <div class="footer-links">
-        <a href="/">トップページ</a>
-        <a href="/learn/">学習ポータル</a>
-        <a href="TETRIS_TEXTBOOK_v1.pdf" download>全編PDF</a>
-        <a href="tetris_textbook_visual_v1.pdf" download>図解集PDF</a>
-      </div>
+  <footer class="site-footer">
+    <p class="site-footer-note">本テキストは塾のプログラミング指導用として作成されたテトリス風落ちものパズル制作カリキュラムです。（学習用のオリジナル教材であり、公式製品とは関係ありません）</p>
+    <div class="site-footer-links">
+      <a href="/">トップページ</a>
+      <a href="/learn/">学習ポータル</a>
+      <a href="TETRIS_TEXTBOOK_v1.pdf" download>全編PDF</a>
+      <a href="tetris_textbook_visual_v1.pdf" download>図解集PDF</a>
     </div>
+    <p class="site-footer-copy" style="margin-top:8px;">© 2026 Takato Wakuda</p>
   </footer>
 
   <!-- スクロールトップボタン -->
@@ -3797,11 +3770,11 @@ root.mainloop()</code></pre>
   </button>
 
   <!-- 共通スクリプト & Prism.js & UIスクリプト -->
-  <script src="/common.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.js"></script>
-  <script src="app.js"></script>
+  <script src="/common.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.js" defer></script>
+  <script src="app.js" defer></script>
 
 </body>
 </html>

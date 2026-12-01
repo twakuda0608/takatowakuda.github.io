@@ -717,6 +717,7 @@ h1 {
 .player-room .kicked-panel,
 .player-room .ranking-panel,
 .player-room .sound-credit,
+.player-room .site-footer,
 .player-room .back-fab {
   display: none !important;
 }

@@ -46,7 +46,7 @@ async function main() {
       console.log("kanji.txt loaded. entries:", Object.keys(gradeMap).length);
     } catch (e) {
       console.error("kanji.txt の読み込みに失敗しました", e);
-      alert("kanji.txt の読み込みに失敗しました。学年判定が正しく行えない可能性があります。");
+      showToast("kanji.txt の読み込みに失敗しました。学年判定が正しく行えない可能性があります。", "error");
     }
   }
 

@@ -7,11 +7,12 @@
 
 h1, h2, h3 { margin: 0; }
 
-.view { min-height: 100dvh; }
+.view { flex: 1; }
 .view.hidden { display: none !important; }
 
-/* 詳細ビュー表示中は common.js の back-fab を非表示 */
-body[data-view="view-detail"] .back-fab { display: none; }
+/* 詳細ビュー表示中は common.js の back-fab と共通ヘッダーを非表示 */
+body[data-view="view-detail"] .back-fab,
+body[data-view="view-detail"] #naiken-header { display: none; }
 
 /* ── ローディング ───────────────────────────────────────── */
 
@@ -21,7 +22,7 @@ body[data-view="view-detail"] .back-fab { display: none; }
   align-items: center;
   justify-content: center;
   gap: 16px;
-  height: 100dvh;
+  min-height: calc(100dvh - 130px);
 }
 
 .loading-ring {
@@ -47,7 +48,7 @@ body[data-view="view-detail"] .back-fab { display: none; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 100dvh;
+  min-height: calc(100dvh - 130px);
   padding: 32px 24px;
   text-align: center;
 }

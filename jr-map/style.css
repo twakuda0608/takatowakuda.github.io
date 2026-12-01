@@ -174,7 +174,7 @@ body.theme-light .station-hover-tooltip::before {
 
 .back-fab {
   z-index: 1100 !important;
-  top: 15px !important;
+  top: 17px !important;
   left: 20px !important;
 }
 
@@ -1119,6 +1119,10 @@ body.theme-dark .sheet-header.jr-station-sign {
    レスポンシブデザイン (スマートフォン対応)
 ======================================================= */
 @media (max-width: 768px) {
+  .back-fab {
+    top: 8px !important;
+    left: 16px !important;
+  }
   .map-header {
     top: 6px;
     left: 10px;

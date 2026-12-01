@@ -2,24 +2,11 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <title>麻雀テーブル</title>
+  <title>麻雀テーブル | Takato Wakuda</title>
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
-  <link rel="apple-touch-icon" href="/Wave.jpg">
-  <!-- Google tag (gtag.js) -->
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function(){dataLayer.push(arguments);};
-    if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
-      var gs = document.createElement('script');
-      gs.async = true;
-      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
-      document.head.appendChild(gs);
-      gtag('js', new Date());
-      gtag('config', 'G-5XPYDMQ921');
-    }
-  </script>
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="stylesheet" href="/common.css">
 
   <style>
@@ -3289,7 +3276,7 @@
       <div class="ag-lbl">この局の点数移動</div>
       <div id="hdmScores" class="ag-result" style="font-size:12px;line-height:1.8;margin-bottom:14px;padding:10px 12px"></div>
       <div style="display:flex;flex-direction:column;gap:8px">
-        <button class="ag-apply" id="hdmEditBtn" style="background:#0284c7;width:100%;padding:11px">修正して反映</button>
+        <button class="ag-apply" id="hdmEditBtn" style="background:#0284c7;width:100%;padding:11px">修正反映</button>
         <button class="ag-cancel" id="hdmRewindBtn" style="color:#f87171;border-color:rgba(239,68,68,0.4);width:100%;padding:10px">この局の直前まで巻き戻し</button>
         <button class="ag-cancel" id="hdmCloseBtn" style="width:100%;padding:10px">閉じる</button>
       </div>
@@ -3692,15 +3679,9 @@
     import {
       getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { firebaseConfig } from "/firebase-config.js";
 
-    const app = initializeApp({
-      apiKey: "AIzaSyBC0X3taGcEclIO8g7Lg7odIdTwaA6gnGY",
-      authDomain: "wakuda-tools.firebaseapp.com",
-      projectId: "wakuda-tools",
-      storageBucket: "wakuda-tools.firebasestorage.app",
-      messagingSenderId: "812175144918",
-      appId: "1:812175144918:web:e93ea5bec2fcad8810d677"
-    });
+    const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     const auth = getAuth(app);
     const provider = new GoogleAuthProvider();
@@ -4366,14 +4347,6 @@
     const ROUND_WINDS = ['東', '南', '西', '北'];
     const PERSONAL_COLORS = ['#fbbf24', '#4ade80', '#60a5fa', '#f87171'];
     const RULE_PRESET_KEY = 'mahjong_table_rule_presets_v1';
-    const FIREBASE_CONFIG = {
-      apiKey: "AIzaSyBC0X3taGcEclIO8g7Lg7odIdTwaA6gnGY",
-      authDomain: "wakuda-tools.firebaseapp.com",
-      projectId: "wakuda-tools",
-      storageBucket: "wakuda-tools.firebasestorage.app",
-      messagingSenderId: "812175144918",
-      appId: "1:812175144918:web:e93ea5bec2fcad8810d677"
-    };
     const ROOM_COLLECTION = 'mahjong_table_rooms';
     const ROOM_ID_KEY = 'mahjong_table_room_id_v1';
     let tableRoomId = cleanRoomId(pageParams.get('room')) || sessionStorage.getItem(ROOM_ID_KEY) || '';
@@ -4413,9 +4386,10 @@
       if (tableFbPromise) return tableFbPromise;
       tableFbPromise = Promise.all([
         import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
-        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
-      ]).then(([appMod, firestoreMod]) => {
-        const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(FIREBASE_CONFIG);
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js'),
+        import('/firebase-config.js')
+      ]).then(([appMod, firestoreMod, configMod]) => {
+        const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(configMod.firebaseConfig);
         return {
           db: firestoreMod.getFirestore(app),
           doc: firestoreMod.doc,
@@ -6551,7 +6525,7 @@
     document.getElementById('rulePresetSave').addEventListener('click', () => {
       const input = document.getElementById('rulePresetName');
       const name = input.value.trim();
-      if (!name) { alert('プリセット名を入力してください'); return; }
+      if (!name) { showToast('プリセット名を入力してください', 'error'); return; }
       const presets = readRulePresets();
       const next = { name, settings: currentRuleSettings(), savedAt: Date.now() };
       const idx = presets.findIndex(p => p.name === name);
@@ -8569,8 +8543,8 @@
     });
 
     document.getElementById('mwStep1Next').addEventListener('click', () => {
-      if (mwWinners.size === 0) { alert('和了者を選択してください'); return; }
-      if (mwLoser < 0) { alert('放銃者を選択してください'); return; }
+      if (mwWinners.size === 0) { showToast('和了者を選択してください', 'error'); return; }
+      if (mwLoser < 0) { showToast('放銃者を選択してください', 'error'); return; }
       mwSortedWinners = sortMwWinners(mwWinners, mwLoser);
       mwWinnerStep = 0;
       mwWinnerData = mwSortedWinners.map(() => ({ hanIdx: -1, fu: -1, score: 0 }));
@@ -8582,8 +8556,8 @@
 
     document.getElementById('mwPickerNext').addEventListener('click', () => {
       const def = HAN_DEFS[mwHanIdx];
-      if (!def) { alert('飜数を選択してください'); return; }
-      if (def.needsFu && mwFu < 0) { alert('符数を選択してください'); return; }
+      if (!def) { showToast('飜数を選択してください', 'error'); return; }
+      if (def.needsFu && mwFu < 0) { showToast('符数を選択してください', 'error'); return; }
       const winnerIdx = mwSortedWinners[mwWinnerStep];
       mwWinnerData[mwWinnerStep] = { hanIdx: mwHanIdx, fu: mwFu, score: calcMwRonScore(winnerIdx, mwHanIdx, mwFu) };
       if (mwWinnerStep < mwSortedWinners.length - 1) {

@@ -4,8 +4,8 @@
   --fc-ink: #152033;
   --fc-soft: #667085;
   --fc-line: #d9e1ec;
-  --fc-brand: #2563eb;
-  --fc-brand-dark: #1d4ed8;
+  --fc-brand: var(--brand, #0078d7);
+  --fc-brand-dark: var(--brand-dark, #005bb5);
   --fc-brand-soft: #eaf1ff;
   --fc-good: #0f8a5f;
   --fc-warn: #b42318;
@@ -1229,8 +1229,8 @@ textarea {
 }
 
 .inline-save-btn:hover {
-  background: var(--fc-brand-hover, #2563eb);
-  border-color: var(--fc-brand-hover, #2563eb);
+  background: var(--fc-brand-dark);
+  border-color: var(--fc-brand-dark);
 }
 
 .inline-cancel-btn {
@@ -1707,7 +1707,7 @@ textarea {
 
 .drill-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--fc-brand), #3b82f6);
+  background: linear-gradient(90deg, var(--fc-brand), #2b92e4);
   transition: width .22s ease;
 }
 

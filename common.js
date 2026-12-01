@@ -1,3 +1,50 @@
+// Google Analytics (本番ドメインのみ計測)
+(function initAnalytics() {
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = window.gtag || function(){ window.dataLayer.push(arguments); };
+  if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
+    if (!document.querySelector('script[src*="googletagmanager.com/gtag/js"]')) {
+      const gs = document.createElement('script');
+      gs.async = true;
+      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
+      document.head.appendChild(gs);
+      window.gtag('js', new Date());
+      window.gtag('config', 'G-5XPYDMQ921');
+    }
+  }
+})();
+
+// 共通トースト通知
+window.showToast = function showToast(message, type = 'info', duration = 3200) {
+  const text = String(message ?? '').trim();
+  if (!text) return;
+
+  let container = document.getElementById('site-toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'site-toast-container';
+    container.className = 'site-toast-container';
+    container.setAttribute('aria-live', 'polite');
+    (document.body || document.documentElement).appendChild(container);
+  }
+
+  const toast = document.createElement('div');
+  toast.className = `site-toast is-${type}`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  toast.textContent = text;
+  container.appendChild(toast);
+
+  requestAnimationFrame(() => toast.classList.add('is-visible'));
+
+  setTimeout(() => {
+    toast.classList.remove('is-visible');
+    setTimeout(() => {
+      toast.remove();
+      if (container.childElementCount === 0) container.remove();
+    }, 220);
+  }, duration);
+};
+
 function makeAutocomplete(input, getNames) {
   let panel = null, activeIdx = -1;
 
@@ -50,29 +97,45 @@ function makeAutocomplete(input, getNames) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  if (location.pathname === "/" || location.pathname === "/index.html") return;
-  if (location.pathname.startsWith("/fll2025")) return;
-  if (location.pathname.startsWith("/mahjong-table")) return;
-  if (document.querySelector('.back-fab')) return;
+  const path = location.pathname;
+  const isRoot = path === "/" || path === "/index.html";
+  const is404 = path === "/404.html" || document.title === "404 Not Found";
+  const isFullscreenApp =
+    path.startsWith("/jr-map") ||
+    path.startsWith("/mahjong-table") ||
+    path.startsWith("/timer");
 
-  const btn = document.createElement("button");
-  btn.className = "back-fab";
-  btn.setAttribute("aria-label", "前のページに戻る");
-  btn.innerHTML = `
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <path d="M15 18l-6-6 6-6"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"/>
-    </svg>
-  `;
-  btn.addEventListener("click", () => {
-    const parts = location.pathname.replace(/\/$/, "").split("/");
-    parts.pop();
-    location.href = parts.join("/") + "/" || "/";
-  });
+  if (!isRoot && !is404 && !path.startsWith("/mahjong-table") && !document.querySelector(".back-fab")) {
+    const btn = document.createElement("button");
+    btn.className = "back-fab";
+    btn.type = "button";
+    btn.setAttribute("aria-label", "前のページに戻る");
+    btn.innerHTML = `
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M15 18l-6-6 6-6"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+      </svg>
+    `;
+    btn.addEventListener("click", () => {
+      const parts = path.replace(/\/$/, "").split("/");
+      parts.pop();
+      location.href = parts.join("/") + "/" || "/";
+    });
 
-  document.body.appendChild(btn);
+    document.body.appendChild(btn);
+  }
+
+  if (!isRoot && !is404 && !isFullscreenApp) {
+    document.body.classList.add("has-site-footer");
+    if (!document.querySelector(".site-footer")) {
+      const footer = document.createElement("footer");
+      footer.className = "site-footer";
+      footer.innerHTML = `<p class="site-footer-copy">© 2026 Takato Wakuda</p>`;
+      document.body.appendChild(footer);
+    }
+  }
 });

@@ -4,27 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>クリップボード</title>
+  <title>クリップボード | Takato Wakuda</title>
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
-  <link rel="apple-touch-icon" href="/Wave.jpg">
-  <!-- Google tag (gtag.js) -->
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function(){dataLayer.push(arguments);};
-    if (location.hostname === 'takatowakuda.com' || location.hostname === 'www.takatowakuda.com') {
-      var gs = document.createElement('script');
-      gs.async = true;
-      gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-5XPYDMQ921';
-      document.head.appendChild(gs);
-      gtag('js', new Date());
-      gtag('config', 'G-5XPYDMQ921');
-    }
-  </script>
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="stylesheet" href="/common.css">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
+  <header class="page-header" id="app-header">
+    <span class="page-header-title">クリップボード</span>
+    <div class="page-header-auth" id="header-auth" style="display:none;">
+      <img id="user-avatar" class="user-avatar" src="" alt="">
+      <span id="user-name" class="user-name"></span>
+      <button id="logout-btn" class="logout-btn">ログアウト</button>
+    </div>
+  </header>
 
   <!-- ログイン前 -->
   <div id="login-screen" class="login-screen" style="display:none;">
@@ -51,14 +46,6 @@
 
   <!-- ログイン後 -->
   <div id="main-screen" class="main-screen" style="display:none;">
-    <header class="page-header" id="app-header">
-      <span class="page-header-title">📋 クリップボード</span>
-      <div class="page-header-auth">
-        <img id="user-avatar" class="user-avatar" src="" alt="">
-        <span id="user-name" class="user-name"></span>
-        <button id="logout-btn" class="logout-btn">ログアウト</button>
-      </div>
-    </header>
     <div class="room-bar">
       <div class="room-controls">
         <span id="room-label" class="room-label" style="display:none;" title="タップして変更"></span>

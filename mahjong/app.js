@@ -9,15 +9,7 @@ import {
   onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { initYakuTab } from "./yaku-app.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyBC0X3taGcEclIO8g7Lg7odIdTwaA6gnGY",
-  authDomain: "wakuda-tools.firebaseapp.com",
-  projectId: "wakuda-tools",
-  storageBucket: "wakuda-tools.firebasestorage.app",
-  messagingSenderId: "812175144918",
-  appId: "1:812175144918:web:e93ea5bec2fcad8810d677"
-};
+import { firebaseConfig } from "/firebase-config.js";
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
@@ -618,7 +610,7 @@ function renderPlayerHistory() {
         console.error('プレイヤー削除エラー:', err);
         playerHistory = previousHistory;
         renderPlayerHistory();
-        alert('プレイヤーを削除できませんでした。');
+        showToast('プレイヤーを削除できませんでした。', 'error');
       }
     });
   });
@@ -1375,7 +1367,7 @@ function renderMatches(allMatches) {
         openImagePreview(blob, fileName);
       } catch (err) {
         console.error('結果画像の作成エラー:', err);
-        alert('結果画像を作成できませんでした。');
+        showToast('結果画像を作成できませんでした。', 'error');
       } finally {
         btn.disabled = false;
         btn.innerHTML = originalHtml;
@@ -1481,7 +1473,7 @@ function buildEditRow(match, displayRow) {
       await savePlayerHistory();
     } catch (err) {
       console.error('保存エラー:', err);
-      alert('保存に失敗しました。');
+      showToast('保存に失敗しました。', 'error');
       saveBtn.disabled = false;
       saveBtn.textContent = '保存';
     }
