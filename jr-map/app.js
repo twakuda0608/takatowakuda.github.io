@@ -6898,7 +6898,7 @@
           }
         }
 
-        updateRouteModeUI('cheapest');
+        updateRouteModeUI('cheapest', { skipReturnAutoDetect: true });
         executeRouteSearch();
       });
     }
@@ -6951,11 +6951,6 @@
 
           if (destRow) destRow.style.display = 'none';
           if (swapRow) swapRow.style.display = 'none';
-
-          // 行きたい駅行が0行の場合は必ず1行追加
-          if (viaContainer && viaContainer.querySelectorAll('.route-input-row.via-row').length === 0) {
-            addViaStationRow();
-          }
         } else {
           // ON -> OFF: 着駅行を表示し、行きたい駅の最初を入力済み駅を着駅へ移動
           if (destRow) destRow.style.display = 'flex';
@@ -7870,21 +7865,24 @@
       ticketCard.classList.remove('is-hojyu');
     }
 
-    // きっぷ詳細カード側: サイズ・自動改札可否バッジ
+    // きっぷ詳細カード側: 例外時のみサイズ・発券区分バッジ表示
     const gateBadge = document.getElementById('ticket-gate-badge');
     if (gateBadge) {
       if (!fr.isAvailable) {
-        gateBadge.textContent = '発売不可 / 自動改札不可';
+        gateBadge.textContent = '発売不可';
         gateBadge.className = 'ticket-gate-badge gate-unavailable';
+        gateBadge.style.display = 'inline-block';
       } else if (!is120mm && isMarsIssuable) {
-        gateBadge.textContent = '85mm券 / 自動改札可';
-        gateBadge.className = 'ticket-gate-badge gate-auto';
+        gateBadge.textContent = '';
+        gateBadge.style.display = 'none';
       } else if (isMarsIssuable) {
-        gateBadge.textContent = '120mm券 / 有人改札';
+        gateBadge.textContent = '120mm券';
         gateBadge.className = 'ticket-gate-badge gate-manual';
+        gateBadge.style.display = 'inline-block';
       } else {
-        gateBadge.textContent = '出札補充券 / 有人改札';
+        gateBadge.textContent = '出札補充券';
         gateBadge.className = 'ticket-gate-badge gate-manual';
+        gateBadge.style.display = 'inline-block';
       }
     }
 
@@ -7899,34 +7897,31 @@
     const validityBadge = document.getElementById('route-validity-badge');
     if (validityBadge) {
       if (result.isOneWayTrip) {
-        validityBadge.textContent = result.isLoopRoute ? '一周一筆書き成立' : '一筆書き成立';
-        validityBadge.className = 'ticket-status-badge';
-        validityBadge.style.cursor = 'default';
+        validityBadge.textContent = '';
+        validityBadge.style.display = 'none';
         validityBadge.onclick = null;
-        validityBadge.title = '重複のない片道一筆書き経路です';
       } else {
-        validityBadge.textContent = '※1枚発券不可（重複あり）';
+        validityBadge.textContent = '※重複あり';
         validityBadge.className = 'ticket-status-badge badge-overlap';
+        validityBadge.style.display = 'inline-block';
         validityBadge.style.cursor = 'pointer';
-        validityBadge.title = 'クリックすると地図上の重複区間へズームします';
+        validityBadge.title = '重複区間へズーム';
         validityBadge.onclick = () => {
           focusDuplicateSections(result);
         };
       }
     }
 
-    // 9. きっぷ詳細・内訳カード
+    // 9. きっぷ詳細・内訳カード (経由線数は16超過時のみ表示)
     const marsCountBadge = document.getElementById('ticket-mars-count-badge');
     if (marsCountBadge) {
-      if (marsCount <= 12) {
-        marsCountBadge.textContent = `${marsCount} / 16 経路`;
-        marsCountBadge.className = 'mars-count-pill';
-      } else if (marsCount <= 16) {
-        marsCountBadge.textContent = `${marsCount} / 16 経路`;
-        marsCountBadge.className = 'mars-count-pill pill-warning';
-      } else {
-        marsCountBadge.textContent = `${marsCount} / 16 経路 (補充券)`;
+      if (marsCount > 16) {
+        marsCountBadge.textContent = `${marsCount}経路 (補充券)`;
         marsCountBadge.className = 'mars-count-pill pill-danger';
+        marsCountBadge.style.display = 'inline-block';
+      } else {
+        marsCountBadge.textContent = '';
+        marsCountBadge.style.display = 'none';
       }
     }
 
@@ -7972,33 +7967,19 @@
       compKmEl.textContent = compParts.length > 0 ? compParts.join(' / ') : '-';
     }
 
-    // 適用特例タグ群 (.rule-tag + tag-primary / tag-success / tag-accent)
+    // 適用特例タグ群 (券面や内訳で既に自明な情報は出さず、特例のみ簡潔に表示)
     const ruleTagsContainer = document.getElementById('rule-tags-container');
     if (ruleTagsContainer) {
       ruleTagsContainer.innerHTML = '';
       const tags = [];
-      if (fr.isSuburbanOnly) {
-        tags.push({ text: '大都市近郊区間完結（下車前途無効・当日限り）', cls: 'tag-accent' });
-      }
       if (fr.article69Applied) {
-        tags.push({ text: '旅規第69条（特定区間通過）運賃短縮適用', cls: 'tag-primary' });
+        tags.push({ text: '第69条短縮', cls: 'tag-primary' });
       }
       if (fr.article70Applied) {
-        tags.push({ text: '旅規第70条（東京付近特定区間）最短キロ計算', cls: 'tag-primary' });
-      }
-      if (fr.deptZoneApplied || fr.destZoneApplied) {
-        tags.push({ text: '特定都区市内・山手線内特例適用', cls: 'tag-success' });
+        tags.push({ text: '第70条短縮', cls: 'tag-primary' });
       }
       if (fr.hasBranchShortening) {
-        tags.push({ text: '特定分岐区間（区間外乗車）適用', cls: 'tag-primary' });
-      }
-      if (fr.localKm > 0 && (!fr.trunkKm || fr.trunkKm === 0)) {
-        tags.push({ text: '地方交通線単独運賃', cls: 'tag-accent' });
-      } else if (fr.localKm > 0 && fr.trunkKm > 0) {
-        tags.push({ text: '地方交通線換算キロ適用', cls: 'tag-accent' });
-      }
-      if (fr.isInterCompany) {
-        tags.push({ text: 'JR複数社跨ぎ', cls: 'tag-success' });
+        tags.push({ text: '特定分岐区間', cls: 'tag-primary' });
       }
 
       // 新在別線・完全別線・選択乗車バッジ (旅規第16条の2, 第157条)
@@ -8012,6 +7993,7 @@
         });
       }
 
+      ruleTagsContainer.style.display = tags.length > 0 ? 'flex' : 'none';
       tags.forEach(t => {
         const span = document.createElement('span');
         span.className = `rule-tag ${t.cls}`;
@@ -8680,7 +8662,7 @@
       const chkPrefer = document.getElementById('chk-cheapest-prefer-stopover');
       if (chkPrefer) chkPrefer.checked = ROUTE_STATE.cheapestPreferStopover;
 
-      updateRouteModeUI('cheapest');
+      updateRouteModeUI('cheapest', { skipReturnAutoDetect: true });
 
       // 行きたい駅の設定
       const viaContainer = document.getElementById('route-via-container');
@@ -8864,7 +8846,7 @@
         const chkStopover = document.getElementById('chk-cheapest-prefer-stopover');
         if (chkStopover) chkStopover.checked = true;
       }
-      updateRouteModeUI('cheapest');
+      updateRouteModeUI('cheapest', { skipReturnAutoDetect: true });
     } else if (mode === 'oneway') {
       updateRouteModeUI('oneway');
     } else {
@@ -9225,7 +9207,8 @@
     }
   }
 
-  function updateRouteModeUI(mode) {
+  function updateRouteModeUI(mode, opts = {}) {
+    const prevMode = ROUTE_STATE.searchMode;
     // 後方互換: 'shortest' / 'oneway' は 2モード体制の 'route' へ正規化
     if (mode === 'shortest') {
       ROUTE_STATE.requireOneWay = false;
@@ -9285,15 +9268,21 @@
       const overlapGuide = document.getElementById('route-overlap-guide');
       if (overlapGuide) overlapGuide.style.display = 'none';
 
+      // 経路検索から切替時、既に着駅が入っていて経由駅が空なら片道設定を維持して着駅を隠さない
+      if (!opts.skipReturnAutoDetect && prevMode !== 'cheapest') {
+        const hasDest = !!(destInput && (destInput.getAttribute('data-id') || destInput.value.trim()));
+        const hasVia = !!(viaContainer && Array.from(viaContainer.querySelectorAll('.route-via-input')).some(inp => inp.getAttribute('data-id') || inp.value.trim()));
+        if (hasDest && !hasVia && ROUTE_STATE.cheapestReturn) {
+          ROUTE_STATE.cheapestReturn = false;
+          const chkReturn = document.getElementById('chk-cheapest-return');
+          if (chkReturn) chkReturn.checked = false;
+        }
+      }
+
       const isReturn = ROUTE_STATE.cheapestReturn;
       if (destRow) destRow.style.display = isReturn ? 'none' : 'flex';
       if (swapRow) swapRow.style.display = isReturn ? 'none' : 'flex';
       if (destInput) destInput.placeholder = '着駅名（空欄なら最終訪問駅）';
-
-      // 行きたい駅が0個なら自動で1行追加
-      if (viaContainer && viaContainer.querySelectorAll('.route-input-row.via-row').length === 0) {
-        addViaStationRow();
-      }
     } else {
       if (singleOptsRow) singleOptsRow.style.display = 'flex';
       if (lblUseShinkansen) lblUseShinkansen.style.display = '';
@@ -9318,7 +9307,6 @@
     if (!container) return;
     const isCheapest = (ROUTE_STATE.searchMode === 'cheapest');
     const rows = container.querySelectorAll('.route-input-row.via-row');
-    const lockLastVia = (isCheapest && ROUTE_STATE.cheapestReturn && rows.length <= 1);
 
     rows.forEach((row, idx) => {
       const icon = row.querySelector('.via-icon');
@@ -9331,15 +9319,9 @@
       }
       const removeBtn = row.querySelector('.btn-remove-via');
       if (removeBtn) {
-        if (lockLastVia) {
-          removeBtn.disabled = true;
-          removeBtn.classList.add('is-disabled');
-          removeBtn.title = '周遊モードでは行きたい駅を1行以上指定してください';
-        } else {
-          removeBtn.disabled = false;
-          removeBtn.classList.remove('is-disabled');
-          removeBtn.title = 'この行を削除';
-        }
+        removeBtn.disabled = false;
+        removeBtn.classList.remove('is-disabled');
+        removeBtn.title = '削除';
       }
     });
   }
@@ -9825,24 +9807,22 @@
     }
 
     if (summaryTextEl) {
-      summaryTextEl.textContent = `分割購入で最大 -￥${splitRes.maxSavings.toLocaleString()} お得`;
+      summaryTextEl.textContent = `分割購入（最大 -￥${splitRes.maxSavings.toLocaleString()}）`;
     }
 
     if (tabsEl) {
       tabsEl.innerHTML = '';
 
-      // 先頭タブ: 通し（1枚）
+      // 先頭タブ: 1枚（通し）
       const throughTab = document.createElement('button');
       throughTab.type = 'button';
       throughTab.className = 'route-split-tab' + (targetSplitIdx === -1 ? ' active' : '');
       throughTab.setAttribute('data-split-idx', '-1');
       throughTab.innerHTML = `
         <div class="tab-badge-row">
-          <div class="route-split-tab-title">通し（1枚）</div>
-          <span class="badge-baseline">基準</span>
+          <div class="route-split-tab-title">1枚</div>
         </div>
         <div class="route-split-tab-fare">￥${splitRes.throughFare.toLocaleString()}</div>
-        <span class="tab-diff zero">±￥0</span>
       `;
       throughTab.addEventListener('click', () => selectRouteSplitOption(-1));
       tabsEl.appendChild(throughTab);
@@ -9913,11 +9893,6 @@
       ticketsListEl.innerHTML = '';
       ticketsListEl.style.display = 'flex';
 
-      const guideEl = document.createElement('div');
-      guideEl.className = 'cheapest-tickets-guide';
-      guideEl.textContent = '※各切符の色が地図上の路線カラーに対応（タップで券面を切替）';
-      ticketsListEl.appendChild(guideEl);
-
       splitPlan.tickets.forEach((t, tIdx) => {
         const card = document.createElement('div');
         card.className = 'cheapest-ticket-card route-split-ticket-card' + (tIdx === ticketIdx ? ' active' : '');
@@ -9931,21 +9906,20 @@
         const validText = (vDays === 1 || isSuburban) ? '当日限り' : `${vDays}日間`;
         const stopoverBadge = t.stopoverAllowed
           ? '<span class="cheapest-ticket-badge badge-stopover">途中下車可</span>'
-          : '<span class="cheapest-ticket-badge badge-no-stopover">途中下車不可</span>';
+          : '';
 
         card.innerHTML = `
           <div class="cheapest-ticket-card-header">
             <div class="cheapest-ticket-title-row">
-              <span class="cheapest-ticket-num" style="background:${ticketColor};">[乗車券${tIdx + 1}]</span>
+              <span class="cheapest-ticket-num" style="background:${ticketColor};">${tIdx + 1}</span>
               <span class="cheapest-ticket-stations">${t.deptName || ''} → ${t.destName || ''}</span>
               ${stopoverBadge}
             </div>
             <div class="cheapest-ticket-fare">￥${(t.fare || 0).toLocaleString()}</div>
           </div>
           <div class="cheapest-ticket-meta">
-            <span>営業キロ: <strong>${t.totalKm ? t.totalKm.toFixed(1) : 0} km</strong></span>
-            <span>有効期間: <strong>${validText}</strong></span>
-            ${t.routeResult && t.routeResult.marsString ? `<span>経由: <em>${t.routeResult.marsString}</em></span>` : ''}
+            <span>${t.totalKm ? t.totalKm.toFixed(1) : 0} km · ${validText}</span>
+            ${t.routeResult && t.routeResult.marsString ? `<span><em>${t.routeResult.marsString}</em></span>` : ''}
           </div>
         `;
 
@@ -10015,32 +9989,27 @@
     const baselineFare = optimizerResult.baselineFare || 0;
     const cheapestFare = optimizerResult.cheapestFare !== undefined ? optimizerResult.cheapestFare : Math.min(...plans.map(p => p.totalFare));
 
-    // 0. 基準運賃＆最安比較バー (#cheapest-baseline-bar)
+    // 0. 基準運賃比較バー (#cheapest-baseline-bar) ※安くなる場合または複数区間のみコンパクト表示
     const baselineBar = document.getElementById('cheapest-baseline-bar');
     if (baselineBar) {
       const bLegs = optimizerResult.baselineLegs || [];
-      const legsText = bLegs.map(l => `${l.fromName}→${l.toName} ￥${l.fare.toLocaleString()}`).join(' ＋ ');
       const isCheaper = (cheapestFare < baselineFare);
-      const bestIdx = plans.findIndex(p => p.isCheapest || p.totalFare === cheapestFare);
-      const planNumText = bestIdx !== -1 ? `第${bestIdx + 1}案` : '提案プラン';
-
-      let summaryLine = '';
-      if (isCheaper) {
-        const diff = baselineFare - cheapestFare;
-        summaryLine = `<div class="baseline-summary-row"><span class="badge-cheapest">最安</span> <span>${planNumText} ￥${cheapestFare.toLocaleString()}（通常より -￥${diff.toLocaleString()} お得）</span></div>`;
+      if (!isCheaper && bLegs.length <= 1) {
+        baselineBar.innerHTML = '';
+        baselineBar.style.display = 'none';
       } else {
-        summaryLine = `<div class="baseline-summary-row"><span class="badge-baseline">最安</span> <span>通常購入（途中下車なし）￥${baselineFare.toLocaleString()}（区間ごとに買うのが最安）</span></div>`;
+        const legsText = bLegs.length >= 2
+          ? bLegs.map(l => `${l.fromName}→${l.toName} ￥${l.fare.toLocaleString()}`).join(' ＋ ')
+          : '';
+        baselineBar.innerHTML = `
+          <div class="baseline-row-main">
+            <span class="baseline-title">通常購入</span>
+            <span class="baseline-fare">￥${baselineFare.toLocaleString()}</span>
+          </div>
+          ${legsText ? `<div class="baseline-legs-detail">${legsText}</div>` : ''}
+        `;
+        baselineBar.style.display = 'flex';
       }
-
-      baselineBar.innerHTML = `
-        <div class="baseline-row-main">
-          <span class="baseline-title">通常購入（途中下車なし）</span>
-          <span class="baseline-fare">￥${baselineFare.toLocaleString()}</span>
-        </div>
-        ${legsText ? `<div class="baseline-legs-detail">内訳：${legsText}</div>` : ''}
-        ${summaryLine}
-      `;
-      baselineBar.style.display = 'flex';
     }
 
     // 1. プラン切替タブ (#cheapest-plan-tabs) ※1案のみのときは非表示
@@ -10058,11 +10027,11 @@
           const diff = p.diffFromBaseline !== undefined ? p.diffFromBaseline : (p.totalFare - baselineFare);
           let diffHtml = '';
           if (diff < 0) {
-            diffHtml = `<span class="tab-diff negative">通常比 -￥${Math.abs(diff).toLocaleString()}</span>`;
+            diffHtml = `<span class="tab-diff negative">-￥${Math.abs(diff).toLocaleString()}</span>`;
           } else if (diff === 0) {
-            diffHtml = `<span class="tab-diff zero">通常と同額</span>`;
+            diffHtml = `<span class="tab-diff zero">±￥0</span>`;
           } else {
-            diffHtml = `<span class="tab-diff positive">通常比 +￥${diff.toLocaleString()}</span>`;
+            diffHtml = `<span class="tab-diff positive">+￥${diff.toLocaleString()}</span>`;
           }
           let badgeHtml = '';
           if (p.isCheapest || p.totalFare === cheapestFare) {
@@ -10073,7 +10042,7 @@
 
           btn.innerHTML = `
             <div class="tab-badge-row">
-              <div class="cheapest-plan-tab-title">第${idx + 1}案</div>
+              <div class="cheapest-plan-tab-title">案${idx + 1}</div>
               ${badgeHtml}
             </div>
             <div class="cheapest-plan-tab-fare">￥${p.totalFare.toLocaleString()}</div>
@@ -10097,38 +10066,44 @@
 
     const badgeEl = document.getElementById('cheapest-savings-badge');
     if (badgeEl) {
-      badgeEl.style.display = 'inline-flex';
       const diff = curPlan.diffFromBaseline !== undefined ? curPlan.diffFromBaseline : (curPlan.totalFare - baselineFare);
 
       if (diff < 0) {
+        badgeEl.style.display = 'inline-flex';
         badgeEl.className = 'cheapest-savings-badge has-savings';
-        badgeEl.textContent = `通常購入より -￥${Math.abs(diff).toLocaleString()} お得`;
-      } else if (diff === 0) {
-        badgeEl.className = curPlan.isStopoverFriendly ? 'cheapest-savings-badge stopover-upgrade' : 'cheapest-savings-badge no-savings';
-        badgeEl.textContent = curPlan.isStopoverFriendly ? '通常購入と同額（途中下車可）' : '通常購入と同額（±￥0）';
-      } else {
+        badgeEl.textContent = `-￥${Math.abs(diff).toLocaleString()}`;
+      } else if (diff === 0 && curPlan.isStopoverFriendly) {
+        badgeEl.style.display = 'inline-flex';
         badgeEl.className = 'cheapest-savings-badge stopover-upgrade';
-        badgeEl.textContent = `通常購入より +￥${diff.toLocaleString()}（途中下車可）`;
+        badgeEl.textContent = '途中下車可';
+      } else if (diff > 0) {
+        badgeEl.style.display = 'inline-flex';
+        badgeEl.className = 'cheapest-savings-badge stopover-upgrade';
+        badgeEl.textContent = `+￥${diff.toLocaleString()} 途中下車可`;
+      } else {
+        badgeEl.style.display = 'none';
+        badgeEl.textContent = '';
       }
     }
 
     const tagsContainer = document.getElementById('cheapest-tags-container');
     if (tagsContainer) {
       tagsContainer.innerHTML = '';
-      const tagsList = [...(curPlan.tags || curPlan.strategyTags || [])];
-      if (curPlan.isCheapest || curPlan.totalFare === cheapestFare) {
-        if (!tagsList.includes('最安値プラン')) {
-          tagsList.unshift('最安値プラン');
-        }
-      }
-      if (tagsList.length > 0) {
-        tagsList.forEach(t => {
-          const chip = document.createElement('span');
-          chip.className = 'cheapest-tag';
-          chip.textContent = t;
-          tagsContainer.appendChild(chip);
-        });
-      }
+      const rawTags = [...(curPlan.tags || curPlan.strategyTags || [])];
+      // 自明・冗長なラベルを除外し、特例・要点のみ表示
+      const filteredTags = rawTags.filter(t => {
+        if (!t) return false;
+        if (t === '最安値プラン' || t === '通常購入' || t === '区間ごと都度買い' || t === '一筆書き＋途中下車' || t === '分割購入') return false;
+        if (t.startsWith('最適分割（') || t.startsWith('途中下車不可（')) return false;
+        return true;
+      });
+      tagsContainer.style.display = filteredTags.length > 0 ? 'flex' : 'none';
+      filteredTags.forEach(t => {
+        const chip = document.createElement('span');
+        chip.className = 'cheapest-tag';
+        chip.textContent = t;
+        tagsContainer.appendChild(chip);
+      });
     }
 
     const expEl = document.getElementById('cheapest-summary-note');
@@ -10142,14 +10117,6 @@
     if (ticketsList) {
       ticketsList.innerHTML = '';
 
-      // 2枚以上の場合はガイド案内を表示
-      if (curPlan.tickets.length >= 2) {
-        const guideEl = document.createElement('div');
-        guideEl.className = 'cheapest-tickets-guide';
-        guideEl.textContent = '※各切符の色が地図上の路線カラーに対応（クリックで切符を切替）';
-        ticketsList.appendChild(guideEl);
-      }
-
       curPlan.tickets.forEach((t, tIdx) => {
         const card = document.createElement('div');
         card.className = 'cheapest-ticket-card' + (tIdx === ticketIdx ? ' active' : '');
@@ -10158,35 +10125,29 @@
         const ticketColor = CHEAPEST_TICKET_COLORS[tIdx % CHEAPEST_TICKET_COLORS.length];
         card.style.borderLeft = `4px solid ${ticketColor}`;
 
-        // 有効期間表示 (1または近郊区間完結は「当日限り」、2以上は「○日間」)
         const vDays = (t.validDays && t.validDays > 0) ? t.validDays : (t.routeResult?.fareRules?.validityDays || 1);
         const isSuburban = !!(t.routeResult?.fareRules?.isSuburbanOnly);
         const validText = (vDays === 1 || isSuburban) ? '当日限り' : `${vDays}日間`;
 
-        // バッジ生成
         const stopoverBadge = t.stopoverAllowed
           ? '<span class="cheapest-ticket-badge badge-stopover">途中下車可</span>'
-          : '<span class="cheapest-ticket-badge badge-no-stopover">途中下車不可</span>';
+          : '';
 
         const isRound = (t.quantity === 2 || t.role === 'branch-roundtrip' || t.role === 'round_trip' || (t.typeName && t.typeName.includes('往復')));
         const isExt = (t.role === 'extension' || (t.typeName && t.typeName.includes('延長')));
 
         let typeBadgeHtml = '';
         if (isRound) {
-          typeBadgeHtml = '<span class="cheapest-ticket-badge badge-roundtrip">往復（片道×2）</span>';
+          typeBadgeHtml = '<span class="cheapest-ticket-badge badge-roundtrip">往復×2</span>';
         } else if (isExt) {
-          typeBadgeHtml = '<span class="cheapest-ticket-badge badge-extension">延長乗車券</span>';
-        } else {
-          typeBadgeHtml = '<span class="cheapest-ticket-badge badge-oneway">片道乗車券</span>';
+          typeBadgeHtml = '<span class="cheapest-ticket-badge badge-extension">延長</span>';
         }
 
-        // 途中下車駅一覧
         let stopoverListHtml = '';
         if (t.stopoverStations && t.stopoverStations.length > 0) {
           stopoverListHtml = `<div class="cheapest-ticket-stopover-list">途中下車: ${t.stopoverStations.join('・')}</div>`;
         }
 
-        // 延長下車注記
         let extNoticeHtml = '';
         if (t.extensionDropStation) {
           extNoticeHtml = `<div class="cheapest-ticket-extension-notice">※${t.extensionDropStation}駅で下車・前途放棄</div>`;
@@ -10195,7 +10156,7 @@
         card.innerHTML = `
           <div class="cheapest-ticket-card-header">
             <div class="cheapest-ticket-title-row">
-              <span class="cheapest-ticket-num" style="background:${ticketColor};">[乗車券${tIdx + 1}]</span>
+              <span class="cheapest-ticket-num" style="background:${ticketColor};">${tIdx + 1}</span>
               <span class="cheapest-ticket-stations">${t.deptName || ''} → ${t.destName || ''}</span>
               ${typeBadgeHtml}
               ${stopoverBadge}
@@ -10203,15 +10164,15 @@
             <div class="cheapest-ticket-fare">￥${t.fare.toLocaleString()}</div>
           </div>
           <div class="cheapest-ticket-meta">
-            <span>営業キロ: <strong>${t.totalKm ? t.totalKm.toFixed(1) : 0} km</strong></span>
-            <span>有効期間: <strong>${validText}</strong></span>
-            ${t.routeResult && t.routeResult.marsString ? `<span>経由: <em>${t.routeResult.marsString}</em></span>` : ''}
+            <span>${t.totalKm ? t.totalKm.toFixed(1) : 0} km · ${validText}</span>
+            ${t.routeResult && t.routeResult.marsString ? `<span><em>${t.routeResult.marsString}</em></span>` : ''}
           </div>
+          ${(stopoverListHtml || extNoticeHtml || t.description) ? `
           <div class="cheapest-ticket-subinfo">
             ${stopoverListHtml}
             ${extNoticeHtml}
             ${t.description ? `<div class="cheapest-ticket-desc">${t.description}</div>` : ''}
-          </div>
+          </div>` : ''}
         `;
 
         card.addEventListener('click', () => {

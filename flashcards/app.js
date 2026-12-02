@@ -15,6 +15,36 @@ const provider = new GoogleAuthProvider();
 const STORAGE_KEY = "takato-flashcards-v1";
 const DRILL_STORAGE_KEY = "takato-flashcards-drill-v1";
 const DEFAULT_DECK_ID = "default";
+const MAX_UNDO_HISTORY = 20;
+const BTN_ICONS = {
+  check: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+  cancel: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+};
+const AI_FLASHCARD_PROMPT = `以下の【メモ書き】の内容を、暗記用の単語カードデータに変換して出力してください。
+
+# 出力形式（厳守）
+- 1カード1行の TSV（タブ区切り）形式で、そのままコピーできるコードブロック（\`\`\`tsv）で出力してください。
+- 各行は「表のテキスト[TAB]裏のテキスト」の2列構成にしてください。
+- ヘッダー行（front / back など）、連番、箇条書き記号、余計な解説は出力しないでください。
+- カードの表または裏の内部に改行やタブを含める場合は、そのセル全体をダブルクォート（"..."）で囲み、文中のダブルクォートは "" にエスケープしてください。
+
+# ハイライトのルール（最重要）
+- 強調・暗記したい核心語句は、半角イコール2つで挟んで ==語句== の形式でハイライトしてください。
+- Markdownの太字（**語句**）やHTMLタグ、全角の ＝＝ は使わず、必ず ==語句== のみに統一してください。
+- ハイライトは入れ子（==a ==b== c==）や空欄（====）にしないでください。
+- どこをハイライトするかの基準：
+  - 文全体や長いフレーズを丸ごと囲まないでください。
+  - 表：問題文の中で特に着目すべき条件・キーワード（1箇所まで、不要なら付けない）。
+  - 裏：解答の核心となる単語、数値、結論、混同しやすいポイントだけをピンポイントでハイライト（1カードあたり1〜3箇所）。
+
+# カード作成の方針
+- 1カードにつき1つの知識（1問1答）になるよう、必要に応じてメモを分割・整理してください。
+- 裏面は簡潔にまとめ、補足や具体例・覚え方を入れる場合はセル内改行を使って見やすく整理してください。
+
+【メモ書き】
+（ここにメモを貼り付け）`;
 
 let cards = [];
 let allCards = [];
@@ -39,8 +69,13 @@ let isDraggingCard = false;
 let isCardBusy = false;
 let flipTimer = null;
 let dragCardId = null;
-let currentUndo = null;
+let undoStack = [];
 let undoTimer = null;
+let isRunningUndo = false;
+let editingDeckId = null;
+let confirmDeleteDeckId = null;
+let listSearchQuery = "";
+let listFilterType = "all";
 
 // Drill (暗記モード) State
 let drillState = {
@@ -88,12 +123,14 @@ const els = {
   studyPanel: document.getElementById("study-panel"),
   deckList: document.getElementById("deck-list"),
   backToDecksBtn: document.getElementById("back-to-decks-btn"),
+  deckTitleRow: document.getElementById("deck-title-row"),
   deckTitle: document.getElementById("deck-title"),
+  studyDeckRenameBtn: document.getElementById("study-deck-rename-btn"),
+  studyDeckRenameCancelBtn: document.getElementById("study-deck-rename-cancel-btn"),
   deckForm: document.getElementById("deck-form"),
   deckNameInput: document.getElementById("deck-name-input"),
   deckRenameForm: document.getElementById("deck-rename-form"),
   deckRenameInput: document.getElementById("deck-rename-input"),
-  deleteDeckBtn: document.getElementById("delete-deck-btn"),
   deleteDeckFooterBtn: document.getElementById("delete-deck-footer-btn"),
   cardCount: document.getElementById("card-count"),
   knownCount: document.getElementById("known-count"),
@@ -134,6 +171,9 @@ const els = {
   termCustomInput: document.getElementById("term-custom-input"),
   cardCustomInput: document.getElementById("card-custom-input"),
   duplicateSkipCheckbox: document.getElementById("duplicate-skip-checkbox"),
+  listSearchInput: document.getElementById("list-search-input"),
+  listFilterSelect: document.getElementById("list-filter-select"),
+  listFilterCount: document.getElementById("list-filter-count"),
   cardList: document.getElementById("card-list"),
   editAddBtn: document.getElementById("edit-add-btn"),
   editAddPanel: document.getElementById("edit-add-panel"),
@@ -142,11 +182,26 @@ const els = {
   exportScope: document.getElementById("export-scope"),
   importFile: document.getElementById("import-file"),
   syncStatus: document.getElementById("sync-status"),
+  globalUndoBtn: document.getElementById("global-undo-btn"),
+  globalUndoHint: document.getElementById("global-undo-hint"),
   undoToast: document.getElementById("undo-toast"),
   undoMessage: document.getElementById("undo-message"),
   undoBtn: document.getElementById("undo-btn"),
   selectionHighlightPopover: document.getElementById("selection-highlight-popover"),
   popoverHighlightBtn: document.getElementById("popover-highlight-btn"),
+
+  // AI Prompt Elements
+  deckAiPromptCopyBtn: document.getElementById("deck-ai-prompt-copy-btn"),
+  deckAiPromptDetailBtn: document.getElementById("deck-ai-prompt-detail-btn"),
+  bulkAiPromptCopyBtn: document.getElementById("bulk-ai-prompt-copy-btn"),
+  bulkAiPromptDetailBtn: document.getElementById("bulk-ai-prompt-detail-btn"),
+  aiPromptModal: document.getElementById("ai-prompt-modal"),
+  aiPromptCloseBtn: document.getElementById("ai-prompt-close-btn"),
+  aiPromptCancelBtn: document.getElementById("ai-prompt-cancel-btn"),
+  aiPromptResetBtn: document.getElementById("ai-prompt-reset-btn"),
+  aiPromptCopyBtn: document.getElementById("ai-prompt-copy-btn"),
+  aiPromptTextarea: document.getElementById("ai-prompt-textarea"),
+  aiPromptFeedbackMsg: document.getElementById("ai-prompt-feedback-msg"),
 
   // Combine Decks Elements
   openCombineBtn: document.getElementById("open-combine-btn"),
@@ -253,7 +308,14 @@ els.logoutBtn?.addEventListener("click", () => signOut(auth));
 els.backToDecksBtn?.addEventListener("click", showDeckList);
 els.deckForm?.addEventListener("submit", createDeck);
 els.deckRenameForm?.addEventListener("submit", renameDeck);
-els.deleteDeckBtn?.addEventListener("click", deleteCurrentDeck);
+els.studyDeckRenameBtn?.addEventListener("click", openStudyDeckRename);
+els.studyDeckRenameCancelBtn?.addEventListener("click", closeStudyDeckRename);
+els.deckRenameInput?.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeStudyDeckRename();
+  }
+});
 els.deleteDeckFooterBtn?.addEventListener("click", deleteCurrentDeck);
 
 document.querySelectorAll(".mode-tab").forEach((tab) => {
@@ -317,8 +379,8 @@ document.getElementById("card-edit-delete-group")?.addEventListener("click", (ev
     const group = document.getElementById("card-edit-delete-group");
     if (group) {
       group.innerHTML = `
-        <button type="button" class="danger-btn" id="card-edit-confirm-delete-btn">本当に削除</button>
-        <button type="button" class="secondary-btn" id="card-edit-cancel-delete-btn">中止</button>
+        <button type="button" class="danger-btn" id="card-edit-confirm-delete-btn">${BTN_ICONS.trash}<span>本当に削除</span></button>
+        <button type="button" class="secondary-btn" id="card-edit-cancel-delete-btn">${BTN_ICONS.cancel}<span>中止</span></button>
       `;
     }
     return;
@@ -363,10 +425,35 @@ document.querySelectorAll("input[name='term-separator'], input[name='card-separa
   input.addEventListener("change", renderImportPreview);
 });
 els.editAddBtn?.addEventListener("click", toggleEditAddPanel);
+els.listSearchInput?.addEventListener("input", () => {
+  listSearchQuery = els.listSearchInput.value;
+  renderList();
+});
+els.listFilterSelect?.addEventListener("change", () => {
+  listFilterType = els.listFilterSelect.value;
+  renderList();
+});
 els.exportBtn?.addEventListener("click", () => openExportModal("current", true));
 els.openDeckExportBtn?.addEventListener("click", () => openExportModal("all", false));
 els.openCombineBtn?.addEventListener("click", () => openCombineModal());
 els.combineStudyBtn?.addEventListener("click", () => openCombineModal(currentDeckId));
+els.deckAiPromptCopyBtn?.addEventListener("click", () => copyAiPrompt(AI_FLASHCARD_PROMPT, false));
+els.deckAiPromptDetailBtn?.addEventListener("click", openAiPromptModal);
+els.bulkAiPromptCopyBtn?.addEventListener("click", () => copyAiPrompt(AI_FLASHCARD_PROMPT, false));
+els.bulkAiPromptDetailBtn?.addEventListener("click", openAiPromptModal);
+els.aiPromptCloseBtn?.addEventListener("click", closeAiPromptModal);
+els.aiPromptCancelBtn?.addEventListener("click", closeAiPromptModal);
+els.aiPromptResetBtn?.addEventListener("click", resetAiPromptTextarea);
+els.aiPromptCopyBtn?.addEventListener("click", () => copyAiPrompt(els.aiPromptTextarea?.value ?? AI_FLASHCARD_PROMPT, true));
+els.aiPromptModal?.addEventListener("click", (e) => {
+  if (e.target === els.aiPromptModal) closeAiPromptModal();
+});
+els.aiPromptTextarea?.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    copyAiPrompt(els.aiPromptTextarea.value, true);
+  }
+});
 els.combineCloseBtn?.addEventListener("click", closeCombineModal);
 els.combineCancelBtn?.addEventListener("click", closeCombineModal);
 els.combineForm?.addEventListener("submit", executeCombineDecks);
@@ -392,6 +479,7 @@ els.exportShareBtn?.addEventListener("click", shareExportCards);
 els.importFile?.addEventListener("change", importCards);
 document.addEventListener("keydown", handleKeyboard);
 els.undoBtn?.addEventListener("click", runUndo);
+els.globalUndoBtn?.addEventListener("click", runUndo);
 window.addEventListener("offline", () => setSyncStatus("reconnect"));
 els.popoverHighlightBtn?.addEventListener("click", applyHighlightToSelectedCardText);
 
@@ -522,6 +610,9 @@ onAuthStateChanged(auth, async (user) => {
     currentDeckId = DEFAULT_DECK_ID;
     currentView = "decks";
     studyOrder = [];
+    editingDeckId = null;
+    confirmDeleteDeckId = null;
+    clearUndo();
     showLogin();
     render();
   }
@@ -619,11 +710,18 @@ async function saveDeckSettings(uid = currentUser.uid) {
 
 async function switchDeck(deckId) {
   if (!decks.some((deck) => deck.id === deckId)) return;
+  editingDeckId = null;
+  confirmDeleteDeckId = null;
+  closeStudyDeckRename();
   currentDeckId = deckId;
   currentView = "study";
   currentIndex = 0;
   showingBack = false;
   studyOrder = [];
+  listSearchQuery = "";
+  listFilterType = "all";
+  if (els.listSearchInput) els.listSearchInput.value = "";
+  if (els.listFilterSelect) els.listFilterSelect.value = "all";
   drillState.view = "start";
   render();
   await saveDeckSettings();
@@ -631,14 +729,34 @@ async function switchDeck(deckId) {
 
 function showDeckList() {
   closeEditAddPanel();
+  closeStudyDeckRename();
+  editingDeckId = null;
+  confirmDeleteDeckId = null;
   currentView = "decks";
   render();
+}
+
+function openStudyDeckRename() {
+  const currentDeck = decks.find((deck) => deck.id === currentDeckId) || decks[0];
+  if (!currentDeck || !els.deckTitleRow || !els.deckRenameForm || !els.deckRenameInput) return;
+  els.deckTitleRow.hidden = true;
+  els.deckRenameForm.hidden = false;
+  els.deckRenameInput.value = currentDeck.name;
+  els.deckRenameInput.focus();
+  els.deckRenameInput.select();
+}
+
+function closeStudyDeckRename() {
+  if (els.deckRenameForm) els.deckRenameForm.hidden = true;
+  if (els.deckTitleRow) els.deckTitleRow.hidden = false;
 }
 
 async function createDeck(event) {
   event.preventDefault();
   const name = els.deckNameInput.value.trim();
   if (!name) return;
+  const prevDeckId = currentDeckId;
+  const prevView = currentView;
   const id = `deck-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   decks.push({ id, name });
   currentDeckId = id;
@@ -647,17 +765,91 @@ async function createDeck(event) {
   els.deckNameInput.value = "";
   await saveDeckSettings();
   render();
+  showUndo(`カード集「${name}」を追加`, async () => {
+    const extraCards = allCards.filter((c) => c.deckId === id);
+    await commitBatchedOperations(extraCards.map((c) => (batch) => batch.delete(cardDoc(c.id))));
+    decks = decks.filter((item) => item.id !== id);
+    if (!decks.length) decks = [{ id: DEFAULT_DECK_ID, name: "マイカード" }];
+    currentDeckId = decks.some((d) => d.id === prevDeckId) ? prevDeckId : decks[0].id;
+    currentView = prevView;
+    clearDrillSession(id);
+    await saveDeckSettings();
+  });
+}
+
+async function renameDeckById(deckId, nextName, { withUndo = true } = {}) {
+  const name = String(nextName || "").trim();
+  if (!name) return false;
+  const deck = decks.find((item) => item.id === deckId);
+  if (!deck) return false;
+  if (deck.name === name) return true;
+  const prevName = deck.name;
+  deck.name = name;
+  await saveDeckSettings();
+  render();
+  if (withUndo) {
+    showUndo(`「${prevName}」→「${name}」に名前変更`, async () => {
+      await renameDeckById(deckId, prevName, { withUndo: false });
+    });
+  }
+  return true;
 }
 
 async function renameDeck(event) {
   event.preventDefault();
   const name = els.deckRenameInput.value.trim();
   if (!name) return;
-  const deck = decks.find((item) => item.id === currentDeckId);
-  if (!deck) return;
-  deck.name = name;
-  await saveDeckSettings();
-  render();
+  const ok = await renameDeckById(currentDeckId, name);
+  if (ok) closeStudyDeckRename();
+}
+
+async function deleteDeckById(deckId) {
+  const deckIndex = decks.findIndex((item) => item.id === deckId);
+  if (deckIndex < 0) return;
+  const deck = decks[deckIndex];
+  if (decks.length <= 1) {
+    showToast("最後のカード集は削除できません", "error");
+    return;
+  }
+
+  const deletedDeck = { ...deck };
+  const prevDeckId = currentDeckId;
+  const prevView = currentView;
+  const deletedCards = allCards.filter((card) => card.deckId === deckId);
+  if (els.deleteDeckFooterBtn) els.deleteDeckFooterBtn.disabled = true;
+  try {
+    await commitBatchedOperations(deletedCards.map((card) => (batch) => batch.delete(cardDoc(card.id))));
+    decks = decks.filter((item) => item.id !== deckId);
+    if (currentDeckId === deckId) {
+      currentDeckId = decks[0].id;
+    }
+    if (currentView === "study" && prevDeckId === deckId) {
+      currentView = "decks";
+    }
+    editingDeckId = null;
+    confirmDeleteDeckId = null;
+    currentIndex = 0;
+    studyOrder = [];
+    clearDrillSession(deletedDeck.id);
+    await saveDeckSettings();
+    showUndo(`カード集「${deletedDeck.name}」を削除`, async () => {
+      if (!decks.some((item) => item.id === deletedDeck.id)) {
+        const insertIndex = Math.min(deckIndex, decks.length);
+        decks.splice(insertIndex, 0, deletedDeck);
+      }
+      currentDeckId = prevDeckId;
+      currentView = prevView;
+      currentIndex = 0;
+      studyOrder = [];
+      await saveDeckSettings();
+      await commitBatchedOperations(deletedCards.map((card) => (batch) => batch.set(cardDoc(card.id), cardToDoc(card))));
+    });
+    render();
+  } catch {
+    showToast("削除に失敗しました", "error");
+  } finally {
+    if (els.deleteDeckFooterBtn) els.deleteDeckFooterBtn.disabled = false;
+  }
 }
 
 async function deleteCurrentDeck() {
@@ -668,40 +860,7 @@ async function deleteCurrentDeck() {
     return;
   }
   if (!confirm(`「${deck.name}」を削除しますか？`)) return;
-
-  const deletedDeck = { ...deck };
-  const deletedCards = allCards.filter((card) => card.deckId === currentDeckId);
-  if (els.deleteDeckBtn) els.deleteDeckBtn.disabled = true;
-  if (els.deleteDeckFooterBtn) els.deleteDeckFooterBtn.disabled = true;
-  try {
-    const batch = writeBatch(db);
-    deletedCards.forEach((card) => batch.delete(cardDoc(card.id)));
-    decks = decks.filter((item) => item.id !== currentDeckId);
-    currentDeckId = decks[0].id;
-    currentView = "decks";
-    currentIndex = 0;
-    studyOrder = [];
-    clearDrillSession(deletedDeck.id);
-    await saveDeckSettings();
-    await saveWithStatus(() => batch.commit());
-    showUndo("カード集を削除", async () => {
-      decks.push(deletedDeck);
-      currentDeckId = deletedDeck.id;
-      currentView = "study";
-      currentIndex = 0;
-      studyOrder = [];
-      await saveDeckSettings();
-      const restoreBatch = writeBatch(db);
-      deletedCards.forEach((card) => restoreBatch.set(cardDoc(card.id), cardToDoc(card)));
-      return restoreBatch.commit();
-    });
-    render();
-  } catch {
-    showToast("削除に失敗しました", "error");
-  } finally {
-    if (els.deleteDeckBtn) els.deleteDeckBtn.disabled = false;
-    if (els.deleteDeckFooterBtn) els.deleteDeckFooterBtn.disabled = false;
-  }
+  await deleteDeckById(currentDeckId);
 }
 
 async function migrateLocalCards(uid) {
@@ -790,24 +949,137 @@ async function saveWithStatus(task, { silent = false } = {}) {
   }
 }
 
+async function commitBatchedOperations(operations, { silent = false } = {}) {
+  if (!operations.length) return;
+  const CHUNK_SIZE = 400;
+  for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
+    const chunk = operations.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    chunk.forEach((op) => op(batch));
+    await saveWithStatus(() => batch.commit(), { silent });
+  }
+}
+
+function updateGlobalUndoUi() {
+  const latest = undoStack[undoStack.length - 1];
+  if (els.globalUndoBtn) {
+    els.globalUndoBtn.disabled = isRunningUndo || !latest;
+    els.globalUndoBtn.title = latest ? `取り消し: ${latest.message}` : "取り消せる操作はありません";
+  }
+  if (els.globalUndoHint) {
+    els.globalUndoHint.hidden = !latest;
+    els.globalUndoHint.textContent = latest ? `直前: ${latest.message}` : "";
+  }
+}
+
 function showUndo(message, undo) {
-  currentUndo = undo;
+  if (typeof undo === "function") {
+    undoStack.push({ message, undo });
+    if (undoStack.length > MAX_UNDO_HISTORY) {
+      undoStack.shift();
+    }
+  }
+  updateGlobalUndoUi();
   window.clearTimeout(undoTimer);
   els.undoMessage.textContent = message;
+  if (els.undoBtn) {
+    els.undoBtn.hidden = typeof undo !== "function";
+  }
   els.undoToast.hidden = false;
-  undoTimer = window.setTimeout(clearUndo, 9000);
+  undoTimer = window.setTimeout(hideUndoToast, 10000);
+}
+
+function hideUndoToast() {
+  window.clearTimeout(undoTimer);
+  if (els.undoToast) els.undoToast.hidden = true;
 }
 
 function clearUndo() {
-  currentUndo = null;
-  els.undoToast.hidden = true;
+  undoStack = [];
+  hideUndoToast();
+  updateGlobalUndoUi();
 }
 
 async function runUndo() {
-  if (!currentUndo) return;
-  const undo = currentUndo;
-  clearUndo();
-  await saveWithStatus(undo);
+  if (isRunningUndo || !undoStack.length) return;
+  const entry = undoStack.pop();
+  isRunningUndo = true;
+  hideUndoToast();
+  updateGlobalUndoUi();
+  try {
+    await saveWithStatus(entry.undo);
+    render();
+    showToast(`「${entry.message}」を取り消しました`, "info");
+  } catch {
+    undoStack.push(entry);
+    showToast("取り消しに失敗しました", "error");
+  } finally {
+    isRunningUndo = false;
+    updateGlobalUndoUi();
+  }
+}
+
+async function copyAiPrompt(text = AI_FLASHCARD_PROMPT, showModalFeedback = false) {
+  const content = String(text ?? "");
+  if (!content.trim()) return;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(content);
+    } else if (els.aiPromptTextarea && !els.aiPromptModal?.hidden) {
+      els.aiPromptTextarea.select();
+      document.execCommand("copy");
+    } else {
+      const temp = document.createElement("textarea");
+      temp.value = content;
+      temp.setAttribute("readonly", "");
+      temp.style.position = "fixed";
+      temp.style.opacity = "0";
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand("copy");
+      temp.remove();
+    }
+    showToast("AIプロンプトをコピーしました", "success");
+    if (showModalFeedback && els.aiPromptFeedbackMsg) {
+      els.aiPromptFeedbackMsg.textContent = "クリップボードにコピーしました";
+      window.setTimeout(() => {
+        if (els.aiPromptFeedbackMsg.textContent === "クリップボードにコピーしました") {
+          els.aiPromptFeedbackMsg.textContent = "";
+        }
+      }, 3000);
+    }
+  } catch {
+    showToast("コピーに失敗しました", "error");
+  }
+}
+
+function openAiPromptModal() {
+  if (!els.aiPromptModal || !els.aiPromptTextarea) return;
+  els.aiPromptTextarea.value = AI_FLASHCARD_PROMPT;
+  if (els.aiPromptFeedbackMsg) els.aiPromptFeedbackMsg.textContent = "";
+  els.aiPromptModal.hidden = false;
+  els.aiPromptTextarea.focus();
+  els.aiPromptTextarea.setSelectionRange(els.aiPromptTextarea.value.length, els.aiPromptTextarea.value.length);
+}
+
+function closeAiPromptModal() {
+  if (els.aiPromptModal) {
+    els.aiPromptModal.hidden = true;
+  }
+}
+
+function resetAiPromptTextarea() {
+  if (!els.aiPromptTextarea) return;
+  els.aiPromptTextarea.value = AI_FLASHCARD_PROMPT;
+  els.aiPromptTextarea.focus();
+  if (els.aiPromptFeedbackMsg) {
+    els.aiPromptFeedbackMsg.textContent = "初期状態に戻しました";
+    window.setTimeout(() => {
+      if (els.aiPromptFeedbackMsg.textContent === "初期状態に戻しました") {
+        els.aiPromptFeedbackMsg.textContent = "";
+      }
+    }, 2500);
+  }
 }
 
 function cardToDoc(card) {
@@ -850,6 +1122,7 @@ function render() {
   cards = getStudyCards();
   currentIndex = clampIndex(currentIndex);
   renderView();
+  updateGlobalUndoUi();
   renderDeckControls();
   renderDeckList();
   els.cardCount.textContent = cards.length;
@@ -893,7 +1166,9 @@ function getStudyCards() {
 function renderDeckControls() {
   const currentDeck = decks.find((deck) => deck.id === currentDeckId) || decks[0];
   els.deckTitle.textContent = currentDeck?.name || "単語カード";
-  els.deckRenameInput.value = currentDeck?.name || "";
+  if (els.deckRenameForm?.hidden) {
+    els.deckRenameInput.value = currentDeck?.name || "";
+  }
 }
 
 function renderView() {
@@ -908,22 +1183,127 @@ function renderDeckList() {
     return;
   }
 
+  const canDeleteDeck = decks.length > 1;
+
   els.deckList.innerHTML = decks.map((deck) => {
     const deckCards = allCards.filter((card) => card.deckId === deck.id);
     const known = deckCards.filter((card) => card.known).length;
     const rate = deckCards.length ? Math.round(known / deckCards.length * 100) : 0;
     const duplicateCount = countDeckDuplicates(deck.id);
+    const isEditing = editingDeckId === deck.id;
+    const isConfirmDelete = confirmDeleteDeckId === deck.id;
+    const isCurrent = deck.id === currentDeckId;
+
     return `
-      <button type="button" class="deck-list-item" data-deck-id="${escapeHtml(deck.id)}">
-        <span class="deck-list-name">${escapeHtml(deck.name)}</span>
-        <span class="deck-list-meta">${deckCards.length}枚 / ${known}暗記 / ${rate}%</span>
-        ${duplicateCount ? `<span class="deck-list-warning">重複 ${duplicateCount}</span>` : ""}
-      </button>
+      <div class="deck-list-item${isCurrent ? " is-current-deck" : ""}${isEditing ? " editing-inline" : ""}" data-deck-id="${escapeAttr(deck.id)}">
+        <button type="button" class="deck-list-open-btn" data-deck-action="open" data-deck-id="${escapeAttr(deck.id)}">
+          <div class="deck-list-top-row">
+            <span class="deck-list-name">${escapeHtml(deck.name)}</span>
+            ${duplicateCount ? `<span class="deck-list-warning">重複 ${duplicateCount}</span>` : ""}
+          </div>
+          <div class="deck-list-meta-row">
+            <span class="deck-list-meta">${deckCards.length}枚 / ${known}暗記 / ${rate}%</span>
+          </div>
+          <div class="deck-list-progress" aria-hidden="true">
+            <div class="deck-list-progress-bar" style="width: ${rate}%;"></div>
+          </div>
+        </button>
+        <div class="deck-list-actions">
+          ${isConfirmDelete ? `
+            <button type="button" class="mini-btn confirm-delete" data-deck-action="confirm-delete" data-deck-id="${escapeAttr(deck.id)}">${BTN_ICONS.trash}<span>本当に削除</span></button>
+            <button type="button" class="mini-btn cancel-delete" data-deck-action="cancel-delete" data-deck-id="${escapeAttr(deck.id)}">${BTN_ICONS.cancel}<span>中止</span></button>
+          ` : `
+            <button type="button" class="mini-btn" data-deck-action="rename" data-deck-id="${escapeAttr(deck.id)}">${BTN_ICONS.edit}<span>名前変更</span></button>
+            <button type="button" class="mini-btn delete" data-deck-action="delete" data-deck-id="${escapeAttr(deck.id)}"${canDeleteDeck ? "" : ' disabled title="最後のカード集は削除できません"'}>${BTN_ICONS.trash}<span>削除</span></button>
+          `}
+        </div>
+        <form class="deck-inline-rename-form" data-deck-id="${escapeAttr(deck.id)}">
+          <input type="text" name="deckName" maxlength="24" value="${escapeAttr(deck.name)}" placeholder="カード集名" aria-label="カード集名" required>
+          <button type="submit" class="mini-btn primary-btn inline-save-btn">${BTN_ICONS.check}<span>保存</span></button>
+          <button type="button" class="mini-btn cancel-delete" data-deck-action="cancel-rename" data-deck-id="${escapeAttr(deck.id)}">${BTN_ICONS.cancel}<span>中止</span></button>
+        </form>
+      </div>
     `;
   }).join("");
 
-  els.deckList.querySelectorAll(".deck-list-item").forEach((button) => {
-    button.addEventListener("click", () => switchDeck(button.dataset.deckId));
+  els.deckList.onclick = async (event) => {
+    const button = event.target.closest("button[data-deck-action]");
+    if (!button || !els.deckList.contains(button)) return;
+    const action = button.dataset.deckAction;
+    const deckId = button.dataset.deckId;
+    if (!action || !deckId) return;
+
+    if (action === "open") {
+      await switchDeck(deckId);
+      return;
+    }
+
+    if (action === "rename") {
+      confirmDeleteDeckId = null;
+      editingDeckId = deckId;
+      renderDeckList();
+      const form = els.deckList.querySelector(`.deck-inline-rename-form[data-deck-id="${CSS.escape(deckId)}"]`);
+      const input = form?.elements?.deckName;
+      if (input) {
+        input.focus();
+        input.select();
+      }
+      return;
+    }
+
+    if (action === "cancel-rename") {
+      editingDeckId = null;
+      renderDeckList();
+      return;
+    }
+
+    if (action === "delete") {
+      if (decks.length <= 1) {
+        showToast("最後のカード集は削除できません", "error");
+        return;
+      }
+      editingDeckId = null;
+      confirmDeleteDeckId = deckId;
+      renderDeckList();
+      return;
+    }
+
+    if (action === "cancel-delete") {
+      confirmDeleteDeckId = null;
+      renderDeckList();
+      return;
+    }
+
+    if (action === "confirm-delete") {
+      button.disabled = true;
+      await deleteDeckById(deckId);
+      return;
+    }
+  };
+
+  els.deckList.querySelectorAll(".deck-inline-rename-form").forEach((form) => {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const deckId = form.dataset.deckId;
+      const nextName = form.elements.deckName.value.trim();
+      if (!deckId || !nextName) return;
+      const saveBtn = form.querySelector(".inline-save-btn");
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        editingDeckId = null;
+        await renameDeckById(deckId, nextName);
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+
+    form.elements.deckName?.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        editingDeckId = null;
+        renderDeckList();
+      }
+    });
   });
 }
 
@@ -1035,7 +1415,7 @@ function autoResizeTextarea(textarea) {
 function resetModalDeleteButton() {
   const group = document.getElementById("card-edit-delete-group");
   if (group) {
-    group.innerHTML = `<button type="button" class="danger-btn" id="card-edit-delete-btn">削除</button>`;
+    group.innerHTML = `<button type="button" class="danger-btn" id="card-edit-delete-btn">${BTN_ICONS.trash}<span>削除</span></button>`;
   }
 }
 
@@ -1083,6 +1463,10 @@ async function saveCardEdit(event) {
   const back = els.editModalBack.value.trim();
   if (!front || !back) return;
 
+  const prevFront = card.front;
+  const prevBack = card.back;
+  const changed = prevFront !== front || prevBack !== back;
+
   els.cardEditSaveBtn.disabled = true;
   try {
     card.front = front;
@@ -1103,6 +1487,20 @@ async function saveCardEdit(event) {
       back,
       updatedAt: serverTimestamp(),
     }));
+    if (changed) {
+      showUndo("カード編集", async () => {
+        const currentCard = allCards.find((item) => item.id === card.id);
+        if (currentCard) {
+          currentCard.front = prevFront;
+          currentCard.back = prevBack;
+        }
+        await updateDoc(cardDoc(card.id), {
+          front: prevFront,
+          back: prevBack,
+          updatedAt: serverTimestamp(),
+        });
+      });
+    }
   } catch {
     showToast("保存に失敗しました", "error");
   } finally {
@@ -1175,13 +1573,44 @@ function recordCardView(card) {
 
 function renderList() {
   const listCards = getOrderedDeckCards();
+  const duplicateMap = getDuplicateMap();
+  const queryText = listSearchQuery.trim().toLowerCase();
+  const filterType = listFilterType || "all";
+  const isFiltered = Boolean(queryText) || filterType !== "all";
+
+  const filteredCards = listCards.filter((card) => {
+    if (filterType === "unlearned" && card.known) return false;
+    if (filterType === "known" && !card.known) return false;
+    if (filterType === "weak") {
+      if (!card.drillAttempts || (card.drillSuccesses / card.drillAttempts) >= 0.8) return false;
+    }
+    if (filterType === "duplicate" && !duplicateMap.has(normalizeFront(card.front))) return false;
+
+    if (queryText) {
+      const frontPlain = stripHighlightSyntax(card.front).toLowerCase();
+      const backPlain = stripHighlightSyntax(card.back).toLowerCase();
+      if (!frontPlain.includes(queryText) && !backPlain.includes(queryText)) return false;
+    }
+    return true;
+  });
+
+  if (els.listFilterCount) {
+    els.listFilterCount.textContent = isFiltered
+      ? `${filteredCards.length} / ${listCards.length}件`
+      : `${listCards.length}枚`;
+  }
+
   if (!listCards.length) {
     els.cardList.innerHTML = `<div class="empty-message">カードがありません</div>`;
     return;
   }
 
-  const duplicateMap = getDuplicateMap();
-  els.cardList.innerHTML = listCards.map((card, index) => {
+  if (!filteredCards.length) {
+    els.cardList.innerHTML = `<div class="empty-message">該当するカードがありません</div>`;
+    return;
+  }
+
+  els.cardList.innerHTML = filteredCards.map((card, index) => {
     let rateBadge = "";
     if (card.drillAttempts && card.drillAttempts > 0) {
       const rate = Math.round((card.drillSuccesses / card.drillAttempts) * 100);
@@ -1192,8 +1621,6 @@ function renderList() {
       } else {
         rateBadge = `<span class="rate-badge rate-low">暗記率 ${rate}% (苦手)</span>`;
       }
-    } else {
-      rateBadge = `<span class="rate-badge rate-none">未学習</span>`;
     }
 
     const rateText = card.drillAttempts
@@ -1201,18 +1628,14 @@ function renderList() {
       : "未回答";
 
     return `
-      <div class="list-item reorder-enabled${duplicateMap.has(normalizeFront(card.front)) ? " duplicate-item" : ""}"
+      <div class="list-item${isFiltered ? "" : " reorder-enabled"}${duplicateMap.has(normalizeFront(card.front)) ? " duplicate-item" : ""}"
         data-id="${card.id}">
-        <span class="drag-handle" draggable="true" title="ドラッグして並び替え" aria-label="並び替え">&#8801;</span>
-        <div class="list-view-content list-word list-front">
-          ${formatCardText(card.front)}
-          ${duplicateMap.has(normalizeFront(card.front)) ? '<span class="duplicate-badge">重複</span>' : ''}
-          ${rateBadge}
-        </div>
+        ${isFiltered ? "" : '<span class="drag-handle" draggable="true" title="ドラッグして並び替え" aria-label="並び替え">&#8801;</span>'}
+        <div class="list-view-content list-front"><span class="list-word">${formatCardText(card.front)}</span>${duplicateMap.has(normalizeFront(card.front)) ? '<span class="duplicate-badge">重複</span>' : ''}${rateBadge}</div>
         <div class="list-view-content list-word list-back">${formatCardText(card.back)}</div>
         <div class="list-view-content mini-actions">
-          <button type="button" class="mini-btn" data-action="edit" data-index="${index}">編集</button>
-          <button type="button" class="mini-btn delete" data-action="delete" data-index="${index}">削除</button>
+          <button type="button" class="mini-btn" data-action="edit" data-index="${index}">${BTN_ICONS.edit}<span>編集</span></button>
+          <button type="button" class="mini-btn delete" data-action="delete" data-index="${index}">${BTN_ICONS.trash}<span>削除</span></button>
         </div>
         <form class="inline-edit-form" data-id="${card.id}">
           <label class="field inline-field">
@@ -1230,8 +1653,8 @@ function renderList() {
             <textarea name="back" rows="2" placeholder="裏">${escapeHtml(card.back)}</textarea>
           </label>
           <div class="inline-edit-actions">
-            <button type="submit" class="mini-btn primary-btn inline-save-btn" data-action="save">保存</button>
-            <button type="button" class="mini-btn cancel-btn inline-cancel-btn" data-action="cancel" data-index="${index}">中止</button>
+            <button type="submit" class="mini-btn primary-btn inline-save-btn" data-action="save">${BTN_ICONS.check}<span>保存</span></button>
+            <button type="button" class="mini-btn cancel-btn inline-cancel-btn" data-action="cancel" data-index="${index}">${BTN_ICONS.cancel}<span>中止</span></button>
           </div>
         </form>
         <div class="history-line">
@@ -1250,7 +1673,7 @@ function renderList() {
     const action = button.dataset.action;
     if (!action) return;
     const index = Number(button.dataset.index);
-    const card = listCards[index];
+    const card = filteredCards[index];
 
     if (action === "edit") {
       const row = button.closest(".list-item");
@@ -1283,8 +1706,8 @@ function renderList() {
       const miniActions = button.closest(".mini-actions");
       if (miniActions) {
         miniActions.innerHTML = `
-          <button type="button" class="mini-btn confirm-delete" data-action="confirm-delete" data-index="${index}">本当に削除</button>
-          <button type="button" class="mini-btn cancel-delete" data-action="cancel-delete" data-index="${index}">中止</button>
+          <button type="button" class="mini-btn confirm-delete" data-action="confirm-delete" data-index="${index}">${BTN_ICONS.trash}<span>本当に削除</span></button>
+          <button type="button" class="mini-btn cancel-delete" data-action="cancel-delete" data-index="${index}">${BTN_ICONS.cancel}<span>中止</span></button>
         `;
       }
       return;
@@ -1294,8 +1717,8 @@ function renderList() {
       const miniActions = button.closest(".mini-actions");
       if (miniActions) {
         miniActions.innerHTML = `
-          <button type="button" class="mini-btn" data-action="edit" data-index="${index}">編集</button>
-          <button type="button" class="mini-btn delete" data-action="delete" data-index="${index}">削除</button>
+          <button type="button" class="mini-btn" data-action="edit" data-index="${index}">${BTN_ICONS.edit}<span>編集</span></button>
+          <button type="button" class="mini-btn delete" data-action="delete" data-index="${index}">${BTN_ICONS.trash}<span>削除</span></button>
         `;
       }
       return;
@@ -1315,12 +1738,23 @@ function renderList() {
       const front = form.elements.front.value.trim();
       const back = form.elements.back.value.trim();
       if (!front || !back) return;
+      const targetCard = allCards.find((item) => item.id === form.dataset.id);
+      const prevFront = targetCard?.front;
+      const prevBack = targetCard?.back;
+      const changed = targetCard && (prevFront !== front || prevBack !== back);
       const btn = form.querySelector(".inline-save-btn") || form.querySelector("button[type='submit']");
       if (btn) btn.disabled = true;
       const row = form.closest(".list-item");
       try {
         await saveWithStatus(() => updateDoc(cardDoc(form.dataset.id), { front, back, updatedAt: serverTimestamp() }));
         row?.classList.remove("editing-inline");
+        if (changed) {
+          showUndo("カード編集", () => updateDoc(cardDoc(form.dataset.id), {
+            front: prevFront,
+            back: prevBack,
+            updatedAt: serverTimestamp(),
+          }));
+        }
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -1340,7 +1774,9 @@ function renderList() {
       }
     });
   });
-  setupListDrag();
+  if (!isFiltered) {
+    setupListDrag();
+  }
 }
 
 function setupListDrag() {
@@ -1418,20 +1854,17 @@ async function reorderCards(sourceId, targetId, position) {
   nextCards.splice(position === "after" ? targetIndex + 1 : targetIndex, 0, moved);
 
   const baseOrder = Date.now();
-  const batch = writeBatch(db);
-  nextCards.forEach((card, index) => {
+  const operations = nextCards.map((card, index) => (batch) => {
     batch.update(cardDoc(card.id), { order: baseOrder + index, updatedAt: serverTimestamp() });
   });
   cards = nextCards.map((card, index) => ({ ...card, order: baseOrder + index }));
   studyOrder = [];
   allCards = allCards.map((card) => cards.find((item) => item.id === card.id) || card);
   render();
-  await saveWithStatus(() => batch.commit());
-  showUndo("並び替え", () => {
-    const undoBatch = writeBatch(db);
-    previous.forEach((item) => undoBatch.update(cardDoc(item.id), { order: item.order, updatedAt: serverTimestamp() }));
-    return undoBatch.commit();
-  });
+  await commitBatchedOperations(operations);
+  showUndo("並び替え", () => commitBatchedOperations(
+    previous.map((item) => (batch) => batch.update(cardDoc(item.id), { order: item.order, updatedAt: serverTimestamp() }))
+  ));
 }
 
 function renderDuplicateWarning() {
@@ -1661,6 +2094,14 @@ function handleKeyboard(event) {
     }
   }
 
+  if (els.aiPromptModal && !els.aiPromptModal.hidden) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeAiPromptModal();
+    }
+    return;
+  }
+
   if (els.combineModal && !els.combineModal.hidden) {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -1687,7 +2128,27 @@ function handleKeyboard(event) {
 
   const active = document.activeElement;
   const typing = active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName);
-  if (typing || currentView !== "study") return;
+  if (typing) return;
+
+  if ((event.ctrlKey || event.metaKey) && (event.key === "z" || event.key === "Z")) {
+    if (currentView === "study" && mode === "cards" && cardSwipeHistory.length > 0) {
+      event.preventDefault();
+      undoCardSwipe();
+      return;
+    }
+    if (currentView === "study" && mode === "drill" && drillState.view === "play" && drillHistory.length > 0) {
+      event.preventDefault();
+      undoDrillAction();
+      return;
+    }
+    if (undoStack.length > 0) {
+      event.preventDefault();
+      runUndo();
+      return;
+    }
+  }
+
+  if (currentView !== "study") return;
 
   if (mode === "cards") {
     if (event.key === "ArrowLeft") {
@@ -1699,7 +2160,7 @@ function handleKeyboard(event) {
     } else if (event.key === " ") {
       event.preventDefault();
       if (cards.length) flipCard();
-    } else if (event.key === "z" || event.key === "Z" || ((event.ctrlKey || event.metaKey) && (event.key === "z" || event.key === "Z"))) {
+    } else if (event.key === "z" || event.key === "Z") {
       event.preventDefault();
       undoCardSwipe();
     } else if (event.key === "e" || event.key === "E") {
@@ -1716,7 +2177,7 @@ function handleKeyboard(event) {
     } else if (event.key === " ") {
       event.preventDefault();
       flipDrillCard();
-    } else if (event.key === "z" || event.key === "Z" || event.key === "Backspace" || ((event.ctrlKey || event.metaKey) && (event.key === "z" || event.key === "Z"))) {
+    } else if (event.key === "z" || event.key === "Z" || event.key === "Backspace") {
       event.preventDefault();
       undoDrillAction();
     } else if (event.key === "e" || event.key === "E") {
@@ -1786,11 +2247,15 @@ function toggleEditAddPanel() {
 }
 
 async function resetKnown() {
-  const batch = writeBatch(db);
-  cards.filter((card) => card.known).forEach((card) => {
-    batch.update(cardDoc(card.id), { known: false, updatedAt: serverTimestamp() });
-  });
-  await saveWithStatus(() => batch.commit());
+  const knownCards = cards.filter((card) => card.known);
+  if (!knownCards.length) return;
+  const resetIds = knownCards.map((card) => card.id);
+  await commitBatchedOperations(resetIds.map((id) => (batch) => {
+    batch.update(cardDoc(id), { known: false, updatedAt: serverTimestamp() });
+  }));
+  showUndo("暗記状態をリセット", () => commitBatchedOperations(resetIds.map((id) => (batch) => {
+    batch.update(cardDoc(id), { known: true, updatedAt: serverTimestamp() });
+  })));
 }
 
 async function addCard(event) {
@@ -1802,7 +2267,7 @@ async function addCard(event) {
   const btn = els.addForm.querySelector("button[type='submit']");
   btn.disabled = true;
   try {
-    await saveWithStatus(() => addDoc(cardCollection(), {
+    const docRef = await saveWithStatus(() => addDoc(cardCollection(), {
       front,
       back,
       known: false,
@@ -1813,6 +2278,7 @@ async function addCard(event) {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     }));
+    showUndo("カードを追加", () => deleteDoc(cardDoc(docRef.id)));
     els.addForm.reset();
     els.frontInput.style.height = "";
     els.backInput.style.height = "";
@@ -1830,24 +2296,25 @@ async function addBulkCards() {
   if (!nextCards.length) return;
   els.bulkAddBtn.disabled = true;
   try {
-    const batch = writeBatch(db);
     const baseOrder = Date.now();
     const createdIds = [];
-    nextCards.forEach((card, index) => {
+    const operations = nextCards.map((card, index) => {
       const ref = doc(cardCollection());
       createdIds.push(ref.id);
-      batch.set(ref, {
-        ...card,
-        deckId: currentDeckId,
-        order: baseOrder + index,
-        drillAttempts: 0,
-        drillSuccesses: 0,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      return (batch) => {
+        batch.set(ref, {
+          ...card,
+          deckId: currentDeckId,
+          order: baseOrder + index,
+          drillAttempts: 0,
+          drillSuccesses: 0,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      };
     });
-    await saveWithStatus(() => batch.commit());
-    showUndo("一括追加", () => deleteCardsByIds(createdIds));
+    await commitBatchedOperations(operations);
+    showUndo(`一括追加（${createdIds.length}枚）`, () => deleteCardsByIds(createdIds));
     els.bulkInput.value = "";
     renderImportPreview();
   } catch {
@@ -2132,13 +2599,18 @@ async function executeCombineDecks(event) {
       drillSuccesses: inheritProgress ? Number(card.drillSuccesses || 0) : 0,
     }));
 
+    const prevDecks = decks.map((d) => ({ ...d }));
+    const prevDeckId = currentDeckId;
+    const prevView = currentView;
     const cardsToDelete = !keepOriginals ? allCards.filter((c) => selectedIds.includes(c.deckId)) : [];
+    const createdCardIds = [];
 
     const operations = [];
 
     createdCards.forEach((card) => {
+      const ref = doc(cardCollection());
+      createdCardIds.push(ref.id);
       operations.push((batch) => {
-        const ref = doc(cardCollection());
         batch.set(ref, {
           ...card,
           createdAt: serverTimestamp(),
@@ -2153,13 +2625,7 @@ async function executeCombineDecks(event) {
       });
     });
 
-    const CHUNK_SIZE = 400;
-    for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
-      const chunk = operations.slice(i, i + CHUNK_SIZE);
-      const batch = writeBatch(db);
-      chunk.forEach((op) => op(batch));
-      await saveWithStatus(() => batch.commit());
-    }
+    await commitBatchedOperations(operations);
 
     if (!keepOriginals) {
       decks = decks.filter((d) => !selectedIds.includes(d.id));
@@ -2176,7 +2642,19 @@ async function executeCombineDecks(event) {
     closeCombineModal();
     render();
 
-    showUndo(`カード集「${name}」を作成しました（${createdCards.length}枚）`, null);
+    showUndo(`カード集「${name}」を作成（${createdCards.length}枚）`, async () => {
+      const undoOps = [
+        ...createdCardIds.map((id) => (batch) => batch.delete(cardDoc(id))),
+        ...cardsToDelete.map((card) => (batch) => batch.set(cardDoc(card.id), cardToDoc(card))),
+      ];
+      await commitBatchedOperations(undoOps);
+      decks = prevDecks.map((d) => ({ ...d }));
+      currentDeckId = prevDeckId;
+      currentView = prevView;
+      currentIndex = 0;
+      studyOrder = [];
+      await saveDeckSettings();
+    });
   } catch (err) {
     console.error(err);
     showToast("結合処理に失敗しました。", "error");
@@ -2493,24 +2971,25 @@ function importCards(event) {
       const nextCards = parseImportedCards(String(reader.result), file.name || "");
       if (!nextCards.length) return;
 
-      const batch = writeBatch(db);
       const baseOrder = Date.now();
       const createdIds = [];
-      nextCards.forEach((card, index) => {
+      const operations = nextCards.map((card, index) => {
         const ref = doc(cardCollection());
         createdIds.push(ref.id);
-        batch.set(ref, {
-          ...card,
-          deckId: currentDeckId,
-          order: baseOrder + index,
-          drillAttempts: card.drillAttempts || 0,
-          drillSuccesses: card.drillSuccesses || 0,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        return (batch) => {
+          batch.set(ref, {
+            ...card,
+            deckId: currentDeckId,
+            order: baseOrder + index,
+            drillAttempts: card.drillAttempts || 0,
+            drillSuccesses: card.drillSuccesses || 0,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        };
       });
-      await saveWithStatus(() => batch.commit());
-      showUndo("読み込み", () => deleteCardsByIds(createdIds));
+      await commitBatchedOperations(operations);
+      showUndo(`読み込み（${createdIds.length}枚）`, () => deleteCardsByIds(createdIds));
     } finally {
       event.target.value = "";
     }
@@ -2519,9 +2998,7 @@ function importCards(event) {
 }
 
 function deleteCardsByIds(ids) {
-  const batch = writeBatch(db);
-  ids.forEach((id) => batch.delete(cardDoc(id)));
-  return batch.commit();
+  return commitBatchedOperations(ids.map((id) => (batch) => batch.delete(cardDoc(id))));
 }
 
 function parseImportedCards(text, filename = "") {

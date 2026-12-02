@@ -274,7 +274,7 @@
           <div id="route-single-options-row" class="route-single-options-row">
             <label class="route-checkbox-label">
               <input type="checkbox" id="chk-require-oneway">
-              <span>一筆書き（重複なし）</span>
+              <span>重複なし</span>
             </label>
           </div>
 
@@ -282,15 +282,15 @@
           <div id="cheapest-options-row" class="cheapest-options-row" style="display: none;">
             <label class="route-checkbox-label">
               <input type="checkbox" id="chk-cheapest-return" checked>
-              <span>出発駅に戻る（周遊・往復）</span>
+              <span>出発駅に戻る</span>
             </label>
             <label class="route-checkbox-label">
               <input type="checkbox" id="chk-cheapest-auto-order" checked>
-              <span>訪問順おまかせ</span>
+              <span>順序おまかせ</span>
             </label>
             <label class="route-checkbox-label">
               <input type="checkbox" id="chk-cheapest-prefer-stopover">
-              <span>なるべく途中下車可能にする</span>
+              <span>途中下車優先</span>
             </label>
           </div>
 
@@ -385,34 +385,30 @@
             <div id="cheapest-summary-card" class="cheapest-summary-card">
               <div class="cheapest-fare-row">
                 <div class="cheapest-fare-main">
-                  <span class="cheapest-fare-label">合計運賃</span>
+                  <span class="cheapest-fare-label">合計</span>
                   <span id="cheapest-total-fare" class="cheapest-total-fare">￥0</span>
                 </div>
-                <div id="cheapest-savings-badge" class="cheapest-savings-badge">最安</div>
+                <div id="cheapest-savings-badge" class="cheapest-savings-badge"></div>
               </div>
-              <div id="cheapest-tags-container" class="cheapest-tags-container"></div>
+              <div id="cheapest-tags-container" class="cheapest-tags-container" style="display: none;"></div>
             </div>
 
-            <!-- 購入する乗車券リスト（切符カード群） -->
+            <!-- 乗車券リスト -->
             <div class="cheapest-tickets-section">
-              <div class="cheapest-tickets-header">
-                <span class="cheapest-tickets-title">購入する乗車券（タップで券面・路線を切替表示）</span>
-              </div>
               <div id="cheapest-tickets-list" class="cheapest-tickets-list"></div>
             </div>
           </div>
 
           <!-- 重複時ガイドバー（経路検索モードで重複区間発生時） -->
           <div id="route-overlap-guide" class="route-overlap-guide" style="display: none;">
-            <div class="overlap-guide-text">重複区間があるため1枚の片道乗車券では発券できません（金額は合算参考値）。</div>
-            <button type="button" id="btn-overlap-to-cheapest" class="btn-overlap-to-cheapest">最安きっぷで分割計算 →</button>
+            <div class="overlap-guide-text">重複あり（1枚発券不可）</div>
+            <button type="button" id="btn-overlap-to-cheapest" class="btn-overlap-to-cheapest">最安きっぷで計算 →</button>
           </div>
 
           <!-- 結果内分割提案パネル（経路検索モードで安くなる分割がある場合） -->
           <div id="route-split-panel" class="route-split-panel" style="display: none;">
             <div class="route-split-header">
-              <span id="route-split-summary-text" class="route-split-summary-text">分割購入でお得</span>
-              <span class="route-split-stopover-badge">途中下車不可（分割駅のみ下車可）</span>
+              <span id="route-split-summary-text" class="route-split-summary-text">分割購入</span>
             </div>
             <div id="route-split-tabs" class="route-split-tabs"></div>
             <div id="route-split-tickets-list" class="cheapest-tickets-list route-split-tickets-list" style="display: none;"></div>
@@ -512,9 +508,9 @@
             <!-- トップバー (ステータスバッジ群 + コピーボタン) -->
             <div class="summary-top-bar">
               <div class="summary-badge-group">
-                <span class="ticket-status-badge" id="route-validity-badge">一筆書き成立</span>
-                <span class="ticket-gate-badge" id="ticket-gate-badge">85mm券 / 自動改札可</span>
-                <span class="mars-count-pill" id="ticket-mars-count-badge">1 / 16 経路</span>
+                <span class="ticket-status-badge" id="route-validity-badge" style="display: none;"></span>
+                <span class="ticket-gate-badge" id="ticket-gate-badge" style="display: none;"></span>
+                <span class="mars-count-pill" id="ticket-mars-count-badge" style="display: none;"></span>
               </div>
               <div class="summary-action-group">
                 <button type="button" class="btn-copy-ticket" id="btn-copy-ticket" aria-label="券面テキストコピー">コピー</button>
@@ -543,11 +539,10 @@
               </div>
             </div>
             <!-- 適用特例タグ群 -->
-            <div class="rule-tags-container" id="rule-tags-container">
+            <div class="rule-tags-container" id="rule-tags-container" style="display: none;">
               <!-- 特例バッジ -->
             </div>
             <div id="ticket-kilo-warning" class="ticket-kilo-warning" style="display: none;"></div>
-            <p class="ticket-disclaimer">※ 非公式の運賃・経路シミュレーション（参考値）であり、実際のJR旅客営業規則・運賃と異なる場合があります。地図境界データ出典：国土地理院 地球地図日本</p>
           </div>
 
           <!-- 詳細区間リスト -->
@@ -582,9 +577,9 @@
       <div class="legend-item"><span class="legend-line shinkansen"></span> 新幹線</div>
       <div class="legend-item"><span class="legend-line local"></span> 在来線</div>
       <div class="legend-item"><span class="legend-line border-line"></span> 県境</div>
-      <div class="legend-credit">境界データ出典：国土地理院 地球地図日本<br>※ 非公式シミュレーション（参考値）</div>
+      <div class="legend-credit">出典：国土地理院（非公式参考値）</div>
     </div>
-    <div class="mobile-map-credit">出典：国土地理院 地球地図日本 / 非公式シミュレーション（参考値）</div>
+    <div class="mobile-map-credit">出典：国土地理院（非公式参考値）</div>
   </div>
 
   <!-- データ & ライブラリ読み込み -->

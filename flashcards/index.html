@@ -8,7 +8,7 @@
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="stylesheet" href="/common.css">
-  <link rel="stylesheet" href="style.css?v=20261006">
+  <link rel="stylesheet" href="style.css?v=20261202d">
 </head>
 <body>
 
@@ -34,7 +34,16 @@
   </div>
 
   <main class="app-shell" id="main-content" style="display:none;">
-    <div id="sync-status" class="sync-status" hidden></div>
+    <div class="app-utility-bar">
+      <div class="global-undo-wrap">
+        <button type="button" class="secondary-btn global-undo-btn" id="global-undo-btn" disabled title="直前の操作を取り消す">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          <span>取り消し</span>
+        </button>
+        <span class="global-undo-hint" id="global-undo-hint" hidden></span>
+      </div>
+      <div id="sync-status" class="sync-status" hidden></div>
+    </div>
     <section class="deck-list-panel" id="deck-list-panel">
       <div class="deck-bar">
         <div class="deck-title-block">
@@ -44,11 +53,24 @@
         <div class="deck-bar-actions">
           <form id="deck-form" class="deck-form">
             <input type="text" id="deck-name-input" maxlength="24" placeholder="カード集名">
-            <button type="submit" class="secondary-btn deck-add-btn">カード集追加</button>
+            <button type="submit" class="secondary-btn deck-add-btn">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>カード集追加</span>
+            </button>
           </form>
           <div class="deck-bar-extra-btns">
             <button type="button" class="secondary-btn" id="open-combine-btn">カード集結合</button>
             <button type="button" class="secondary-btn" id="open-deck-export-btn">書き出し・共有</button>
+            <div class="prompt-split-group" role="group" aria-label="AIプロンプト">
+              <button type="button" class="secondary-btn" id="deck-ai-prompt-copy-btn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>AIプロンプトコピー</span>
+              </button>
+              <button type="button" class="secondary-btn" id="deck-ai-prompt-detail-btn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>詳細</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -66,7 +88,24 @@
       <div class="deck-bar">
         <div class="deck-title-block">
           <p class="eyebrow">Deck</p>
-          <h1 id="deck-title">単語カード</h1>
+          <div class="deck-title-row" id="deck-title-row">
+            <h1 id="deck-title">単語カード</h1>
+            <button type="button" class="deck-title-edit-btn" id="study-deck-rename-btn" title="カード集名を変更" aria-label="名前変更">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              <span>名前変更</span>
+            </button>
+          </div>
+          <form class="deck-rename-form study-deck-rename-form" id="deck-rename-form" hidden>
+            <input type="text" id="deck-rename-input" maxlength="24" placeholder="カード集名" aria-label="カード集名">
+            <button type="submit" class="primary-btn compact-btn">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>保存</span>
+            </button>
+            <button type="button" class="secondary-btn compact-btn" id="study-deck-rename-cancel-btn">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <span>中止</span>
+            </button>
+          </form>
         </div>
         <div class="deck-stats" aria-label="学習状況">
           <span><strong id="card-count">0</strong>枚</span>
@@ -341,20 +380,6 @@
         </div>
 
         <div class="edit-add-panel" id="edit-add-panel" hidden>
-          <section class="add-box">
-            <div class="section-header compact">
-              <h2 class="section-title">カード集名</h2>
-              <span class="settings-note">名前変更</span>
-            </div>
-            <form class="deck-rename-form" id="deck-rename-form">
-              <input type="text" id="deck-rename-input" maxlength="24" placeholder="カード集名">
-              <button type="submit" class="secondary-btn">名前変更</button>
-            </form>
-            <div class="danger-zone">
-              <button type="button" class="danger-btn" id="delete-deck-btn">カード集削除</button>
-            </div>
-          </section>
-
           <div class="edit-add-grid">
             <section class="add-box">
               <div class="section-header compact">
@@ -396,9 +421,21 @@
           </div>
 
           <section class="add-box">
-            <div class="section-header compact">
-              <h2 class="section-title">データ貼り付け</h2>
-              <span class="settings-note">Excel / Docs</span>
+            <div class="section-header compact bulk-section-header">
+              <div class="bulk-section-title-wrap">
+                <h2 class="section-title">データ貼り付け</h2>
+                <span class="settings-note">Excel / Docs / AI</span>
+              </div>
+              <div class="bulk-prompt-actions">
+                <button type="button" class="mini-btn prompt-copy-mini-btn" id="bulk-ai-prompt-copy-btn">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>AIプロンプトコピー</span>
+                </button>
+                <button type="button" class="mini-btn" id="bulk-ai-prompt-detail-btn">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                  <span>詳細</span>
+                </button>
+              </div>
             </div>
             <textarea id="bulk-input" class="import-textarea" rows="7" placeholder="Word 1&#9;Definition 1&#10;Word 2&#9;Definition 2&#10;Word 3&#9;Definition 3"></textarea>
             <div class="import-options">
@@ -438,10 +475,24 @@
 
         <div class="list-divider"></div>
         <div id="duplicate-warning" class="duplicate-warning" hidden></div>
+        <div class="list-filter-bar" id="list-filter-bar">
+          <input type="search" id="list-search-input" class="list-search-input" placeholder="表・裏をキーワード検索" aria-label="カード検索">
+          <select id="list-filter-select" class="list-filter-select" aria-label="表示絞り込み">
+            <option value="all">すべて</option>
+            <option value="unlearned">未暗記のみ</option>
+            <option value="known">暗記済のみ</option>
+            <option value="weak">苦手（80%未満）</option>
+            <option value="duplicate">重複のみ</option>
+          </select>
+          <span class="list-filter-count" id="list-filter-count">0件</span>
+        </div>
         <div class="card-list" id="card-list"></div>
         <div class="list-footer-danger-zone">
           <span class="list-footer-danger-note">このカード集が不要になった場合</span>
-          <button type="button" class="danger-btn" id="delete-deck-footer-btn">カード集削除</button>
+          <button type="button" class="danger-btn" id="delete-deck-footer-btn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <span>カード集削除</span>
+          </button>
         </div>
       </section>
     </section>
@@ -597,6 +648,42 @@
     </div>
   </div>
 
+  <div id="ai-prompt-modal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-card-large">
+      <div class="modal-header">
+        <h2>AI変換プロンプト</h2>
+        <button type="button" class="modal-close-btn" id="ai-prompt-close-btn" aria-label="閉じる">&times;</button>
+      </div>
+      <p class="modal-desc">メモ書きを単語カード用のTSV形式・ハイライト記法（==語句==）に変換するプロンプトです。内容を編集してコピーできます（編集内容は保存されません）。</p>
+      <label class="field">
+        <div class="field-header">
+          <span>プロンプト本文</span>
+          <span class="settings-note">編集可・保存なし</span>
+        </div>
+        <textarea id="ai-prompt-textarea" class="ai-prompt-textarea" rows="13"></textarea>
+      </label>
+      <div class="modal-actions ai-prompt-modal-actions">
+        <div class="modal-delete-group">
+          <button type="button" class="secondary-btn" id="ai-prompt-reset-btn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            <span>初期化</span>
+          </button>
+          <span class="export-feedback-msg" id="ai-prompt-feedback-msg"></span>
+        </div>
+        <div class="modal-action-right">
+          <button type="button" class="secondary-btn" id="ai-prompt-cancel-btn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span>閉じる</span>
+          </button>
+          <button type="button" class="primary-btn" id="ai-prompt-copy-btn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>コピー</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="card-edit-modal" class="modal-backdrop" hidden>
     <div class="modal-card">
       <div class="modal-header">
@@ -620,11 +707,20 @@
         </label>
         <div class="modal-actions">
           <div id="card-edit-delete-group" class="modal-delete-group">
-            <button type="button" class="danger-btn" id="card-edit-delete-btn">削除</button>
+            <button type="button" class="danger-btn" id="card-edit-delete-btn">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              <span>削除</span>
+            </button>
           </div>
           <div class="modal-action-right">
-            <button type="button" class="secondary-btn" id="card-edit-cancel-btn">キャンセル</button>
-            <button type="submit" class="primary-btn" id="card-edit-save-btn">保存</button>
+            <button type="button" class="secondary-btn" id="card-edit-cancel-btn">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <span>キャンセル</span>
+            </button>
+            <button type="submit" class="primary-btn" id="card-edit-save-btn">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>保存</span>
+            </button>
           </div>
         </div>
       </form>
@@ -640,10 +736,13 @@
 
   <div id="undo-toast" class="undo-toast" hidden>
     <span id="undo-message"></span>
-    <button type="button" id="undo-btn">取り消し</button>
+    <button type="button" id="undo-btn">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+      <span>取り消し</span>
+    </button>
   </div>
 
-  <script type="module" src="app.js?v=20261006"></script>
+  <script type="module" src="app.js?v=20261202e"></script>
   <script src="/common.js"></script>
 </body>
 </html>
