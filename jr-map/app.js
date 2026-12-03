@@ -627,13 +627,43 @@
     return kanaToHepburnSafe(fallbackSource) || st.en || st.name || '';
   }
 
-  // 駅の優先度スコア・局所孤立度（過疎地域判定）の事前計算 (起動時に1回のみ高速実行)
+  // 駅の優先度スコア・局所密度（疎密）の事前計算 (起動時に1回のみ高速実行)
   // 地図ドラッグ時に毎回計算するのを廃止し、同じズーム度なら駅名表示が絶対にブレない決定論的仕様を実現
   function precomputeStationScores() {
     const stations = Object.values(STATIONS);
     if (!stations.length) return;
 
-    // 経緯度 0.5度グリッドによる最近傍駅距離（孤立度）の高速算出
+    // 路線の終端駅セットを構築
+    const terminalIds = new Set();
+    if (Array.isArray(LINES)) {
+      for (let i = 0; i < LINES.length; i++) {
+        const line = LINES[i];
+        if (line.stations && line.stations.length > 0) {
+          terminalIds.add(line.stations[0]);
+          terminalIds.add(line.stations[line.stations.length - 1]);
+        }
+        if (line.branches) {
+          for (let b = 0; b < line.branches.length; b++) {
+            const br = line.branches[b];
+            if (br && br.length > 0) {
+              terminalIds.add(br[0]);
+              terminalIds.add(br[br.length - 1]);
+            }
+          }
+        }
+      }
+    }
+
+    const DEG_TO_KM_LAT = 111.32;
+    const DEG_TO_RAD = Math.PI / 180;
+    function distKm(a, b) {
+      const meanLatRad = ((a.lat + b.lat) * 0.5) * DEG_TO_RAD;
+      const dx = (a.lng - b.lng) * DEG_TO_KM_LAT * Math.cos(meanLatRad);
+      const dy = (a.lat - b.lat) * DEG_TO_KM_LAT;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    // 経緯度 0.5度グリッドによる高速近傍探索（緯度cos補正付き実距離km）
     const grid = new Map();
     stations.forEach(st => {
       const gx = Math.floor(st.lng / 0.5);
@@ -646,7 +676,10 @@
     stations.forEach(st => {
       const gx = Math.floor(st.lng / 0.5);
       const gy = Math.floor(st.lat / 0.5);
-      let minDistSq = Infinity;
+      let within15Km = 0;
+      let within25Km = 0;
+      const nearDists = [];
+
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
           const cell = grid.get(`${gx + dx},${gy + dy}`);
@@ -654,39 +687,74 @@
           for (let i = 0; i < cell.length; i++) {
             const o = cell[i];
             if (o.id === st.id) continue;
-            const dSq = (st.lng - o.lng) ** 2 + (st.lat - o.lat) ** 2;
-            if (dSq < minDistSq) minDistSq = dSq;
+            const dKm = distKm(st, o);
+            if (dKm <= 15) within15Km++;
+            if (dKm <= 25) within25Km++;
+            nearDists.push(dKm);
           }
         }
       }
-      st._geoMinDist = Math.sqrt(minDistSq);
+
+      // 極端に孤立した駅（0.5度3x3グリッド内に3駅未満）は全駅から正確な3近傍距離を取得
+      if (nearDists.length < 3) {
+        nearDists.length = 0;
+        for (let i = 0; i < stations.length; i++) {
+          const o = stations[i];
+          if (o.id === st.id) continue;
+          nearDists.push(distKm(st, o));
+        }
+      }
+      nearDists.sort((a, b) => a - b);
+
+      const minDistKm = nearDists.length > 0 ? nearDists[0] : 999;
+      const k3Km = nearDists.length >= 3 ? nearDists[2] : (nearDists.length > 0 ? nearDists[nearDists.length - 1] : 999);
+
+      st._minDistKm = minDistKm;
+      st._k3Km = k3Km;
+      st._within15Km = within15Km;
+      st._within25Km = within25Km;
+      st._isTerminal = terminalIds.has(st.id);
+
+      const isMega = TIER1_MEGA_HUBS.has(st.id) || TIER1_STATION_NAMES.has(st.name);
+      const isTier2 = TIER2_MAJOR_HUBS.has(st.id) || TIER2_STATION_NAMES.has(st.name);
+      const isMajor = isMega || isTier2;
+      const isLocalHub = TIER3_LOCAL_HUBS.has(st.id);
+      const lineCount = st.lines ? st.lines.length : 1;
+      const isTransfer = lineCount >= 2;
 
       // 完全固定の基本優先度スコア
       let baseScore = 0;
-      const isMega = TIER1_MEGA_HUBS.has(st.id) || TIER1_STATION_NAMES.has(st.name);
-      const isMajor = TIER2_MAJOR_HUBS.has(st.id) || TIER2_STATION_NAMES.has(st.name);
-      const isLocal = TIER3_LOCAL_HUBS.has(st.id);
-
       if (isMega) {
         baseScore += 5000;
-      } else if (isMajor) {
+      } else if (isTier2) {
         baseScore += 3000;
-      } else if (isLocal) {
+      } else if (isLocalHub) {
         baseScore += 1800;
       } else if (st.hub) {
         baseScore += 1000;
       }
 
-      const lineCount = st.lines ? st.lines.length : 1;
-      baseScore += lineCount * 150;
+      baseScore += lineCount * 200;
+      if (isTransfer) baseScore += 350;
+      if (st._isTerminal) baseScore += 450;
 
-      // 孤立駅（過疎地域・北海道等で周囲に駅が密集していない孤立駅を優遇）
-      if (st._geoMinDist >= 0.20) {
-        baseScore += 1200; // ~22km以上
-      } else if (st._geoMinDist >= 0.10) {
-        baseScore += 800;  // ~11km以上
-      } else if (st._geoMinDist >= 0.05) {
-        baseScore += 400;  // ~5.5km以上
+      // 孤立度ボーナス（過疎地域・遠距離駅・3近傍が広い駅を優先）
+      if (minDistKm >= 20) {
+        baseScore += 1200;
+      } else if (minDistKm >= 10) {
+        baseScore += 800;
+      } else if (minDistKm >= 5) {
+        baseScore += 400;
+      } else if (minDistKm >= 3) {
+        baseScore += 150;
+      }
+
+      if (k3Km >= 12) {
+        baseScore += 450;
+      } else if (k3Km >= 7) {
+        baseScore += 250;
+      } else if (k3Km >= 4.5) {
+        baseScore += 100;
       }
 
       // 完全決定論的なタイブレーカー (駅IDハッシュ 0〜49.9)
@@ -696,8 +764,81 @@
       }
       baseScore += (hash % 50) * 0.1;
 
+      st._isMajorCached = isMajor;
       st._baseScore = baseScore;
     });
+
+    // 空間グリーディ間引きによる dotTier (1〜4) の決定論的割り当て
+    // Tier1/Tier2 を初期採用済み集合とし、優先度スコア降順で実距離間隔を満たす一般駅を段階的に採用
+    const ACC_CELL_DEG = 0.25;
+    const acceptedGrid = new Map();
+    function addAccepted(st) {
+      const gx = Math.floor(st.lng / ACC_CELL_DEG);
+      const gy = Math.floor(st.lat / ACC_CELL_DEG);
+      const key = `${gx},${gy}`;
+      if (!acceptedGrid.has(key)) acceptedGrid.set(key, []);
+      acceptedGrid.get(key).push(st);
+    }
+    function hasAcceptedWithin(st, minKm) {
+      const gx = Math.floor(st.lng / ACC_CELL_DEG);
+      const gy = Math.floor(st.lat / ACC_CELL_DEG);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const cell = acceptedGrid.get(`${gx + dx},${gy + dy}`);
+          if (!cell) continue;
+          for (let i = 0; i < cell.length; i++) {
+            if (distKm(st, cell[i]) < minKm) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    const localStations = [];
+    for (let i = 0; i < stations.length; i++) {
+      const st = stations[i];
+      if (st._isMajorCached) {
+        st._dotTier = 0;
+        addAccepted(st);
+      } else {
+        st._dotTier = 0;
+        localStations.push(st);
+      }
+    }
+
+    localStations.sort((a, b) => (b._baseScore - a._baseScore) || (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0)));
+
+    // dotTier 1: 広域ズーム用 (14km以上離隔、大都市超高密度中心部を除外)
+    for (let i = 0; i < localStations.length; i++) {
+      const st = localStations[i];
+      if (st._within15Km <= 35 && !hasAcceptedWithin(st, 14.0)) {
+        st._dotTier = 1;
+        addAccepted(st);
+      }
+    }
+    // dotTier 2: 地方・広域中ズーム用 (6.5km以上離隔、大都市中心部を除外)
+    for (let i = 0; i < localStations.length; i++) {
+      const st = localStations[i];
+      if (st._dotTier === 0 && st._within15Km <= 45 && !hasAcceptedWithin(st, 6.5)) {
+        st._dotTier = 2;
+        addAccepted(st);
+      }
+    }
+    // dotTier 3: 中ズーム用 (2.8km以上離隔)
+    for (let i = 0; i < localStations.length; i++) {
+      const st = localStations[i];
+      if (st._dotTier === 0 && !hasAcceptedWithin(st, 2.8)) {
+        st._dotTier = 3;
+        addAccepted(st);
+      }
+    }
+    // dotTier 4: 残りの全一般駅
+    for (let i = 0; i < localStations.length; i++) {
+      const st = localStations[i];
+      if (st._dotTier === 0) {
+        st._dotTier = 4;
+      }
+    }
   }
 
   // 地図インスタンスの初期化 (MapLibre GL JS - WebGL 連続ベクター描画)
@@ -740,12 +881,19 @@
     });
 
     map.on('load', () => {
-      // 駅◯コライダー用の完全透明 18x18px 画像を登録
+      // 主要駅◯コライダー用の完全透明 18x18px 画像を登録
       if (!map.hasImage('station-collider')) {
         const width = 18;
         const height = 18;
         const data = new Uint8Array(width * height * 4); // 全ピクセル RGBA: 0,0,0,0
         map.addImage('station-collider', { width, height, data });
+      }
+      // 一般駅◯コライダー用の完全透明 10x10px 画像を登録 (icon-padding: 1 で中心半径約 6px)
+      if (!map.hasImage('local-station-collider')) {
+        const width = 10;
+        const height = 10;
+        const data = new Uint8Array(width * height * 4);
+        map.addImage('local-station-collider', { width, height, data });
       }
       drawBorders();
       updateMapLayers();
@@ -761,18 +909,29 @@
     });
   }
 
+  const LOCAL_DOT_LAYER_IDS = [
+    'local-station-dots-t4',
+    'local-station-dots-t3',
+    'local-station-dots-t2',
+    'local-station-dots-t1'
+  ];
+  const LOCAL_LABEL_LAYER_IDS = [
+    'local-station-labels-t4',
+    'local-station-labels-t3',
+    'local-station-labels-t2',
+    'local-station-labels-t1'
+  ];
   const STATION_DOT_LAYERS = [
-    'local-station-dots',
+    ...LOCAL_DOT_LAYER_IDS,
     'major-tier2-dots',
     'major-mega-dots'
   ];
   const STATION_COLLIDER_LAYERS = [
-    'local-station-dot-colliders',
     'major-tier2-dot-colliders',
     'major-mega-dot-colliders'
   ];
   const STATION_LABEL_LAYERS = [
-    'local-station-labels',
+    ...LOCAL_LABEL_LAYER_IDS,
     'major-tier2-labels',
     'major-mega-labels'
   ];
@@ -3126,6 +3285,7 @@
       const isMajor = isMajorStation(st);
       const tier = isMega ? 1 : (isMajor ? 2 : 3);
       const score = (st._baseScore !== undefined) ? st._baseScore : (isMega ? 5000 : (isMajor ? 3000 : 100));
+      const dotTier = (st._dotTier !== undefined) ? st._dotTier : (isMajor ? 0 : 4);
 
       stationFeatures.push({
         type: "Feature",
@@ -3137,6 +3297,7 @@
           isMega: isMega,
           isMajor: isMajor,
           tier: tier,
+          dotTier: dotTier,
           score: score
         },
         geometry: {
@@ -3155,24 +3316,33 @@
         }
       });
 
-      // 1. 一般駅の◯ (zoom 10.2〜)
-      map.addLayer({
-        id: "local-station-dots",
-        type: "circle",
-        source: "stations-source",
-        minzoom: 10.2,
-        filter: ["!=", ["get", "isMajor"], true],
-        paint: {
-          "circle-color": "#ffffff",
-          "circle-stroke-color": "#64748b",
-          "circle-stroke-width": 1.4,
-          "circle-radius": [
-            "interpolate", ["linear"], ["zoom"],
-            10.2, 2.8,
-            12, 3.6,
-            15, 4.8
-          ]
-        }
+      const localTierConfigs = getLocalDotTierConfigs(false);
+
+      // 1. 一般駅の◯ (t4 → t3 → t2 → t1: 空間グリーディ段階表示)
+      localTierConfigs.forEach(cfg => {
+        map.addLayer({
+          id: cfg.dotLayerId,
+          type: "circle",
+          source: "stations-source",
+          minzoom: cfg.minZoom,
+          filter: ["all", ["!=", ["get", "isMajor"], true], ["==", ["get", "dotTier"], cfg.dotTier]],
+          paint: {
+            "circle-color": "#ffffff",
+            "circle-stroke-color": "#64748b",
+            "circle-stroke-width": [
+              "interpolate", ["linear"], ["zoom"],
+              7.2, 1.2,
+              12, 1.4
+            ],
+            "circle-radius": [
+              "interpolate", ["linear"], ["zoom"],
+              7.2, 2.2,
+              9.5, 2.7,
+              12, 3.6,
+              15, 4.8
+            ]
+          }
+        });
       });
 
       // 2. 主要拠点駅 (Tier2) の◯ (zoom 7.0〜)
@@ -3225,52 +3395,7 @@
         }
       });
 
-      // 4. 一般駅◯の衝突コライダー (zoom 10.2〜)
-      map.addLayer({
-        id: "local-station-dot-colliders",
-        type: "symbol",
-        source: "stations-source",
-        minzoom: 10.2,
-        filter: ["!=", ["get", "isMajor"], true],
-        layout: {
-          "icon-image": "station-collider",
-          "icon-allow-overlap": true,
-          "icon-ignore-placement": false,
-          "icon-padding": 5
-        }
-      });
-
-      // 5. 主要拠点駅◯の衝突コライダー (zoom 7.0〜)
-      map.addLayer({
-        id: "major-tier2-dot-colliders",
-        type: "symbol",
-        source: "stations-source",
-        minzoom: 7.0,
-        filter: ["all", ["==", ["get", "isMajor"], true], ["!=", ["get", "isMega"], true]],
-        layout: {
-          "icon-image": "station-collider",
-          "icon-allow-overlap": true,
-          "icon-ignore-placement": false,
-          "icon-padding": 6
-        }
-      });
-
-      // 6. メガハブ駅◯の衝突コライダー (zoom 4.0〜)
-      map.addLayer({
-        id: "major-mega-dot-colliders",
-        type: "symbol",
-        source: "stations-source",
-        minzoom: 4.0,
-        filter: ["==", ["get", "isMega"], true],
-        layout: {
-          "icon-image": "station-collider",
-          "icon-allow-overlap": true,
-          "icon-ignore-placement": false,
-          "icon-padding": 6
-        }
-      });
-
-      // 選択中駅の青塗りつぶし点レイヤー (駅◯直上・駅名ラベル直下)
+      // 4. 選択中駅の青塗りつぶし点レイヤー (駅◯直上・駅名ラベル直下)
       if (!map.getSource("selected-station-source")) {
         map.addSource("selected-station-source", {
           type: "geojson",
@@ -3298,45 +3423,86 @@
         });
       }
 
-      // 7. 一般駅の名前ラベル (zoom 11.8〜)
+      // 5. 一般駅の名前ラベル + 同一レイヤー内蔵◯コライダー (t4 → t3 → t2 → t1)
+      // 同一 symbol レイヤーに透明 10x10 コライダーを icon-allow-overlap: true で組み込むことで、
+      // 自駅のテキストは自己衝突せず、他駅の駅名が自駅の◯へ被るのを防止できる
+      localTierConfigs.forEach(cfg => {
+        map.addLayer({
+          id: cfg.labelLayerId,
+          type: "symbol",
+          source: "stations-source",
+          minzoom: cfg.minZoom,
+          filter: ["all", ["!=", ["get", "isMajor"], true], ["==", ["get", "dotTier"], cfg.dotTier]],
+          layout: {
+            "icon-image": "local-station-collider",
+            "icon-anchor": "center",
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": false,
+            "icon-optional": false,
+            "icon-padding": 1,
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": [
+              "interpolate", ["linear"], ["zoom"],
+              7.2, 11.0,
+              10.4, 11.4,
+              14, 12.5,
+              16, 13.5
+            ],
+            "text-anchor": "left",
+            "text-offset": ["literal", [0.85, 0]],
+            "text-justify": "left",
+            "symbol-sort-key": ["-", 1000000, ["get", "score"]],
+            "text-allow-overlap": false,
+            "text-ignore-placement": false,
+            "text-optional": true,
+            "text-padding": cfg.textPadding
+          },
+          paint: {
+            "text-color": "#1e293b",
+            "text-halo-color": "#ffffff",
+            "text-halo-width": 2.5,
+            "text-halo-blur": 0.5,
+            "text-opacity": [
+              "interpolate", ["linear"], ["zoom"],
+              cfg.minZoom, 0,
+              cfg.fadeEnd, 1.0
+            ]
+          }
+        });
+      });
+
+      // 6. 主要拠点駅◯の衝突コライダー (zoom 7.0〜)
       map.addLayer({
-        id: "local-station-labels",
+        id: "major-tier2-dot-colliders",
         type: "symbol",
         source: "stations-source",
-        minzoom: 11.8,
-        filter: ["!=", ["get", "isMajor"], true],
+        minzoom: 7.0,
+        filter: ["all", ["==", ["get", "isMajor"], true], ["!=", ["get", "isMega"], true]],
         layout: {
-          "text-field": ["get", "name"],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": [
-            "interpolate", ["linear"], ["zoom"],
-            11.8, 11.5,
-            14, 12.5,
-            16, 13.5
-          ],
-          "text-anchor": "left",
-          "text-offset": ["literal", [0.75, 0]],
-          "text-justify": "left",
-          "symbol-sort-key": ["-", 1000000, ["get", "score"]],
-          "text-allow-overlap": false,
-          "text-ignore-placement": false,
-          "text-optional": true,
-          "text-padding": 6
-        },
-        paint: {
-          "text-color": "#1e293b",
-          "text-halo-color": "#ffffff",
-          "text-halo-width": 2.5,
-          "text-halo-blur": 0.5,
-          "text-opacity": [
-            "interpolate", ["linear"], ["zoom"],
-            11.8, 0,
-            12.1, 1.0
-          ]
+          "icon-image": "station-collider",
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": false,
+          "icon-padding": 6
         }
       });
 
-      // 8. 主要拠点駅 (Tier2) の名前ラベル (zoom 7.0〜)
+      // 8. メガハブ駅◯の衝突コライダー (zoom 4.0〜)
+      map.addLayer({
+        id: "major-mega-dot-colliders",
+        type: "symbol",
+        source: "stations-source",
+        minzoom: 4.0,
+        filter: ["==", ["get", "isMega"], true],
+        layout: {
+          "icon-image": "station-collider",
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": false,
+          "icon-padding": 6
+        }
+      });
+
+      // 9. 主要拠点駅 (Tier2) の名前ラベル (zoom 7.0〜)
       map.addLayer({
         id: "major-tier2-labels",
         type: "symbol",
@@ -3767,6 +3933,27 @@
   // =======================================================
   // ヘルパー: レイヤーのレスポンシブ minzoom & プロパティ制御
   // =======================================================
+  function getLocalDotTierConfigs(isMobile) {
+    // 背面 → 前面の描画・衝突順 (t4 → t3 → t2 → t1)
+    const specs = [
+      { dotTier: 4, pcMin: 10.4, mobMin: 9.0, textPadding: 6 },
+      { dotTier: 3, pcMin: 9.5,  mobMin: 8.2, textPadding: 8 },
+      { dotTier: 2, pcMin: 8.4,  mobMin: 7.2, textPadding: 9 },
+      { dotTier: 1, pcMin: 7.2,  mobMin: 6.0, textPadding: 11 }
+    ];
+    return specs.map(s => {
+      const minZoom = isMobile ? s.mobMin : s.pcMin;
+      return {
+        dotTier: s.dotTier,
+        minZoom,
+        fadeEnd: Number((minZoom + 0.25).toFixed(2)),
+        textPadding: s.textPadding,
+        dotLayerId: `local-station-dots-t${s.dotTier}`,
+        labelLayerId: `local-station-labels-t${s.dotTier}`
+      };
+    });
+  }
+
   let currentZoomIsMobile = null;
   function updateResponsiveLayerZooms(force = false) {
     if (!map) return;
@@ -3839,37 +4026,43 @@
       ]);
     }
 
-    // 4. 一般駅の◯
-    const localDotsMin = isMobile ? 8.6 : 10.2;
-    ['local-station-dots', 'local-station-dot-colliders'].forEach(id => {
-      if (map.getLayer(id)) map.setLayerZoomRange(id, localDotsMin, 24);
+    // 4. 一般駅の◯・駅名ラベル・コライダー (t1〜t4)
+    const baseZoom = isMobile ? 6.0 : 7.2;
+    const midZoom = isMobile ? 8.2 : 9.5;
+    const fullZoom = isMobile ? 9.0 : 10.4;
+    getLocalDotTierConfigs(isMobile).forEach(cfg => {
+      [cfg.dotLayerId, cfg.labelLayerId].forEach(id => {
+        if (map.getLayer(id)) map.setLayerZoomRange(id, cfg.minZoom, 24);
+      });
+      if (map.getLayer(cfg.dotLayerId)) {
+        map.setPaintProperty(cfg.dotLayerId, 'circle-radius', [
+          'interpolate', ['linear'], ['zoom'],
+          baseZoom, isMobile ? 2.0 : 2.2,
+          midZoom, isMobile ? 2.5 : 2.7,
+          12, 3.6,
+          15, 4.8
+        ]);
+        map.setPaintProperty(cfg.dotLayerId, 'circle-stroke-width', [
+          'interpolate', ['linear'], ['zoom'],
+          baseZoom, 1.2,
+          12, 1.4
+        ]);
+      }
+      if (map.getLayer(cfg.labelLayerId)) {
+        map.setLayoutProperty(cfg.labelLayerId, 'text-size', [
+          'interpolate', ['linear'], ['zoom'],
+          baseZoom, 11.0,
+          fullZoom, 11.4,
+          14, 12.5,
+          16, 13.5
+        ]);
+        map.setPaintProperty(cfg.labelLayerId, 'text-opacity', [
+          'interpolate', ['linear'], ['zoom'],
+          cfg.minZoom, 0,
+          cfg.fadeEnd, 1.0
+        ]);
+      }
     });
-    if (map.getLayer('local-station-dots')) {
-      map.setPaintProperty('local-station-dots', 'circle-radius', [
-        'interpolate', ['linear'], ['zoom'],
-        localDotsMin, isMobile ? 2.6 : 2.8,
-        12, 3.6,
-        15, 4.8
-      ]);
-    }
-
-    // 5. 一般駅の名前ラベル
-    const localLabelsMin = isMobile ? 9.8 : 11.8;
-    const localFadeEnd = isMobile ? 10.2 : 12.1;
-    if (map.getLayer('local-station-labels')) {
-      map.setLayerZoomRange('local-station-labels', localLabelsMin, 24);
-      map.setLayoutProperty('local-station-labels', 'text-size', [
-        'interpolate', ['linear'], ['zoom'],
-        localLabelsMin, 11.5,
-        14, 12.5,
-        16, 13.5
-      ]);
-      map.setPaintProperty('local-station-labels', 'text-opacity', [
-        'interpolate', ['linear'], ['zoom'],
-        localLabelsMin, 0,
-        localFadeEnd, 1.0
-      ]);
-    }
   }
 
   // =======================================================
@@ -3894,14 +4087,10 @@
     }
 
     // 2. 駅名ラベルの文字色強調
-    const defaultColors = {
-      'local-station-labels': '#1e293b',
-      'major-tier2-labels': '#0f172a',
-      'major-mega-labels': '#0f172a'
-    };
-    ['major-mega-labels', 'major-tier2-labels', 'local-station-labels'].forEach(layerId => {
+    STATION_LABEL_LAYERS.forEach(layerId => {
       if (!map.getLayer(layerId)) return;
-      const defColor = defaultColors[layerId] || '#0f172a';
+      const isMajorLayer = (layerId === 'major-mega-labels' || layerId === 'major-tier2-labels');
+      const defColor = isMajorLayer ? '#0f172a' : '#1e293b';
       if (stId) {
         map.setPaintProperty(layerId, 'text-color', [
           'case',
@@ -4195,6 +4384,11 @@
       });
       STATION_COLLIDER_LAYERS.forEach(id => {
         if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', stationVisibility);
+      });
+      LOCAL_LABEL_LAYER_IDS.forEach(id => {
+        if (map.getLayer(id)) {
+          map.setLayoutProperty(id, 'icon-ignore-placement', isDim);
+        }
       });
     } catch (e) {}
 
@@ -10685,6 +10879,11 @@
     [...STATION_DOT_LAYERS, ...STATION_COLLIDER_LAYERS].forEach(id => {
       if (map.getLayer(id)) {
         map.setLayoutProperty(id, 'visibility', 'visible');
+      }
+    });
+    LOCAL_LABEL_LAYER_IDS.forEach(id => {
+      if (map.getLayer(id)) {
+        map.setLayoutProperty(id, 'icon-ignore-placement', false);
       }
     });
   }
