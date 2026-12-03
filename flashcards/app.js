@@ -76,6 +76,14 @@ let editingDeckId = null;
 let confirmDeleteDeckId = null;
 let listSearchQuery = "";
 let listFilterType = "all";
+let listShowHistory = true;
+let isListSelectMode = false;
+let selectedCardIds = new Set();
+let bulkDeleteConfirming = false;
+let deckSearchQuery = "";
+let studyUnlearnedOnly = false;
+let clozeMode = false;
+let pendingFileImport = null;
 
 // Drill (暗記モード) State
 let drillState = {
@@ -121,6 +129,9 @@ const els = {
   userName: document.getElementById("user-name"),
   deckListPanel: document.getElementById("deck-list-panel"),
   studyPanel: document.getElementById("study-panel"),
+  deckGlobalSearchInput: document.getElementById("deck-global-search-input"),
+  deckGlobalSearchCount: document.getElementById("deck-global-search-count"),
+  globalSearchResults: document.getElementById("global-search-results"),
   deckList: document.getElementById("deck-list"),
   backToDecksBtn: document.getElementById("back-to-decks-btn"),
   deckTitleRow: document.getElementById("deck-title-row"),
@@ -138,6 +149,8 @@ const els = {
   knownRateBar: document.getElementById("known-rate-bar"),
   directionSelect: document.getElementById("direction-select"),
   studyOrderSelect: document.getElementById("study-order-select"),
+  studyUnlearnedCheckbox: document.getElementById("study-unlearned-checkbox"),
+  clozeModeCheckbox: document.getElementById("cloze-mode-checkbox"),
   progressText: document.getElementById("progress-text"),
   prevCard: document.getElementById("prev-card"),
   nextCard: document.getElementById("next-card"),
@@ -173,7 +186,17 @@ const els = {
   duplicateSkipCheckbox: document.getElementById("duplicate-skip-checkbox"),
   listSearchInput: document.getElementById("list-search-input"),
   listFilterSelect: document.getElementById("list-filter-select"),
+  listShowHistoryCheckbox: document.getElementById("list-show-history-checkbox"),
   listFilterCount: document.getElementById("list-filter-count"),
+  listSelectToggleBtn: document.getElementById("list-select-toggle-btn"),
+  bulkSelectionBar: document.getElementById("bulk-selection-bar"),
+  bulkSelectAllBtn: document.getElementById("bulk-select-all-btn"),
+  bulkClearAllBtn: document.getElementById("bulk-clear-all-btn"),
+  bulkSelectedCount: document.getElementById("bulk-selected-count"),
+  bulkTargetDeckSelect: document.getElementById("bulk-target-deck-select"),
+  bulkMoveBtn: document.getElementById("bulk-move-btn"),
+  bulkCopyBtn: document.getElementById("bulk-copy-btn"),
+  bulkDeleteBtn: document.getElementById("bulk-delete-btn"),
   cardList: document.getElementById("card-list"),
   editAddBtn: document.getElementById("edit-add-btn"),
   editAddPanel: document.getElementById("edit-add-panel"),
@@ -181,6 +204,12 @@ const els = {
   exportBtn: document.getElementById("export-btn"),
   exportScope: document.getElementById("export-scope"),
   importFile: document.getElementById("import-file"),
+  fileImportPreviewBox: document.getElementById("file-import-preview-box"),
+  fileImportFilename: document.getElementById("file-import-filename"),
+  fileImportSummary: document.getElementById("file-import-summary"),
+  fileImportPreviewList: document.getElementById("file-import-preview-list"),
+  fileImportCancelBtn: document.getElementById("file-import-cancel-btn"),
+  fileImportConfirmBtn: document.getElementById("file-import-confirm-btn"),
   syncStatus: document.getElementById("sync-status"),
   globalUndoBtn: document.getElementById("global-undo-btn"),
   globalUndoHint: document.getElementById("global-undo-hint"),
@@ -257,6 +286,8 @@ const els = {
   drillCatUnseen: document.getElementById("drill-cat-unseen"),
   drillDirectionSelect: document.getElementById("drill-direction-select"),
   drillSetSizeSelect: document.getElementById("drill-set-size-select"),
+  drillScopeSelect: document.getElementById("drill-scope-select"),
+  drillClozeCheckbox: document.getElementById("drill-cloze-checkbox"),
   drillResumeBox: document.getElementById("drill-resume-box"),
   drillResumeText: document.getElementById("drill-resume-text"),
   drillResumeBtn: document.getElementById("drill-resume-btn"),
@@ -306,6 +337,10 @@ els.loginBtn?.addEventListener("click", () => {
 });
 els.logoutBtn?.addEventListener("click", () => signOut(auth));
 els.backToDecksBtn?.addEventListener("click", showDeckList);
+els.deckGlobalSearchInput?.addEventListener("input", () => {
+  deckSearchQuery = els.deckGlobalSearchInput.value;
+  renderDeckList();
+});
 els.deckForm?.addEventListener("submit", createDeck);
 els.deckRenameForm?.addEventListener("submit", renameDeck);
 els.studyDeckRenameBtn?.addEventListener("click", openStudyDeckRename);
@@ -325,6 +360,12 @@ document.querySelectorAll(".mode-tab").forEach((tab) => {
 // Regular Flashcard Events
 els.flashcard?.addEventListener("click", (event) => {
   if (!cards.length) return;
+  const clozeTarget = event.target.closest(".card-highlight.is-cloze");
+  if (clozeTarget) {
+    event.stopPropagation();
+    clozeTarget.classList.toggle("is-revealed");
+    return;
+  }
   if (event.target.closest("#card-quick-edit-btn") || event.target.closest("#selection-highlight-popover")) return;
   if (!isSmartphone() && window.getSelection() && window.getSelection().toString().trim().length > 0) return;
   if (els.flashcard.dataset.dragged === "true") {
@@ -335,6 +376,13 @@ els.flashcard?.addEventListener("click", (event) => {
 });
 els.flashcard?.addEventListener("keydown", (event) => {
   if (event.target.closest("#card-quick-edit-btn")) return;
+  const clozeTarget = event.target.closest(".card-highlight.is-cloze");
+  if (clozeTarget && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    event.stopPropagation();
+    clozeTarget.classList.toggle("is-revealed");
+    return;
+  }
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
     if (cards.length) flipCard();
@@ -358,6 +406,18 @@ els.studyOrderSelect?.addEventListener("change", () => {
   currentIndex = 0;
   showingBack = false;
   render();
+});
+els.studyUnlearnedCheckbox?.addEventListener("change", () => {
+  studyUnlearnedOnly = els.studyUnlearnedCheckbox.checked;
+  currentIndex = 0;
+  showingBack = false;
+  render();
+});
+els.clozeModeCheckbox?.addEventListener("change", () => {
+  setClozeMode(els.clozeModeCheckbox.checked);
+});
+els.drillClozeCheckbox?.addEventListener("change", () => {
+  setClozeMode(els.drillClozeCheckbox.checked);
 });
 els.shuffleBtn?.addEventListener("click", shuffleCards);
 els.resetKnownBtn?.addEventListener("click", resetKnown);
@@ -418,19 +478,34 @@ els.bulkAddBtn?.addEventListener("click", addBulkCards);
 els.bulkInput?.addEventListener("input", renderImportPreview);
 els.termCustomInput?.addEventListener("input", renderImportPreview);
 els.cardCustomInput?.addEventListener("input", renderImportPreview);
-els.duplicateSkipCheckbox?.addEventListener("change", renderImportPreview);
+els.duplicateSkipCheckbox?.addEventListener("change", () => {
+  renderImportPreview();
+  renderFileImportPreview();
+});
 els.termCustomInput?.addEventListener("focus", () => selectCustomSeparator("term-separator"));
 els.cardCustomInput?.addEventListener("focus", () => selectCustomSeparator("card-separator"));
 document.querySelectorAll("input[name='term-separator'], input[name='card-separator']").forEach((input) => {
   input.addEventListener("change", renderImportPreview);
 });
 els.editAddBtn?.addEventListener("click", toggleEditAddPanel);
+els.listSelectToggleBtn?.addEventListener("click", toggleListSelectMode);
+els.bulkSelectAllBtn?.addEventListener("click", () => setAllListSelection(true));
+els.bulkClearAllBtn?.addEventListener("click", () => setAllListSelection(false));
+els.bulkMoveBtn?.addEventListener("click", bulkMoveSelectedCards);
+els.bulkCopyBtn?.addEventListener("click", bulkCopySelectedCards);
+els.bulkDeleteBtn?.addEventListener("click", bulkDeleteSelectedCards);
+els.fileImportCancelBtn?.addEventListener("click", clearFileImportPreview);
+els.fileImportConfirmBtn?.addEventListener("click", confirmFileImport);
 els.listSearchInput?.addEventListener("input", () => {
   listSearchQuery = els.listSearchInput.value;
   renderList();
 });
 els.listFilterSelect?.addEventListener("change", () => {
   listFilterType = els.listFilterSelect.value;
+  renderList();
+});
+els.listShowHistoryCheckbox?.addEventListener("change", () => {
+  listShowHistory = els.listShowHistoryCheckbox.checked;
   renderList();
 });
 els.exportBtn?.addEventListener("click", () => openExportModal("current", true));
@@ -575,6 +650,12 @@ els.drillCardQuickEditBtn?.addEventListener("click", (event) => {
 });
 
 els.drillFlashcard?.addEventListener("click", (event) => {
+  const clozeTarget = event.target.closest(".card-highlight.is-cloze");
+  if (clozeTarget) {
+    event.stopPropagation();
+    clozeTarget.classList.toggle("is-revealed");
+    return;
+  }
   if (event.target.closest("#drill-card-quick-edit-btn") || event.target.closest("#selection-highlight-popover")) return;
   if (!isSmartphone() && window.getSelection() && window.getSelection().toString().trim().length > 0) return;
   if (els.drillFlashcard.dataset.dragged === "true") {
@@ -585,6 +666,13 @@ els.drillFlashcard?.addEventListener("click", (event) => {
 });
 els.drillFlashcard?.addEventListener("keydown", (event) => {
   if (event.target.closest("#drill-card-quick-edit-btn")) return;
+  const clozeTarget = event.target.closest(".card-highlight.is-cloze");
+  if (clozeTarget && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    event.stopPropagation();
+    clozeTarget.classList.toggle("is-revealed");
+    return;
+  }
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
     flipDrillCard();
@@ -708,10 +796,15 @@ async function saveDeckSettings(uid = currentUser.uid) {
   }, { merge: true }));
 }
 
-async function switchDeck(deckId) {
+async function switchDeck(deckId, nextMode = null) {
   if (!decks.some((deck) => deck.id === deckId)) return;
   editingDeckId = null;
   confirmDeleteDeckId = null;
+  isListSelectMode = false;
+  selectedCardIds.clear();
+  bulkDeleteConfirming = false;
+  pendingFileImport = null;
+  clearFileImportPreview();
   closeStudyDeckRename();
   currentDeckId = deckId;
   currentView = "study";
@@ -723,6 +816,9 @@ async function switchDeck(deckId) {
   if (els.listSearchInput) els.listSearchInput.value = "";
   if (els.listFilterSelect) els.listFilterSelect.value = "all";
   drillState.view = "start";
+  if (nextMode) {
+    setMode(nextMode);
+  }
   render();
   await saveDeckSettings();
 }
@@ -730,10 +826,26 @@ async function switchDeck(deckId) {
 function showDeckList() {
   closeEditAddPanel();
   closeStudyDeckRename();
+  isListSelectMode = false;
+  selectedCardIds.clear();
+  bulkDeleteConfirming = false;
   editingDeckId = null;
   confirmDeleteDeckId = null;
   currentView = "decks";
   render();
+}
+
+async function moveDeck(deckId, delta, { withUndo = true } = {}) {
+  const index = decks.findIndex((item) => item.id === deckId);
+  const targetIndex = index + delta;
+  if (index < 0 || targetIndex < 0 || targetIndex >= decks.length) return;
+  const [moved] = decks.splice(index, 1);
+  decks.splice(targetIndex, 0, moved);
+  render();
+  await saveDeckSettings();
+  if (withUndo) {
+    showUndo("カード集の並び替え", () => moveDeck(deckId, -delta, { withUndo: false }));
+  }
 }
 
 function openStudyDeckRename() {
@@ -1118,16 +1230,27 @@ function setMode(nextMode) {
   }
 }
 
+function setClozeMode(enabled) {
+  clozeMode = Boolean(enabled);
+  if (els.clozeModeCheckbox) els.clozeModeCheckbox.checked = clozeMode;
+  if (els.drillClozeCheckbox) els.drillClozeCheckbox.checked = clozeMode;
+  renderCard();
+  if (mode === "drill" && drillState.view === "play") {
+    renderDrillPlay();
+  }
+}
+
 function render() {
+  const deckCards = getOrderedDeckCards();
   cards = getStudyCards();
   currentIndex = clampIndex(currentIndex);
   renderView();
   updateGlobalUndoUi();
   renderDeckControls();
   renderDeckList();
-  els.cardCount.textContent = cards.length;
-  els.knownCount.textContent = cards.filter((card) => card.known).length;
-  const knownRate = cards.length ? Math.round(cards.filter((card) => card.known).length / cards.length * 100) : 0;
+  els.cardCount.textContent = deckCards.length;
+  els.knownCount.textContent = deckCards.filter((card) => card.known).length;
+  const knownRate = deckCards.length ? Math.round(deckCards.filter((card) => card.known).length / deckCards.length * 100) : 0;
   els.knownRate.textContent = knownRate;
   els.knownRateBar.style.width = `${knownRate}%`;
   renderCard();
@@ -1139,7 +1262,9 @@ function render() {
 }
 
 function getStudyCards() {
-  const deckCards = allCards.filter((card) => card.deckId === currentDeckId);
+  const deckCards = studyUnlearnedOnly
+    ? allCards.filter((card) => card.deckId === currentDeckId && !card.known)
+    : allCards.filter((card) => card.deckId === currentDeckId);
   if (studyOrderMode === "weak") {
     return [...deckCards].sort((a, b) => {
       if (a.known !== b.known) return a.known ? 1 : -1;
@@ -1177,15 +1302,83 @@ function renderView() {
   els.studyPanel.style.display = showStudy ? "block" : "none";
 }
 
+function renderGlobalSearchResults(queryText) {
+  if (!els.globalSearchResults || !els.deckGlobalSearchCount) return;
+  if (!queryText) {
+    els.globalSearchResults.hidden = true;
+    els.globalSearchResults.innerHTML = "";
+    els.deckGlobalSearchCount.hidden = true;
+    return;
+  }
+
+  const deckNameMap = new Map(decks.map((d) => [d.id, d.name]));
+  const matchedCards = allCards.filter((card) => {
+    const frontPlain = stripHighlightSyntax(card.front).toLowerCase();
+    const backPlain = stripHighlightSyntax(card.back).toLowerCase();
+    return frontPlain.includes(queryText) || backPlain.includes(queryText);
+  });
+
+  els.deckGlobalSearchCount.hidden = false;
+  els.deckGlobalSearchCount.textContent = `${matchedCards.length}件のカード`;
+
+  if (!matchedCards.length) {
+    els.globalSearchResults.hidden = false;
+    els.globalSearchResults.innerHTML = `<div class="empty-message">一致するカードはありません</div>`;
+    return;
+  }
+
+  const MAX_RESULTS = 20;
+  els.globalSearchResults.hidden = false;
+  els.globalSearchResults.innerHTML = `
+    <div class="global-search-section-label">横断検索結果（${matchedCards.length}件${matchedCards.length > MAX_RESULTS ? `中 上位${MAX_RESULTS}件` : ""}）</div>
+    ${matchedCards.slice(0, MAX_RESULTS).map((card) => `
+      <button type="button" class="global-search-card" data-jump-deck-id="${escapeAttr(card.deckId)}" data-jump-card-id="${escapeAttr(card.id)}">
+        <span class="global-search-deck-badge">${escapeHtml(deckNameMap.get(card.deckId) || "カード集")}</span>
+        <span class="list-word list-front">${formatCardText(card.front)}</span>
+        <span class="list-word list-back">${formatCardText(card.back)}</span>
+      </button>
+    `).join("")}
+  `;
+
+  els.globalSearchResults.onclick = async (event) => {
+    const btn = event.target.closest(".global-search-card");
+    if (!btn) return;
+    const deckId = btn.dataset.jumpDeckId;
+    const cardId = btn.dataset.jumpCardId;
+    if (!deckId) return;
+    await switchDeck(deckId, "cards");
+    const idx = cards.findIndex((c) => c.id === cardId);
+    if (idx >= 0) {
+      currentIndex = idx;
+      showingBack = false;
+      renderCard();
+    }
+  };
+}
+
 function renderDeckList() {
+  const queryText = deckSearchQuery.trim().toLowerCase();
+  renderGlobalSearchResults(queryText);
+
   if (!decks.length) {
     els.deckList.innerHTML = `<div class="empty-message">カード集がありません</div>`;
     return;
   }
 
-  const canDeleteDeck = decks.length > 1;
+  const visibleDecks = queryText
+    ? decks.filter((deck) => deck.name.toLowerCase().includes(queryText))
+    : decks;
 
-  els.deckList.innerHTML = decks.map((deck) => {
+  if (!visibleDecks.length) {
+    els.deckList.innerHTML = `<div class="empty-message">一致するカード集はありません</div>`;
+    return;
+  }
+
+  const canDeleteDeck = decks.length > 1;
+  const canReorder = !queryText && decks.length > 1;
+
+  els.deckList.innerHTML = visibleDecks.map((deck) => {
+    const deckIndex = decks.findIndex((d) => d.id === deck.id);
     const deckCards = allCards.filter((card) => card.deckId === deck.id);
     const known = deckCards.filter((card) => card.known).length;
     const rate = deckCards.length ? Math.round(known / deckCards.length * 100) : 0;
@@ -1213,6 +1406,10 @@ function renderDeckList() {
             <button type="button" class="mini-btn confirm-delete" data-deck-action="confirm-delete" data-deck-id="${escapeAttr(deck.id)}">${BTN_ICONS.trash}<span>本当に削除</span></button>
             <button type="button" class="mini-btn cancel-delete" data-deck-action="cancel-delete" data-deck-id="${escapeAttr(deck.id)}">${BTN_ICONS.cancel}<span>中止</span></button>
           ` : `
+            ${canReorder ? `
+              <button type="button" class="mini-btn deck-order-btn" data-deck-action="move-up" data-deck-id="${escapeAttr(deck.id)}"${deckIndex <= 0 ? " disabled" : ""} title="上へ移動" aria-label="上へ移動">↑</button>
+              <button type="button" class="mini-btn deck-order-btn" data-deck-action="move-down" data-deck-id="${escapeAttr(deck.id)}"${deckIndex >= decks.length - 1 ? " disabled" : ""} title="下へ移動" aria-label="下へ移動">↓</button>
+            ` : ""}
             <button type="button" class="mini-btn" data-deck-action="rename" data-deck-id="${escapeAttr(deck.id)}">${BTN_ICONS.edit}<span>名前変更</span></button>
             <button type="button" class="mini-btn delete" data-deck-action="delete" data-deck-id="${escapeAttr(deck.id)}"${canDeleteDeck ? "" : ' disabled title="最後のカード集は削除できません"'}>${BTN_ICONS.trash}<span>削除</span></button>
           `}
@@ -1235,6 +1432,16 @@ function renderDeckList() {
 
     if (action === "open") {
       await switchDeck(deckId);
+      return;
+    }
+
+    if (action === "move-up") {
+      await moveDeck(deckId, -1);
+      return;
+    }
+
+    if (action === "move-down") {
+      await moveDeck(deckId, 1);
       return;
     }
 
@@ -1342,12 +1549,13 @@ function updateCardTextSize(element, text) {
 }
 
 function renderCard() {
+  const deckCards = getOrderedDeckCards();
   const card = cards[currentIndex];
   const hasCards = Boolean(card);
   els.prevCard.disabled = cards.length <= 1;
   els.nextCard.disabled = cards.length <= 1;
   els.shuffleBtn.disabled = cards.length <= 1;
-  els.resetKnownBtn.disabled = !cards.some((item) => item.known);
+  els.resetKnownBtn.disabled = !deckCards.some((item) => item.known);
   if (els.cardUndoBtn) {
     els.cardUndoBtn.disabled = cardSwipeHistory.length === 0;
   }
@@ -1359,10 +1567,14 @@ function renderCard() {
   resetSwipeHints();
 
   if (!hasCards) {
+    const emptyTitle = studyUnlearnedOnly && deckCards.length ? "未暗記なし" : "カード未追加";
+    const emptySub = studyUnlearnedOnly && deckCards.length
+      ? "「未暗記のみ」を解除するか暗記リセットで確認"
+      : "下の入力欄から追加";
     els.cardSide.textContent = "表";
-    els.cardMain.textContent = "カード未追加";
-    updateCardTextSize(els.cardMain, "カード未追加");
-    els.cardSub.textContent = "下の入力欄から追加";
+    els.cardMain.textContent = emptyTitle;
+    updateCardTextSize(els.cardMain, emptyTitle);
+    els.cardSub.textContent = emptySub;
     if (els.cardKnownTag) els.cardKnownTag.hidden = true;
     return;
   }
@@ -1373,7 +1585,7 @@ function renderCard() {
   const answerText = studyDirection === "front" ? card.back : card.front;
   const mainText = showingBack ? answerText : promptText;
   els.cardSide.textContent = showingBack ? answerSide : promptSide;
-  els.cardMain.innerHTML = formatCardText(mainText);
+  els.cardMain.innerHTML = formatCardText(mainText, { cloze: clozeMode });
   updateCardTextSize(els.cardMain, mainText);
   els.cardSub.textContent = showingBack ? `${promptSide}へ` : `${answerSide}へ`;
   if (els.cardKnownTag) {
@@ -1571,21 +1783,42 @@ function recordCardView(card) {
   }).catch(() => {});
 }
 
-function renderList() {
+function toggleListSelectMode() {
+  isListSelectMode = !isListSelectMode;
+  bulkDeleteConfirming = false;
+  if (!isListSelectMode) {
+    selectedCardIds.clear();
+  }
+  if (els.listSelectToggleBtn) {
+    els.listSelectToggleBtn.classList.toggle("is-active", isListSelectMode);
+    els.listSelectToggleBtn.textContent = isListSelectMode ? "選択終了" : "複数選択";
+  }
+  renderList();
+}
+
+function setAllListSelection(selected) {
+  const listCards = getFilteredListCards();
+  if (selected) {
+    listCards.forEach((c) => selectedCardIds.add(c.id));
+  } else {
+    listCards.forEach((c) => selectedCardIds.delete(c.id));
+  }
+  bulkDeleteConfirming = false;
+  renderList();
+}
+
+function getFilteredListCards() {
   const listCards = getOrderedDeckCards();
   const duplicateMap = getDuplicateMap();
   const queryText = listSearchQuery.trim().toLowerCase();
   const filterType = listFilterType || "all";
-  const isFiltered = Boolean(queryText) || filterType !== "all";
-
-  const filteredCards = listCards.filter((card) => {
+  return listCards.filter((card) => {
     if (filterType === "unlearned" && card.known) return false;
     if (filterType === "known" && !card.known) return false;
     if (filterType === "weak") {
       if (!card.drillAttempts || (card.drillSuccesses / card.drillAttempts) >= 0.8) return false;
     }
     if (filterType === "duplicate" && !duplicateMap.has(normalizeFront(card.front))) return false;
-
     if (queryText) {
       const frontPlain = stripHighlightSyntax(card.front).toLowerCase();
       const backPlain = stripHighlightSyntax(card.back).toLowerCase();
@@ -1593,12 +1826,133 @@ function renderList() {
     }
     return true;
   });
+}
+
+function renderBulkSelectionBar() {
+  if (!els.bulkSelectionBar) return;
+  if (els.listSelectToggleBtn) {
+    els.listSelectToggleBtn.classList.toggle("is-active", isListSelectMode);
+    els.listSelectToggleBtn.textContent = isListSelectMode ? "選択終了" : "複数選択";
+  }
+  els.bulkSelectionBar.hidden = !isListSelectMode;
+  if (!isListSelectMode) return;
+
+  const deckIds = new Set(getOrderedDeckCards().map((c) => c.id));
+  selectedCardIds = new Set([...selectedCardIds].filter((id) => deckIds.has(id)));
+  const count = selectedCardIds.size;
+
+  if (els.bulkSelectedCount) {
+    els.bulkSelectedCount.textContent = `${count}枚選択中`;
+  }
+
+  if (els.bulkTargetDeckSelect) {
+    const prevVal = els.bulkTargetDeckSelect.value;
+    const otherDecks = decks.filter((d) => d.id !== currentDeckId);
+    const targetOptions = otherDecks.length ? otherDecks : decks;
+    els.bulkTargetDeckSelect.innerHTML = targetOptions.map((d) => (
+      `<option value="${escapeAttr(d.id)}">${escapeHtml(d.name)}${d.id === currentDeckId ? "（現在）" : ""}</option>`
+    )).join("");
+    if (prevVal && targetOptions.some((d) => d.id === prevVal)) {
+      els.bulkTargetDeckSelect.value = prevVal;
+    }
+  }
+
+  const hasOtherDeck = decks.some((d) => d.id !== currentDeckId);
+  if (els.bulkMoveBtn) els.bulkMoveBtn.disabled = count === 0 || !hasOtherDeck;
+  if (els.bulkCopyBtn) els.bulkCopyBtn.disabled = count === 0;
+  if (els.bulkDeleteBtn) {
+    els.bulkDeleteBtn.disabled = count === 0;
+    els.bulkDeleteBtn.className = bulkDeleteConfirming ? "mini-btn confirm-delete" : "mini-btn delete";
+    els.bulkDeleteBtn.innerHTML = bulkDeleteConfirming
+      ? `${BTN_ICONS.trash}<span>本当に削除 (${count})</span>`
+      : `${BTN_ICONS.trash}<span>削除</span>`;
+  }
+}
+
+async function bulkMoveSelectedCards() {
+  const targetDeckId = els.bulkTargetDeckSelect?.value;
+  if (!targetDeckId || targetDeckId === currentDeckId || !selectedCardIds.size) return;
+  const targetCards = getOrderedDeckCards().filter((c) => selectedCardIds.has(c.id));
+  if (!targetCards.length) return;
+
+  const targetDeckName = decks.find((d) => d.id === targetDeckId)?.name || "別カード集";
+  const prevDeckId = currentDeckId;
+  const prevRecords = targetCards.map((c) => ({ id: c.id, order: c.order }));
+  const baseOrder = Date.now();
+
+  await commitBatchedOperations(targetCards.map((card, index) => (batch) => {
+    batch.update(cardDoc(card.id), { deckId: targetDeckId, order: baseOrder + index, updatedAt: serverTimestamp() });
+  }));
+  selectedCardIds.clear();
+  bulkDeleteConfirming = false;
+  showUndo(`${targetCards.length}枚を「${targetDeckName}」へ移動`, () => commitBatchedOperations(
+    prevRecords.map((rec) => (batch) => batch.update(cardDoc(rec.id), { deckId: prevDeckId, order: rec.order, updatedAt: serverTimestamp() }))
+  ));
+}
+
+async function bulkCopySelectedCards() {
+  const targetDeckId = els.bulkTargetDeckSelect?.value || currentDeckId;
+  const targetCards = getOrderedDeckCards().filter((c) => selectedCardIds.has(c.id));
+  if (!targetCards.length) return;
+
+  const targetDeckName = decks.find((d) => d.id === targetDeckId)?.name || "カード集";
+  const baseOrder = Date.now();
+  const createdIds = [];
+  const operations = targetCards.map((card, index) => {
+    const ref = doc(cardCollection());
+    createdIds.push(ref.id);
+    return (batch) => {
+      batch.set(ref, {
+        front: card.front,
+        back: card.back,
+        known: false,
+        deckId: targetDeckId,
+        order: baseOrder + index,
+        drillAttempts: 0,
+        drillSuccesses: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    };
+  });
+  await commitBatchedOperations(operations);
+  selectedCardIds.clear();
+  bulkDeleteConfirming = false;
+  showUndo(`${createdIds.length}枚を「${targetDeckName}」へコピー`, () => deleteCardsByIds(createdIds));
+}
+
+async function bulkDeleteSelectedCards() {
+  const targetCards = getOrderedDeckCards().filter((c) => selectedCardIds.has(c.id));
+  if (!targetCards.length) return;
+  if (!bulkDeleteConfirming) {
+    bulkDeleteConfirming = true;
+    renderBulkSelectionBar();
+    return;
+  }
+
+  bulkDeleteConfirming = false;
+  selectedCardIds.clear();
+  await commitBatchedOperations(targetCards.map((card) => (batch) => batch.delete(cardDoc(card.id))));
+  showUndo(`${targetCards.length}枚を一括削除`, () => commitBatchedOperations(
+    targetCards.map((card) => (batch) => batch.set(cardDoc(card.id), cardToDoc(card)))
+  ));
+}
+
+function renderList() {
+  const listCards = getOrderedDeckCards();
+  const duplicateMap = getDuplicateMap();
+  const queryText = listSearchQuery.trim().toLowerCase();
+  const filterType = listFilterType || "all";
+  const isFiltered = Boolean(queryText) || filterType !== "all";
+  const filteredCards = getFilteredListCards();
 
   if (els.listFilterCount) {
     els.listFilterCount.textContent = isFiltered
       ? `${filteredCards.length} / ${listCards.length}件`
       : `${listCards.length}枚`;
   }
+
+  renderBulkSelectionBar();
 
   if (!listCards.length) {
     els.cardList.innerHTML = `<div class="empty-message">カードがありません</div>`;
@@ -1609,6 +1963,8 @@ function renderList() {
     els.cardList.innerHTML = `<div class="empty-message">該当するカードがありません</div>`;
     return;
   }
+
+  const canDrag = !isFiltered && !isListSelectMode;
 
   els.cardList.innerHTML = filteredCards.map((card, index) => {
     let rateBadge = "";
@@ -1623,14 +1979,16 @@ function renderList() {
       }
     }
 
+    const hasHistory = (card.viewCount || 0) > 0 || (card.flipCount || 0) > 0 || (card.drillAttempts || 0) > 0 || Boolean(card.lastStudiedAt);
     const rateText = card.drillAttempts
       ? `${Math.round((card.drillSuccesses / card.drillAttempts) * 100)}% (${card.drillSuccesses}/${card.drillAttempts}回)`
       : "未回答";
+    const isSelected = selectedCardIds.has(card.id);
 
     return `
-      <div class="list-item${isFiltered ? "" : " reorder-enabled"}${duplicateMap.has(normalizeFront(card.front)) ? " duplicate-item" : ""}"
+      <div class="list-item${canDrag ? " reorder-enabled" : ""}${isListSelectMode ? " select-enabled" : ""}${isSelected ? " is-selected" : ""}${duplicateMap.has(normalizeFront(card.front)) ? " duplicate-item" : ""}"
         data-id="${card.id}">
-        ${isFiltered ? "" : '<span class="drag-handle" draggable="true" title="ドラッグして並び替え" aria-label="並び替え">&#8801;</span>'}
+        ${isListSelectMode ? `<input type="checkbox" class="list-select-checkbox" data-card-id="${escapeAttr(card.id)}"${isSelected ? " checked" : ""} aria-label="カードを選択">` : (canDrag ? '<span class="drag-handle" draggable="true" title="ドラッグして並び替え" aria-label="並び替え">&#8801;</span>' : "")}
         <div class="list-view-content list-front"><span class="list-word">${formatCardText(card.front)}</span>${duplicateMap.has(normalizeFront(card.front)) ? '<span class="duplicate-badge">重複</span>' : ''}${rateBadge}</div>
         <div class="list-view-content list-word list-back">${formatCardText(card.back)}</div>
         <div class="list-view-content mini-actions">
@@ -1657,19 +2015,44 @@ function renderList() {
             <button type="button" class="mini-btn cancel-btn inline-cancel-btn" data-action="cancel" data-index="${index}">${BTN_ICONS.cancel}<span>中止</span></button>
           </div>
         </form>
-        <div class="history-line">
-          <span>暗記率: ${rateText}</span>
-          <span>学習 ${card.viewCount || 0}回</span>
-          <span>反転 ${card.flipCount || 0}回</span>
-          ${card.lastStudiedAt ? `<span>最終 ${formatShortDate(card.lastStudiedAt)}</span>` : ""}
-        </div>
+        ${listShowHistory && hasHistory ? `
+          <div class="history-line">
+            <span>暗記率: ${rateText}</span>
+            <span>学習 ${card.viewCount || 0}回</span>
+            <span>反転 ${card.flipCount || 0}回</span>
+            ${card.lastStudiedAt ? `<span>最終 ${formatShortDate(card.lastStudiedAt)}</span>` : ""}
+          </div>
+        ` : ""}
       </div>
     `;
   }).join("");
 
+  els.cardList.onchange = (event) => {
+    const checkbox = event.target.closest(".list-select-checkbox");
+    if (!checkbox) return;
+    const cardId = checkbox.dataset.cardId;
+    if (!cardId) return;
+    if (checkbox.checked) selectedCardIds.add(cardId);
+    else selectedCardIds.delete(cardId);
+    bulkDeleteConfirming = false;
+    checkbox.closest(".list-item")?.classList.toggle("is-selected", checkbox.checked);
+    renderBulkSelectionBar();
+  };
+
   els.cardList.onclick = async (event) => {
+    if (event.target.closest(".list-select-checkbox")) return;
     const button = event.target.closest("button");
-    if (!button || !els.cardList.contains(button)) return;
+    if (!button || !els.cardList.contains(button)) {
+      if (isListSelectMode && !event.target.closest(".inline-edit-form")) {
+        const row = event.target.closest(".list-item");
+        const cb = row?.querySelector(".list-select-checkbox");
+        if (cb) {
+          cb.checked = !cb.checked;
+          cb.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+      return;
+    }
     const action = button.dataset.action;
     if (!action) return;
     const index = Number(button.dataset.index);
@@ -1774,7 +2157,7 @@ function renderList() {
       }
     });
   });
-  if (!isFiltered) {
+  if (canDrag) {
     setupListDrag();
   }
 }
@@ -1879,7 +2262,28 @@ function renderDuplicateWarning() {
   els.duplicateWarning.innerHTML = `
     <strong>表面の重複</strong>
     <span>${duplicates.map(([, items]) => escapeHtml(items[0].front)).join("、")}</span>
+    <button type="button" class="mini-btn" id="dedupe-deck-btn">重複整理</button>
   `;
+  document.getElementById("dedupe-deck-btn")?.addEventListener("click", dedupeCurrentDeck);
+}
+
+async function dedupeCurrentDeck() {
+  const seen = new Set();
+  const toDelete = [];
+  getOrderedDeckCards().forEach((card) => {
+    const key = normalizeFront(card.front);
+    if (!key) return;
+    if (seen.has(key)) {
+      toDelete.push(card);
+    } else {
+      seen.add(key);
+    }
+  });
+  if (!toDelete.length) return;
+  await commitBatchedOperations(toDelete.map((card) => (batch) => batch.delete(cardDoc(card.id))));
+  showUndo(`重複カードを整理（${toDelete.length}枚削除）`, () => commitBatchedOperations(
+    toDelete.map((card) => (batch) => batch.set(cardDoc(card.id), cardToDoc(card)))
+  ));
 }
 
 function getDuplicateMap() {
@@ -1917,7 +2321,7 @@ function resetSwipeHints() {
 
 function startFlick(event) {
   if (isCardBusy) return;
-  if (event.target.closest(".card-quick-edit-btn")) return;
+  if (event.target.closest(".card-quick-edit-btn") || event.target.closest(".card-highlight.is-cloze")) return;
   if (!cards.length) return;
   if (event.isPrimary === false) return;
   if (event.button !== undefined && event.button !== 0) return;
@@ -2247,7 +2651,7 @@ function toggleEditAddPanel() {
 }
 
 async function resetKnown() {
-  const knownCards = cards.filter((card) => card.known);
+  const knownCards = getOrderedDeckCards().filter((card) => card.known);
   if (!knownCards.length) return;
   const resetIds = knownCards.map((card) => card.id);
   await commitBatchedOperations(resetIds.map((id) => (batch) => {
@@ -2324,10 +2728,20 @@ async function addBulkCards() {
   }
 }
 
+function cleanBulkImportText(text) {
+  let cleaned = String(text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+  const fenceMatch = cleaned.match(/^```[a-zA-Z0-9_-]*\n([\s\S]*?)\n```$/);
+  if (fenceMatch) {
+    cleaned = fenceMatch[1].trim();
+  }
+  return cleaned;
+}
+
 function parseCardText(text, filename = "") {
-  const isTsv = filename.toLowerCase().endsWith(".tsv") || text.includes("\t");
+  const cleaned = cleanBulkImportText(text);
+  const isTsv = filename.toLowerCase().endsWith(".tsv") || cleaned.includes("\t");
   const delim = isTsv ? "\t" : ",";
-  return parseRows(text, delim)
+  return parseRows(cleaned, delim)
     .map((row) => rowToCard(row, delim))
     .filter(Boolean);
 }
@@ -2336,7 +2750,15 @@ function getImportPreviewCards() {
   const termSeparator = getSeparator("term-separator", els.termCustomInput);
   const cardSeparator = getSeparator("card-separator", els.cardCustomInput);
   if (!termSeparator || !cardSeparator) return [];
-  return applyDuplicatePolicy(parseCardsWithSeparators(els.bulkInput.value, termSeparator, cardSeparator));
+  const cleaned = cleanBulkImportText(els.bulkInput.value);
+  if (!cleaned) return [];
+
+  let parsed = parseCardsWithSeparators(cleaned, termSeparator, cardSeparator);
+  if (!parsed.length && (cleaned.startsWith("[") || cleaned.startsWith("{"))) {
+    const jsonCards = parseRawImportedCards(cleaned, "bulk.json");
+    if (jsonCards.length) parsed = jsonCards;
+  }
+  return applyDuplicatePolicy(parsed);
 }
 
 function renderImportPreview() {
@@ -2345,6 +2767,13 @@ function renderImportPreview() {
   els.bulkAddBtn.disabled = previewCards.length === 0;
 
   if (!previewCards.length) {
+    const raw = cleanBulkImportText(els.bulkInput?.value || "");
+    const termSeparator = getSeparator("term-separator", els.termCustomInput);
+    if (raw && termSeparator === "\t" && !raw.includes("\t")) {
+      els.bulkPreview.className = "bulk-preview-warn";
+      els.bulkPreview.textContent = "タブ（Tab）が見つかりません。AI出力のタブがスペースに変換された場合は、「単語と意味の間」で「カスタム」を選び区切り文字を指定するか、JSON形式で貼り付けてください。";
+      return;
+    }
     els.bulkPreview.className = "bulk-preview-empty";
     els.bulkPreview.textContent = "プレビューなし";
     return;
@@ -2966,30 +3395,19 @@ function importCards(event) {
   if (!file) return;
 
   const reader = new FileReader();
-  reader.addEventListener("load", async () => {
+  reader.addEventListener("load", () => {
     try {
-      const nextCards = parseImportedCards(String(reader.result), file.name || "");
-      if (!nextCards.length) return;
-
-      const baseOrder = Date.now();
-      const createdIds = [];
-      const operations = nextCards.map((card, index) => {
-        const ref = doc(cardCollection());
-        createdIds.push(ref.id);
-        return (batch) => {
-          batch.set(ref, {
-            ...card,
-            deckId: currentDeckId,
-            order: baseOrder + index,
-            drillAttempts: card.drillAttempts || 0,
-            drillSuccesses: card.drillSuccesses || 0,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        };
-      });
-      await commitBatchedOperations(operations);
-      showUndo(`読み込み（${createdIds.length}枚）`, () => deleteCardsByIds(createdIds));
+      const rawCards = parseRawImportedCards(String(reader.result), file.name || "");
+      if (!rawCards.length) {
+        showToast("読み込めるカードが見つかりませんでした", "error");
+        clearFileImportPreview();
+        return;
+      }
+      pendingFileImport = {
+        filename: file.name || "import",
+        rawCards,
+      };
+      renderFileImportPreview();
     } finally {
       event.target.value = "";
     }
@@ -2997,15 +3415,93 @@ function importCards(event) {
   reader.readAsText(file);
 }
 
+function renderFileImportPreview() {
+  if (!els.fileImportPreviewBox) return;
+  if (!pendingFileImport || !pendingFileImport.rawCards.length) {
+    els.fileImportPreviewBox.hidden = true;
+    return;
+  }
+
+  const nextCards = applyDuplicatePolicy(pendingFileImport.rawCards);
+  const skipped = pendingFileImport.rawCards.length - nextCards.length;
+
+  els.fileImportPreviewBox.hidden = false;
+  if (els.fileImportFilename) {
+    els.fileImportFilename.textContent = pendingFileImport.filename;
+  }
+  if (els.fileImportSummary) {
+    els.fileImportSummary.textContent = skipped > 0
+      ? `${nextCards.length}枚追加（重複 ${skipped}枚スキップ）`
+      : `${nextCards.length}枚追加`;
+  }
+  if (els.fileImportPreviewList) {
+    if (!nextCards.length) {
+      els.fileImportPreviewList.innerHTML = `<div class="bulk-preview-more">すべて重複のため追加対象がありません</div>`;
+    } else {
+      els.fileImportPreviewList.innerHTML = nextCards.slice(0, 5).map((card) => `
+        <div class="bulk-preview-row">
+          <span>${formatCardText(card.front)}</span>
+          <span>${formatCardText(card.back)}</span>
+        </div>
+      `).join("") + (nextCards.length > 5 ? `<div class="bulk-preview-more">ほか ${nextCards.length - 5}枚</div>` : "");
+    }
+  }
+  if (els.fileImportConfirmBtn) {
+    els.fileImportConfirmBtn.disabled = nextCards.length === 0;
+  }
+}
+
+function clearFileImportPreview() {
+  pendingFileImport = null;
+  if (els.fileImportPreviewBox) {
+    els.fileImportPreviewBox.hidden = true;
+  }
+}
+
+async function confirmFileImport() {
+  if (!pendingFileImport || !pendingFileImport.rawCards.length) return;
+  const nextCards = applyDuplicatePolicy(pendingFileImport.rawCards);
+  if (!nextCards.length) return;
+
+  if (els.fileImportConfirmBtn) els.fileImportConfirmBtn.disabled = true;
+  try {
+    const baseOrder = Date.now();
+    const createdIds = [];
+    const operations = nextCards.map((card, index) => {
+      const ref = doc(cardCollection());
+      createdIds.push(ref.id);
+      return (batch) => {
+        batch.set(ref, {
+          ...card,
+          deckId: currentDeckId,
+          order: baseOrder + index,
+          drillAttempts: card.drillAttempts || 0,
+          drillSuccesses: card.drillSuccesses || 0,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      };
+    });
+    await commitBatchedOperations(operations);
+    showUndo(`ファイル読み込み（${createdIds.length}枚）`, () => deleteCardsByIds(createdIds));
+    clearFileImportPreview();
+  } catch {
+    showToast("読み込みに失敗しました", "error");
+  } finally {
+    if (els.fileImportConfirmBtn) els.fileImportConfirmBtn.disabled = false;
+  }
+}
+
 function deleteCardsByIds(ids) {
   return commitBatchedOperations(ids.map((id) => (batch) => batch.delete(cardDoc(id))));
 }
 
-function parseImportedCards(text, filename = "") {
+function parseRawImportedCards(text, filename = "") {
+  const cleaned = cleanBulkImportText(text);
   try {
-    const imported = JSON.parse(text);
+    const imported = JSON.parse(cleaned);
     if (Array.isArray(imported)) {
-      return applyDuplicatePolicy(imported
+      return imported
         .filter((card) => card?.front && card?.back)
         .map((card) => ({
           front: String(card.front).trim(),
@@ -3014,10 +3510,10 @@ function parseImportedCards(text, filename = "") {
           drillAttempts: Number(card.drillAttempts || 0),
           drillSuccesses: Number(card.drillSuccesses || 0),
         }))
-        .filter((card) => card.front && card.back));
+        .filter((card) => card.front && card.back);
     }
     if (imported && Array.isArray(imported.cards)) {
-      return applyDuplicatePolicy(imported.cards
+      return imported.cards
         .filter((card) => card?.front && card?.back)
         .map((card) => ({
           front: String(card.front).trim(),
@@ -3026,12 +3522,16 @@ function parseImportedCards(text, filename = "") {
           drillAttempts: Number(card.drillAttempts || 0),
           drillSuccesses: Number(card.drillSuccesses || 0),
         }))
-        .filter((card) => card.front && card.back));
+        .filter((card) => card.front && card.back);
     }
   } catch {
     // JSON以外はCSV/TSVとして扱う
   }
-  return applyDuplicatePolicy(parseCardText(text, filename));
+  return parseCardText(cleaned, filename);
+}
+
+function parseImportedCards(text, filename = "") {
+  return applyDuplicatePolicy(parseRawImportedCards(text, filename));
 }
 
 function applyDuplicatePolicy(nextCards) {
@@ -3057,11 +3557,14 @@ function stripHighlightSyntax(value) {
     .replace(/<\/?mark[^>]*>/gi, "");
 }
 
-function formatCardText(value) {
+function formatCardText(value, { cloze = false } = {}) {
   if (!value) return "";
   let escaped = escapeHtml(String(value));
-  escaped = escaped.replace(/(?:==|＝＝)([\s\S]+?)(?:==|＝＝)/g, '<mark class="card-highlight">$1</mark>');
-  escaped = escaped.replace(/&lt;mark&gt;([\s\S]+?)&lt;\/mark&gt;/gi, '<mark class="card-highlight">$1</mark>');
+  const markTag = cloze
+    ? '<mark class="card-highlight is-cloze" tabindex="0" role="button" aria-label="ハイライト表示切替">$1</mark>'
+    : '<mark class="card-highlight">$1</mark>';
+  escaped = escaped.replace(/(?:==|＝＝)([\s\S]+?)(?:==|＝＝)/g, markTag);
+  escaped = escaped.replace(/&lt;mark&gt;([\s\S]+?)&lt;\/mark&gt;/gi, markTag);
   return escaped;
 }
 
@@ -3369,7 +3872,8 @@ function renderDrillStart(deckCards) {
   if (saved && saved.view !== "complete") {
     els.drillResumeBox.hidden = false;
     const completed = saved.completedCardIds?.length || 0;
-    els.drillResumeText.textContent = `習得済: ${completed} / ${total}枚 (残り ${Math.max(0, total - completed)}枚)`;
+    const savedTotal = saved.initialTotal || total;
+    els.drillResumeText.textContent = `習得済: ${completed} / ${savedTotal}枚 (残り ${Math.max(0, savedTotal - completed)}枚)`;
   } else {
     els.drillResumeBox.hidden = true;
   }
@@ -3437,12 +3941,28 @@ function startDrillSession(resume = false) {
   // Start fresh drill session
   const setSize = parseInt(els.drillSetSizeSelect.value, 10) || 10;
   const direction = els.drillDirectionSelect.value || "front";
-  const allShuffledIds = shuffleArray(deckCards.map((c) => c.id));
+  const scope = els.drillScopeSelect?.value || "all";
+
+  let targetCards = deckCards;
+  if (scope === "unlearned") {
+    targetCards = deckCards.filter((c) => !c.known);
+  } else if (scope === "weak_unseen") {
+    targetCards = deckCards.filter((c) => !c.drillAttempts || (c.drillSuccesses / c.drillAttempts) < 0.8);
+  }
+
+  if (!targetCards.length) {
+    showToast("出題対象に該当するカードがありません", "info");
+    return;
+  }
+
+  const allShuffledIds = shuffleArray(targetCards.map((c) => c.id));
 
   drillState = {
     view: "play",
     deckId: currentDeckId,
     direction,
+    scope,
+    initialTotal: targetCards.length,
     setSize,
     pool: allShuffledIds,
     currentSet: [],
@@ -3490,7 +4010,7 @@ function renderDrillPlay() {
   drillIsBusy = false;
   const cardId = drillState.roundCards[drillState.roundIndex];
   const card = allCards.find((c) => c.id === cardId);
-  const totalDeckCards = getOrderedDeckCards().length;
+  const totalDeckCards = drillState.initialTotal || getOrderedDeckCards().length;
   const completedCount = drillState.completedCardIds.length;
 
   resetDrillSwipeHints();
@@ -3505,7 +4025,7 @@ function renderDrillPlay() {
   els.drillRoundBadge.textContent = roundText;
   els.drillRoundBadge.classList.toggle("retry-round", drillState.roundNumber > 1);
 
-  const setTotal = Math.ceil(totalDeckCards / (drillState.setSize || 10));
+  const setTotal = Math.max(1, Math.ceil(totalDeckCards / (drillState.setSize || 10)));
   const currentSetNum = Math.min(setTotal, Math.floor(completedCount / (drillState.setSize || 10)) + 1);
   els.drillSetBadge.textContent = `セット ${currentSetNum} / ${setTotal}`;
 
@@ -3531,7 +4051,7 @@ function renderDrillPlay() {
   }
 
   els.drillCardSide.textContent = drillState.showingBack ? answerSide : promptSide;
-  els.drillCardMain.innerHTML = formatCardText(mainText);
+  els.drillCardMain.innerHTML = formatCardText(mainText, { cloze: clozeMode });
   updateCardTextSize(els.drillCardMain, mainText);
   els.drillCardSub.textContent = drillState.showingBack ? `${promptSide}へ` : `タップまたはSpaceで${answerSide}へ`;
 
@@ -3771,7 +4291,7 @@ function processDrillRoundCompletion() {
 }
 
 function renderDrillSetResult() {
-  const totalDeckCards = getOrderedDeckCards().length;
+  const totalDeckCards = drillState.initialTotal || getOrderedDeckCards().length;
   const completedCount = drillState.completedCardIds.length;
   const remaining = Math.max(0, totalDeckCards - completedCount);
   const percent = totalDeckCards > 0 ? Math.round((completedCount / totalDeckCards) * 100) : 0;
@@ -3804,7 +4324,7 @@ function pauseDrillSession() {
 }
 
 function renderDrillComplete() {
-  const totalDeckCards = getOrderedDeckCards().length;
+  const totalDeckCards = drillState.initialTotal || getOrderedDeckCards().length;
   const totalAnswered = drillState.sessionStats.totalAnswered || 1;
   const firstRate = Math.round(((drillState.sessionStats.firstTrySuccesses || 0) / Math.max(1, totalDeckCards)) * 100);
 
@@ -3850,7 +4370,7 @@ function resetDrillSwipeHints() {
 
 function startDrillFlick(event) {
   if (drillIsBusy) return;
-  if (event.target.closest(".card-quick-edit-btn")) return;
+  if (event.target.closest(".card-quick-edit-btn") || event.target.closest(".card-highlight.is-cloze")) return;
   if (event.isPrimary === false) return;
   if (event.button !== undefined && event.button !== 0) return;
 

@@ -8,7 +8,7 @@
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="stylesheet" href="/common.css">
-  <link rel="stylesheet" href="style.css?v=20261202d">
+  <link rel="stylesheet" href="style.css?v=20261202h">
 </head>
 <body>
 
@@ -74,6 +74,11 @@
           </div>
         </div>
       </div>
+      <div class="deck-search-bar">
+        <input type="search" id="deck-global-search-input" class="deck-global-search-input" placeholder="全カード集から単語・カード集名を検索" aria-label="全カード集検索">
+        <span class="deck-global-search-count" id="deck-global-search-count" hidden></span>
+      </div>
+      <div class="global-search-results" id="global-search-results" hidden></div>
       <div class="deck-list" id="deck-list"></div>
     </section>
 
@@ -137,6 +142,14 @@
               <option value="weak">苦手優先</option>
               <option value="rate-asc">暗記率昇順</option>
             </select>
+          </label>
+          <label class="study-option-check">
+            <input type="checkbox" id="study-unlearned-checkbox">
+            <span>未暗記のみ</span>
+          </label>
+          <label class="study-option-check">
+            <input type="checkbox" id="cloze-mode-checkbox">
+            <span>ハイライト穴埋め</span>
           </label>
         </div>
 
@@ -220,6 +233,18 @@
                   <option value="15">15枚</option>
                   <option value="20">20枚</option>
                 </select>
+              </label>
+              <label>
+                <span>出題対象</span>
+                <select id="drill-scope-select">
+                  <option value="all">全カード</option>
+                  <option value="unlearned">未暗記のみ</option>
+                  <option value="weak_unseen">苦手・未学習</option>
+                </select>
+              </label>
+              <label class="study-option-check">
+                <input type="checkbox" id="drill-cloze-checkbox">
+                <span>ハイライト穴埋め</span>
               </label>
             </div>
 
@@ -368,7 +393,10 @@
 
       <section class="mode-panel" id="list-panel">
         <div class="list-tools">
-          <button type="button" class="primary-btn" id="edit-add-btn">追加</button>
+          <div class="list-tools-left">
+            <button type="button" class="primary-btn" id="edit-add-btn">追加</button>
+            <button type="button" class="secondary-btn" id="list-select-toggle-btn">複数選択</button>
+          </div>
           <div class="export-tools">
             <select id="export-scope" class="export-scope" aria-label="書き出し対象" hidden>
               <option value="deck">このカード集</option>
@@ -416,6 +444,17 @@
                   <input type="file" id="import-file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/tab-separated-values,text/plain">
                   読み込み
                 </label>
+              </div>
+              <div id="file-import-preview-box" class="file-import-preview-box" hidden>
+                <div class="file-import-preview-meta">
+                  <strong id="file-import-filename"></strong>
+                  <span id="file-import-summary"></span>
+                </div>
+                <div id="file-import-preview-list" class="bulk-preview-list"></div>
+                <div class="file-import-preview-actions">
+                  <button type="button" class="secondary-btn compact-btn" id="file-import-cancel-btn">中止</button>
+                  <button type="button" class="primary-btn compact-btn" id="file-import-confirm-btn">追加</button>
+                </div>
               </div>
             </section>
           </div>
@@ -484,7 +523,36 @@
             <option value="weak">苦手（80%未満）</option>
             <option value="duplicate">重複のみ</option>
           </select>
+          <label class="list-history-toggle">
+            <input type="checkbox" id="list-show-history-checkbox" checked>
+            <span>履歴</span>
+          </label>
           <span class="list-filter-count" id="list-filter-count">0件</span>
+        </div>
+        <div id="bulk-selection-bar" class="bulk-selection-bar" hidden>
+          <div class="bulk-selection-left">
+            <button type="button" class="mini-btn" id="bulk-select-all-btn">全選択</button>
+            <button type="button" class="mini-btn" id="bulk-clear-all-btn">選択解除</button>
+            <span class="bulk-selected-count" id="bulk-selected-count">0枚選択中</span>
+          </div>
+          <div class="bulk-selection-actions">
+            <div class="bulk-transfer-group">
+              <span class="bulk-transfer-label">送り先</span>
+              <select id="bulk-target-deck-select" class="bulk-target-deck-select" aria-label="移動・コピー先カード集"></select>
+              <button type="button" class="mini-btn" id="bulk-move-btn">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                <span>移動</span>
+              </button>
+              <button type="button" class="mini-btn" id="bulk-copy-btn">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>コピー</span>
+              </button>
+            </div>
+            <button type="button" class="mini-btn delete" id="bulk-delete-btn">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              <span>削除</span>
+            </button>
+          </div>
         </div>
         <div class="card-list" id="card-list"></div>
         <div class="list-footer-danger-zone">
@@ -742,7 +810,7 @@
     </button>
   </div>
 
-  <script type="module" src="app.js?v=20261202e"></script>
+  <script type="module" src="app.js?v=20261202h"></script>
   <script src="/common.js"></script>
 </body>
 </html>
