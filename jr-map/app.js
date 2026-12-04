@@ -6467,21 +6467,21 @@
 
   const TOHOKU_ORDER = [
     'tokyo', 'ueno', 'omiya', 'oyama', 'utsunomiya', 'nasushiobara', 'shin-shirakawa',
-    'koriyama', 'fukushima', 'shiroishi-zao', 'sendai', 'furukawa', 'kurikoma-kogen',
+    'koriyama', 'fukushima', 'st-fg858s', 'sendai', 'furukawa', 'kurikoma-kogen',
     'ichinoseki', 'mizusawa-esashi', 'kitakami', 'morioka', 'iwate-numakunai',
     'ninohe', 'hachinohe', 'shichinohe-towada', 'shin-aomori'
   ];
 
   const JOETSU_ORDER = [
-    'tokyo', 'ueno', 'omiya', 'kumagaya', 'honjo-waseda', 'takasaki', 'jomo-kogen',
+    'tokyo', 'ueno', 'omiya', 'kumagaya', 'honjowaseda', 'takasaki', 'jomo-kogen',
     'echigo-yuzawa', 'urasa', 'nagaoka', 'tsubamesanjo', 'niigata'
   ];
 
   const HOKURIKU_ORDER = [
-    'tokyo', 'ueno', 'omiya', 'kumagaya', 'honjo-waseda', 'takasaki', 'annaka-haruna',
+    'tokyo', 'ueno', 'omiya', 'kumagaya', 'honjowaseda', 'takasaki', 'annaka-haruna',
     'karuizawa', 'sakudaira', 'ueda', 'nagano', 'iiyama', 'joetsumyoko',
     'itoigawa', 'kurobe-unazukionsen', 'toyama', 'shin-takaoka', 'kanazawa',
-    'komatsu', 'kagaonsen', 'awarakonsen', 'fukui', 'echizen-takefu', 'tsuruga'
+    'komatsu', 'kaga-onsen', 'awara-onsen', 'fukui', 'echizen-takefu', 'tsuruga'
   ];
 
   // ルートから関連する新幹線停車駅を進行方向順に抽出
@@ -8222,7 +8222,7 @@
       if (fr.appliedSpecialFare && fr.appliedSpecialFare.name) {
         tags.push({
           text: `特定区間運賃（${fr.appliedSpecialFare.name}）`,
-          detail: `旅規第79条特定区間運賃（${(fr.appliedSpecialFare.fare || 0).toLocaleString()}円）を適用`,
+          detail: `特定区間運賃（${(fr.appliedSpecialFare.fare || 0).toLocaleString()}円）を適用`,
           cls: 'tag-success'
         });
       }
@@ -9583,11 +9583,12 @@
       if (inp) {
         inp.placeholder = isCheapest ? '行きたい駅名 (例: 金沢)' : '経由駅名 (例: 熱海)';
       }
+      const disableRemove = isCheapest && ROUTE_STATE.cheapestReturn && rows.length <= 1;
       const removeBtn = row.querySelector('.btn-remove-via');
       if (removeBtn) {
-        removeBtn.disabled = false;
-        removeBtn.classList.remove('is-disabled');
-        removeBtn.title = '削除';
+        removeBtn.disabled = disableRemove;
+        removeBtn.classList.toggle('is-disabled', disableRemove);
+        removeBtn.title = disableRemove ? '周遊モードでは1駅以上の指定が必要です' : '削除';
       }
     });
   }

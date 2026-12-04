@@ -1422,8 +1422,6 @@
     const isSameYamanote = !!(isDeptYamanote && isDestYamanote);
 
     // A. 同一特定都区市内発着 (第86条)
-    const isRe = isZoneReentry(deptCityZone, true, true);
-    const trans = deptCityZone ? getZoneTransitions(deptCityZone) : [];
     if (isSameCityZone && !isZoneReentry(deptCityZone, true, true)) {
       const trans = getZoneTransitions(deptCityZone);
       if (trans.length === 3 && trans[0] === 'IN' && trans[1] === 'OUT' && trans[2] === 'IN') {

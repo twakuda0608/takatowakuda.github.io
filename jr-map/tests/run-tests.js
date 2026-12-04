@@ -478,6 +478,14 @@ function assertCase(tc, execOut) {
         mismatches.push(`noPlanHasTagIncludes: unexpectedly found tag "${hit}"`);
       }
     }
+    if (exp.extensionPlanStopoverTier !== undefined) {
+      const extPlan = (res.plans || []).find(p => Array.isArray(p.tickets) && p.tickets.some(t => t.role === 'extension'));
+      if (!extPlan) {
+        mismatches.push('extensionPlanStopoverTier: no extension plan found');
+      } else {
+        compareValue('extensionPlanStopoverTier', extPlan.stopoverTier, exp.extensionPlanStopoverTier, mismatches);
+      }
+    }
   }
 
   return mismatches;

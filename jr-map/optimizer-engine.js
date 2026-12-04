@@ -65,8 +65,8 @@
     { fromId: 'kokura', toId: 'hakata', name: '小倉〜博多' },
     { fromId: 'hakata', toId: 'kokura', name: '博多〜小倉' },
     // 仙台近郊
-    { fromId: 'sendai', toId: 'shiroishizao', name: '仙台〜白石蔵王' },
-    { fromId: 'shiroishizao', toId: 'sendai', name: '白石蔵王〜仙台' },
+    { fromId: 'sendai', toId: 'st-fg858s', name: '仙台〜白石蔵王' },
+    { fromId: 'st-fg858s', toId: 'sendai', name: '白石蔵王〜仙台' },
     // 新潟近郊
     { fromId: 'niigata', toId: 'tsubamesanjo', name: '新潟〜燕三条' },
     { fromId: 'tsubamesanjo', toId: 'niigata', name: '燕三条〜新潟' }
@@ -232,6 +232,21 @@
     }
 
     return true;
+  }
+
+  /**
+   * チケット種別（通常 / 延長購入）に応じた途中下車ターゲットの充足判定
+   */
+  function canTicketSatisfyStopoverTargets(routeResult, ticket, fallbackTargets, stations) {
+    const rawTargets = (ticket && Array.isArray(ticket.stopoverTargetIds))
+      ? ticket.stopoverTargetIds
+      : (Array.isArray(fallbackTargets) ? fallbackTargets : []);
+    if (ticket && ticket.role === 'extension') {
+      const dropId = ticket.extensionDropId || null;
+      const midTargetIds = dropId ? rawTargets.filter(id => id !== dropId) : rawTargets;
+      return canStopoverAndDrop(routeResult, midTargetIds, dropId, stations);
+    }
+    return canStopoverAll(routeResult, rawTargets, stations);
   }
 
   function resolveMasterData(options = {}) {
@@ -1399,7 +1414,7 @@
       const st = stations[id];
       if (!st) return false;
       return (st.lat >= 37.5 && st.lat <= 39.0 && st.lng >= 140.0 && st.lng <= 141.5);
-    }) || allNodes.some(id => ['sendai', 'shiroishizao', 'fukushima', 'koriyama'].includes(id));
+    }) || allNodes.some(id => ['sendai', 'st-fg858s', 'fukushima', 'koriyama'].includes(id));
 
     const hasNiigataArea = allNodes.some(id => {
       const st = stations[id];
@@ -1428,7 +1443,7 @@
       // エリア外スキップ
       if (['kokura', 'hakata'].includes(pair.fromId) && !hasKyushuArea) continue;
       if (['shin-osaka', 'kyoto', 'shin-kobe'].includes(pair.fromId) && !hasKansaiArea) continue;
-      if (['sendai', 'shiroishizao'].includes(pair.fromId) && !hasSendaiArea) continue;
+      if (['sendai', 'st-fg858s'].includes(pair.fromId) && !hasSendaiArea) continue;
       if (['niigata', 'tsubamesanjo'].includes(pair.fromId) && !hasNiigataArea) continue;
       if (['tokyo', 'ueno', 'shinagawa', 'omiya', 'shin-yokohama'].includes(pair.fromId) && !hasTokyoArea) continue;
 
@@ -1512,8 +1527,8 @@
       }
       if (hasSendaiArea) {
         insertCandidatePatterns.push(
-          { fromId: 'sendai', toId: 'shiroishizao', name: '仙台〜白石蔵王', insertVias: ['sendai', 'shiroishizao'] },
-          { fromId: 'shiroishizao', toId: 'sendai', name: '白石蔵王〜仙台', insertVias: ['shiroishizao', 'sendai'] }
+          { fromId: 'sendai', toId: 'st-fg858s', name: '仙台〜白石蔵王', insertVias: ['sendai', 'st-fg858s'] },
+          { fromId: 'st-fg858s', toId: 'sendai', name: '白石蔵王〜仙台', insertVias: ['st-fg858s', 'sendai'] }
         );
       }
       if (hasNiigataArea) {
@@ -2937,8 +2952,7 @@
 
       const allMainCanStopover = p.allMainTicketsStopover && mainTickets.every(t => {
         if (!t.routeResult) return false;
-        const targetIds = Array.isArray(t.stopoverTargetIds) ? t.stopoverTargetIds : [];
-        return canStopoverAll(t.routeResult, targetIds, stations);
+        return canTicketSatisfyStopoverTargets(t.routeResult, t, [], stations);
       });
 
       if (p.allMainTicketsStopover && allMainCanStopover) {
@@ -3115,8 +3129,7 @@
                 const isOneWayOk = !r.isOneWayTrip || cleanRes.isOneWayTrip;
                 const origStopover = (r.fareRules && r.fareRules.stopoverAllowed === true);
                 const cleanStopover = (cleanRes.fareRules && cleanRes.fareRules.stopoverAllowed === true);
-                const stopoverTargets = Array.isArray(ticket.stopoverTargetIds) ? ticket.stopoverTargetIds : vias;
-                const stopoverOk = !origStopover || (cleanStopover && canStopoverAll(cleanRes, stopoverTargets, stations));
+                const stopoverOk = !origStopover || (cleanStopover && canTicketSatisfyStopoverTargets(cleanRes, ticket, vias, stations));
                 const cleanFare = getTicketPrice(cleanRes.fareRules, fareType);
                 const fareOk = cleanFare <= ticket.unitFare;
                 const transferReduced = cleanRes.sections.length < fullRes.sections.length;

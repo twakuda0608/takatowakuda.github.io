@@ -2081,6 +2081,18 @@
         "allowed": false
       },
       "note": "P3：最終下車駅が分岐折り返し特例区間内(金山〜名古屋の折り返し駅名古屋)の場合は前途放棄対象から除外"
+    },
+    {
+      "id": "p3-f02-cheapest-extension-destzone-stopover-tier",
+      "ruleId": "F-02",
+      "status": "active",
+      "command": "cheapest",
+      "input": { "dept": "いわき", "visits": ["水戸"], "dest": "東京", "returnToStart": false, "preferStopover": true, "useShinkansen": true },
+      "expected": {
+        "extensionPlanStopoverTier": 2,
+        "anyPlanHasTagIncludes": "大都市近郊区間脱出"
+      },
+      "note": "着側特定都区市内ゾーン(東京都区内)内の東京で前途放棄する延長購入プラン(いわき→水戸→東京→品川)がpreferStopover時にstopoverTier=2評価されること"
     }
   ]
 }
