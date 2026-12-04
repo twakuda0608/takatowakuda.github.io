@@ -37,7 +37,8 @@
 | `/flashcards/` | 単語カード | 単語帳の作成、めくり学習、テストモード | Firebase Firestore, Auth |
 | `/buzzer/` | 早押しボタン | PC親機・スマホ子機参加型の早押しクイズ | Firebase Realtime/Firestore, Audio, QR |
 | `/currency/` | 為替変換 | 複数通貨の同時為替レート計算 | Exchange API, flag-icons |
-| `/dateCalculator/` | 日付計算 | 基準日からの経過日数、期間計算 | Vanilla JS |
+| `/dateCalculator/` | 日数計算 | 基準日からの経過日数、期間計算 | Vanilla JS |
+| `/timeCalculator/` | 時刻計算 | 指定時刻の加減算（日付繰り上がり対応） | Vanilla JS |
 | `/kanji/` | 漢字の学習年 | 漢字の習得学年チェッカー（小学校1〜6年・中高） | 独自データ (`kanji.txt`) |
 | `/remaining-time/` | 残り時間計算 | 目標日時までのパタパタ時計風カウントダウン | CSS 3D Transforms, Vanilla JS |
 | `/scaleMeasure/` | 図面スケール計測 | 間取り図・図面の縮尺キャリブレーションと実寸計測 | HTML Canvas API |

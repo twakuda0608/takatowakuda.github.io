@@ -447,7 +447,7 @@
       minKm: 201,
       stationNames: new Set([
         // 東海道本線・支線（相鉄・JR直通）
-        '川崎', '鶴見', '新子安', '東神奈川', '横浜', '保土ケ谷', '東戸塚', '戸塚',
+        '川崎', '鶴見', '新子安', '東神奈川', '横浜', '保土ケ谷', '保土ヶ谷', '東戸塚', '戸塚',
         '羽沢横浜国大',
         // 根岸線（大船は含まない）
         '桜木町', '関内', '石川町', '山手', '根岸', '磯子', '新杉田', '洋光台', '港南台', '本郷台',
@@ -795,6 +795,80 @@
     return Array.from(map.values());
   })();
 
+  // 7. 特定区間運賃マスタ (旅規第79条・別表第2号イの7準拠)
+  // ※ JR東日本は2026年3月14日改定後の継続12区間（18区間廃止済・バリアフリー料金廃止済）
+  // ※ JR東海・JR西日本は本体テーブル(JR_CENTRAL_WEST_FARE_TABLE / WEST_DENSHA_TOKUTEI_TABLE)と基準を揃え、
+  //    鉄道駅バリアフリー料金(10円)を除く旅客営業規則第79条本体運賃額を格納
+  // ※ JR九州（博多〜小倉等）は旅客営業規則上の特定区間運賃なし（在来線・山陽新幹線の各社別運賃計算）
+  const RAW_SPECIAL_SECTION_FARES = [
+    // JR東日本（2026年3月14日改定後 継続全12区間）
+    { id: 'spec::east::tokyo-nishifunabashi', company: 'east', name: '東京〜西船橋', a: '東京', b: '西船橋', adultFare: 350, allowedLines: ['sobu-main'] },
+    { id: 'spec::east::shinagawa-yokohama', company: 'east', name: '品川〜横浜', a: '品川', b: '横浜', adultFare: 350, allowedLines: ['tokaido', 'keihin-tohoku', 'yokosuka-line'] },
+    { id: 'spec::east::shibuya-yokohama', company: 'east', name: '渋谷〜横浜', a: '渋谷', b: '横浜', adultFare: 440, allowedLines: ['yamanote', 'tokaido', 'keihin-tohoku', 'yokosuka-line', 'shonan-shinjuku'] },
+    { id: 'spec::east::shibuya-kichijoji', company: 'east', name: '渋谷〜吉祥寺', a: '渋谷', b: '吉祥寺', adultFare: 290, allowedLines: ['yamanote', 'chuo-main'] },
+    { id: 'spec::east::shimbashi-zushi', company: 'east', name: '新橋〜逗子', a: '新橋', b: '逗子', adultFare: 910, allowedLines: ['tokaido', 'yokosuka-line', 'keihin-tohoku'] },
+    { id: 'spec::east::hamamatsucho-zushi', company: 'east', name: '浜松町〜逗子', a: '浜松町', b: '逗子', adultFare: 910, allowedLines: ['tokaido', 'yokosuka-line', 'keihin-tohoku'] },
+    { id: 'spec::east::tamachi-zushi', company: 'east', name: '田町〜逗子', a: '田町', b: '逗子', adultFare: 910, allowedLines: ['tokaido', 'yokosuka-line', 'keihin-tohoku'] },
+    { id: 'spec::east::shinagawa-zushi', company: 'east', name: '品川〜逗子', a: '品川', b: '逗子', adultFare: 810, allowedLines: ['tokaido', 'yokosuka-line'] },
+    { id: 'spec::east::yokohama-zushi', company: 'east', name: '横浜〜逗子', a: '横浜', b: '逗子', adultFare: 440, allowedLines: ['tokaido', 'yokosuka-line'] },
+    { id: 'spec::east::shinjuku-hachioji', company: 'east', name: '新宿〜八王子', a: '新宿', b: '八王子', adultFare: 620, allowedLines: ['chuo-main'] },
+    { id: 'spec::east::shinjuku-takao', company: 'east', name: '新宿〜高尾', a: '新宿', b: '高尾', adultFare: 720, allowedLines: ['chuo-main'] },
+    { id: 'spec::east::shinjuku-haijima', company: 'east', name: '新宿〜拝島', a: '新宿', b: '拝島', adultFare: 530, allowedLines: ['chuo-main', 'ome-line'] },
+
+    // JR東海（名古屋附近 旅規第79条）
+    { id: 'spec::central::nagoya-owariichinomiya', company: 'central', name: '名古屋〜尾張一宮', a: '名古屋', b: '尾張一宮', adultFare: 300, allowedLines: ['tokai-tokaido'] },
+    { id: 'spec::central::nagoya-gifu', company: 'central', name: '名古屋〜岐阜', a: '名古屋', b: '岐阜', adultFare: 470, allowedLines: ['tokai-tokaido'] },
+    { id: 'spec::central::nagoya-kuwana', company: 'central', name: '名古屋〜桑名', a: '名古屋', b: '桑名', adultFare: 350, allowedLines: ['tokai-kansai'] },
+    { id: 'spec::central::nagoya-yokkaichi', company: 'central', name: '名古屋〜四日市', a: '名古屋', b: '四日市', adultFare: 480, allowedLines: ['tokai-kansai'] },
+    { id: 'spec::central::kanayama-owariichinomiya', company: 'central', name: '金山〜尾張一宮', a: '金山', b: '尾張一宮', adultFare: 370, allowedLines: ['tokai-tokaido'] },
+    { id: 'spec::central::kanayama-gifu', company: 'central', name: '金山〜岐阜', a: '金山', b: '岐阜', adultFare: 540, allowedLines: ['tokai-tokaido'] },
+
+    // JR西日本（京阪神 旅規第79条・2025年4月改定据置区間）
+    { id: 'spec::west::osaka-kyoto', company: 'west', name: '大阪〜京都', a: '大阪', b: '京都', adultFare: 570, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::shinosaka-kyoto', company: 'west', name: '新大阪〜京都', a: '新大阪', b: '京都', adultFare: 570, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::osaka-sannomiya', company: 'west', name: '大阪〜三ノ宮', a: '大阪', b: '三ノ宮', adultFare: 410, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::osaka-kobe', company: 'west', name: '大阪〜神戸', a: '大阪', b: '神戸', adultFare: 450, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::kyoto-sannomiya', company: 'west', name: '京都〜三ノ宮', a: '京都', b: '三ノ宮', adultFare: 1100, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::kyoto-kobe', company: 'west', name: '京都〜神戸', a: '京都', b: '神戸', adultFare: 1100, allowedLines: ['tokaido-west'] }
+  ];
+
+  const SPECIAL_SECTION_FARES = RAW_SPECIAL_SECTION_FARES.map(item => ({
+    ...item,
+    allowedLineSet: new Set(item.allowedLines)
+  }));
+
+  /**
+   * 特定区間運賃の適用検索（発着駅・経由路線・ゾーン非適用・会社非跨ぎ・新幹線非利用の厳格一致のみ）
+   */
+  function findSpecialSectionFare(deptName, destName, opts = {}) {
+    if (!deptName || !destName || opts.isLoopRoute || opts.isInterCompany || opts.hasRuleShinkansen) {
+      return null;
+    }
+    if (opts.zoneApplied) return null;
+    const segs = opts.workingSegments;
+    if (!Array.isArray(segs) || segs.length === 0) return null;
+
+    const norm = (s) => String(s || '').replace(/ヶ/g, 'ケ');
+    const dN = norm(deptName);
+    const aN = norm(destName);
+
+    for (const entry of SPECIAL_SECTION_FARES) {
+      if (opts.primaryCompany && entry.company !== opts.primaryCompany) continue;
+      const eA = norm(entry.a);
+      const eB = norm(entry.b);
+      if (!((dN === eA && aN === eB) || (dN === eB && aN === eA))) continue;
+      if (!segs.every(s => s && entry.allowedLineSet.has(s.lineId))) continue;
+      return {
+        id: entry.id,
+        company: entry.company,
+        name: entry.name,
+        fare: entry.adultFare,
+        ruleId: 'D-04'
+      };
+    }
+    return null;
+  }
+
   // 公開オブジェクト
   const FareRulesData = {
     MINI_SHINKANSEN_LINE_IDS,
@@ -818,7 +892,9 @@
     ARTICLE_69_CORRIDORS,
     BRANCH_PASS_EXEMPTIONS,
     SPECIFIC_TRAIN_TURNAROUND_EXEMPTIONS,
-    ALL_BRANCH_TURNAROUND_EXEMPTIONS
+    ALL_BRANCH_TURNAROUND_EXEMPTIONS,
+    SPECIAL_SECTION_FARES,
+    findSpecialSectionFare
   };
 
   if (typeof window !== 'undefined') {

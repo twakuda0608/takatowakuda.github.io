@@ -27,7 +27,7 @@
 | 東海道新幹線 東京〜熱海 別線化 | 東京〜熱海間の東海道新幹線（JR東海）と東海道本線（JR東日本）を完全別線化、第70条からも東海道新幹線を除外 | `TOKAIDO_SHINKANSEN_SEPARATE_STATIONS`（`route-engine.js:632`）、第70条除外（`route-engine.js:3278`）、品川境界JR東海振替（`fare-engine.js:1409-1441`）を実装 | 原則準拠。ただし品川境界振替時に地方交通線キロ調整がない等の一般ゾーン補正バグの影響を受ける |
 | 往復割引・連続乗車券の廃止 | 2026年3月13日限りで往復乗車券（601km超1割引）・連続乗車券を発売終了 | 往復割引ロジックを実装せず、`optimizer-engine.js`（L2343, L2464）の別途往復は `oneWayFare * 2` で計算 | 計算値は準拠。ただしUI上に「2026年3月改定により往復割引廃止済」の明示的案内なし |
 | 鉄道駅バリアフリー料金 | 2026年3月14日運賃改定に伴いJR東日本管内の加算を廃止 | 運賃表・計算式ともにバリアフリー料金加算なし（`fare-engine.js:3`） | ギャップなし（準拠） |
-| 特定区間運賃（私鉄競合等） | JR東日本は18区間廃止後も品川〜横浜・渋谷〜横浜・新宿〜八王子等を継続。JR東海・西日本・九州にも幹線内特定区間運賃あり | JR西日本 電車特定区間（C表）・大阪環状線内（D表）のみ実装（`fare-rules-data.js:193-206`） | **JR東日本・東海・西日本（幹線内特定）・九州の特定区間運賃は全面未実装** |
+| 特定区間運賃（私鉄競合等） | JR東日本は18区間廃止後も品川〜横浜・渋谷〜横浜・新宿〜八王子等を継続。JR東海・西日本・九州にも幹線内特定区間運賃あり（九州・博多〜小倉は旅規特定区間なし） | `SPECIAL_SECTION_FARES`（`data/fare-rules-data.js`）＋ `WEST_DENSHA_TOKUTEI_TABLE`（C表）・`WEST_OSAKA_LOOP_TABLE`（D表）を `fare-engine.js` Stage 4 で適用 | `[P2解消済]` 2026年3月14日改定後 JR東日本継続12区間（18区間廃止除外）、JR東海 名古屋附近6区間、JR西日本 京阪神6区間（C/D表と同一のバリアフリー料金除く本体基準）を実装 |
 
 ### 1.2 対象乗車券種別・対象外スコープ
 - **本アプリの対象**:
@@ -50,8 +50,8 @@
 ### ステータス別件数サマリー
 | 現状ステータス | 定義 | 件数 |
 | :--- | :--- | :---: |
-| `実装済` | 公式ルール通りに動作し、主要エッジケースも対応済 | **25** |
-| `一部実装・要修正` | ロジックはあるが抜け漏れ・バグ・条件不足がある | **11** |
+| `実装済` | 公式ルール通りに動作し、主要エッジケースも対応済 | **36** |
+| `一部実装・要修正` | ロジックはあるが抜け漏れ・バグ・条件不足がある | **0** |
 | `未実装` | ロジックが存在しない、またはUI側フラグのみで未接続 | **0** |
 | `対象外` | 本アプリのスコープ外として明示的に除外 | **4** |
 | **合計** | **全7カテゴリ（A〜G）** | **40** |
@@ -62,13 +62,13 @@
 
 | ID | ルール名・根拠条文 | 公式ルール概要 | 現状ステータス | 実装箇所（ファイル・関数/定数） | 現状の課題・未対応エッジケース・既知バグ |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `A-01` | 片道乗車券の連続性・折り返し禁止・一周（旅規第68条） | 発駅〜着駅を連続1経路で結び、折り返しや同一駅の2度通過（6の字・8の字）を不可とする。ただし第68条第4号により発駅＝着駅の一周は途中同一駅を通らなければ成立（環状線一周） | `一部実装・要修正` | `route-engine.js`: `findLeg` (L781-794), `searchMarsRoute` (L2317, L2435-2811, L2937-2970, L3048-3055); `fare-engine.js`: `evaluateRouteFareAndRules` (L1469-1471, L1563-1571) | ①`requireOneWay` のバックトラック上限が `MAX_BACKTRACK_ATTEMPTS = 8`（L2322）のため、複雑な一筆書きで解があっても探索失敗する可能性。②一周乗車券で `totalKm <= 100` かつ非近郊区間の場合、`fare-engine.js:1569` で注意文言を出すが `isAvailable` は `true` のまま運賃返却する。 |
+| `A-01` | 片道乗車券の連続性・折り返し禁止・一周（旅規第68条） | 発駅〜着駅を連続1経路で結び、折り返しや同一駅の2度通過（6の字・8の字）を不可とする。ただし第68条第4号により発駅＝着駅の一周は途中同一駅を通らなければ成立（環状線一周） | `実装済` | `route-engine.js`: `findLeg`, `searchMarsRoute` (`MAX_BACKTRACK_ATTEMPTS = 24`); `fare-engine.js`: `evaluateRouteFareAndRules` | `[P2実装済]` 一筆書きバックトラック上限を `24` に引き上げ（早期終了維持）。また非近郊区間の発着同一駅で `actualRouteTotalKm <= 100` の場合、`isAvailable: false`, `adultFare: 0` とし `loopNote` と発売可否を完全一致化。 |
 | `A-02` | 新幹線と並行在来線の同一線扱い原則（旅規第16条の2 第1項・第16条の3） | 列挙された別線・条件付別線以外の並行区間では新幹線と在来線を同一線路とみなし、同一方向の折り返し・並走往復を禁止 | `実装済` | `route-engine.js`: `getSameLineParallelCorridors`, `getSameLineParallelEdgeMap`, `findLeg`, `searchMarsRoute` | `[P1-B実装済]` ①`ueno-omiya` コリドー `cSts` 補完（P1-A済）。②`shinkansen-yamagata`（奥羽本線 10区間）および `shinkansen-akita`（田沢湖線・奥羽本線 5区間）との並行同一線重複判定を実装。③長与支線（`kyushu-nagasaki-nagayo`）は旅規第16条の2第1項第5号上別線扱いであることを確認・回帰テスト化済。 |
-| `A-03` | 新幹線と並行在来線の条件付き別線扱い15区間（旅規第16条の2 第2項） | 三島〜静岡・名古屋〜米原・新大阪〜西明石・福山〜三原・三原〜広島・広島〜徳山・福島〜仙台・仙台〜一ノ関・一ノ関〜北上・北上〜盛岡・熊谷〜高崎・高崎〜越後湯沢・長岡〜新潟・博多〜久留米・筑後船小屋〜熊本の15区間は、途中駅発着または途中駅での他線接続時に限り別線扱い | `一部実装・要修正` | `route-engine.js`: `getSameLineParallelCorridors` (`isParagraph2: true` 15区間), `searchMarsRoute` (`cond1`/`cond2` 判定) | ①`nagoya-maibara` の `cLines` から `tokai-minoakasaka` を削除し、大垣での美濃赤坂線接続時の別線成立を是正（`[P1-B解消済]`）。②同一線区間で複数回往復する場合や、`cond2` の「途中駅接続後さらに同じ区間を戻る」特殊ケースの厳密検証が課題。 |
+| `A-03` | 新幹線と並行在来線の条件付き別線扱い15区間（旅規第16条の2 第2項） | 三島〜静岡・名古屋〜米原・新大阪〜西明石・福山〜三原・三原〜広島・広島〜徳山・福島〜仙台・仙台〜一ノ関・一ノ関〜北上・北上〜盛岡・熊谷〜高崎・高崎〜越後湯沢・長岡〜新潟・博多〜久留米・筑後船小屋〜熊本の15区間は、途中駅発着または途中駅での他線接続時に限り別線扱い | `実装済` | `route-engine.js`: `getSameLineParallelCorridors` (`isParagraph2: true` 15区間), `evaluateParagraph2Conditions` | `[P2実装済]` 重複していた `cond1`/`cond2` 判定を `evaluateParagraph2Conditions` へ一元化し、単なる路線ID一致でなくコリドー内駅間セグメント判定（`isSegInCorridor`）へ厳密化（`名古屋〜米原(新幹線)→岐阜→高山` 等の途中駅他線接続・再進入ケースをテスト検証済）。 |
 | `A-04` | 完全別線扱い区間（東京〜熱海・新下関〜博多） | 2026年3月14日改定により東海道新幹線（東京〜熱海）は東海道本線と、山陽新幹線（新下関〜博多）は山陽本線・鹿児島本線と完全別線扱い（運賃別計算・選択乗車不可・両線往復可） | `実装済` | `route-engine.js`: `TOKAIDO_SHINKANSEN_SEPARATE_STATIONS`, `SANYO_SHINKANSEN_SEPARATE_STATIONS`, `isSeparateShinkansen`, `getSeparateShinkansenTrackType`, `searchMarsRoute` | 物理駅ID（東京・品川・新横浜・小田原・熱海・新下関・小倉・博多）を共有しつつトラック種別を分離し、新在乗り分けを合法判定。同一物理駅を中間で2度通過する8の字交差は禁止を維持。 |
 | `A-05` | 分岐駅を通過する列車に乗車する場合の特例（旅規第160条の4 全45区間） | 例：代々木〜新宿（中央線・山手線）、金山〜名古屋（中央線・東海道線）、西小倉〜小倉（日豊線・鹿児島線）等、分岐駅を通過する列車に乗車し分岐先駅まで往復する区間のキロ数除外・区間外乗車特例（※日暮里〜上野は `A-06` 側） | `実装済` | `data/fare-rules-data.js`: `BRANCH_PASS_EXEMPTIONS` (45区間); `route-engine.js`: `detectBranchAndTurnaroundExemptions`, `searchMarsRoute`; `fare-engine.js`: Stage 3 Step 2; `optimizer-engine.js`: `canStopoverAll` | `[P1-B実装済]` 全45区間の新幹線停車駅を総点検し、既存16区間に加え基準規程第43条の2対象2区間（`西小倉〜小倉`, `吉塚〜博多`：`separateConvOnlyDeduction` で在来線片道のみ控除）を補完（計18区間）。`canStopoverAll` での `nonStopoverStationIds` 途中下車不可判定および `L,R`/`R,L` 経由指定時の `futureStops` 解放も完了。 |
 | `A-06` | 特定の列車による折り返し区間外乗車（旅規第160条の6 全15区間） | 例：西小倉〜小倉（特急ソニック等）、日暮里〜上野（特定列車の上野折り返し等）、札幌〜白石、岡山〜倉敷等、指定列車で分岐駅を越えて折り返す際の区間外乗車特例（15区間） | `実装済` | `data/fare-rules-data.js`: `SPECIFIC_TRAIN_TURNAROUND_EXEMPTIONS` (15区間); `route-engine.js`: `detectBranchAndTurnaroundExemptions`, `searchMarsRoute`; `fare-engine.js`: Stage 3 Step 2 (`ruleId: 'A-06'`) | `[P1-B実装済]` 15区間マスタに加え、`searchMarsRoute` の `relaxFutureStopsForTurnaroundEntry` および累積 `combinedPrevSegs` 遡り修正により `日暮里〜上野` を含む `[R,L]`/`[L,R]` 両順経由指定が一筆書きで正常成立。`fare-engine.js` の `appliedRules.ruleId` を `'A-06'`（併用時 `'A-05/A-06'`）へ修正済。 |
-| `A-07` | 選択乗車（旅規第157条第1項） | 並行する新幹線・在来線（第16条の2対象区間等）や複乗・特定路線ペアにおいて、片方の経路の乗車券で他方を選択乗車できる特例 | `一部実装・要修正` | `route-engine.js`: `searchMarsRoute` (`parallelRuleBadges` 内 `optional-riding` 判定, L3509-3526) | 第16条の2第2項の15区間（片側通過時）のみ「選択乗車可」バッジを出力。第157条第1項各号に規定される一般の選択乗車区間（例：横浜〜大船間の横須賀線/東海道本線以外の別線選択、東海道・山陽・東北の原則同一線区間における選択乗車バッジ、特定路線間選択乗車）は網羅されていない。 |
+| `A-07` | 選択乗車（旅規第157条第1項） | 並行する新幹線・在来線（第16条の2対象区間等）や複乗・特定路線ペアにおいて、片方の経路の乗車券で他方を選択乗車できる特例 | `実装済` | `route-engine.js`: `searchMarsRoute` (`parallelRuleBadges` 内 `optional-riding` 判定, `CONVENTIONAL_OPTIONAL_RIDING_CORRIDORS`) | `[P2実装済]` 第16条の2第2項15区間に加え、原則同一線区間（`京都〜新大阪` 等）の新幹線/在来線ペアおよび在来線複線・特定選択区間10区間（`横浜〜大船` 根岸線、`日暮里〜赤羽`、`赤羽〜大宮`、`品川〜鶴見`、`東京〜蘇我`、`山科〜近江塩津`、`大阪〜天王寺`、`三原〜海田市`、`岩国〜櫛ヶ浜`、`大沼〜森`）の `optional-riding` バッジに対応。 |
 | `A-08` | 共用新幹線区間（東北・上越・北陸・山形・秋田）の扱いと営業キロ | 東北・上越新幹線（東京〜大宮）、北陸新幹線（大宮〜高崎）の線路共用、および山形（福島〜新庄）・秋田（盛岡〜秋田）のミニ新幹線在来線扱い（奥羽本線・田沢湖線） | `実装済` | `data/fare-rules-data.js`: `MINI_SHINKANSEN_LINE_IDS`, `isRuleShinkansenSegment`, `isLocalLineSegment`; `route-engine.js`: `SHARED_SHINKANSEN_EXCLUDE_STATIONS`, `buildMarsTicketViaString`, `getSameLineParallelCorridors`; `fare-engine.js`: `evaluateSuburbanArea` | `[P1-B実装済]` 運転系統上の `isShinkansen`（UI・地図・直通・分岐駅通過用）と規則上の新幹線（`isRuleShinkansenSegment`）を分離。秋田新幹線 盛岡〜大曲の田沢湖線地方交通線換算（大曲〜秋田は幹線）、山形新幹線の仙台近郊区間在来線扱い、マルス経由印字（`奥羽` / `田沢湖線・奥羽`）、および並行在来線との同一線重複判定をすべて実装。 |
 
 ---
@@ -91,7 +91,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `C-01` | 特定都区市内（旅規第86条：11都市、200km超判定、中心駅計算） | 札幌・仙台・東京（区）・横浜・名古屋・京都・大阪・神戸・広島・北九州・福岡の11都市発着で中心駅営業キロ200km超の場合、中心駅発着として運賃計算 | `実装済` | `data/fare-rules-data.js`: `SPECIFIC_CITY_ZONES`; `fare-engine.js`: `evaluateZoneRules`, `stripAndReplaceZoneEndpoint` (Stage 3 Step 5) | Stage 3 Step 5により近郊区間最短・分岐・第69条・第70条反映後の `postArt70Km` で評価・算出（`東京→呉→広島` 等でも第69条短縮保持・近郊区間完結時はStep 1優先）。 |
 | `C-02` | 東京山手線内（旅規第87条：100km超〜200km以下判定、中心駅計算） | 東京山手線内発着で中心駅（東京）基準の営業キロが100km超〜200km以下の場合、東京駅発着として運賃計算 | `実装済` | `data/fare-rules-data.js`: `SPECIFIC_CITY_ZONES.yamanote`; `fare-engine.js`: `evaluateZoneRules` (Stage 3 Step 5) | Stage 3 Step 1後の最短経路セグメント上で評価するため、近郊区間大回り（例：`品川→千葉→成田→我孫子→大宮→上野` は最短10.4kmのため不適用、最短自体が100km超〜200km以下の `東京→黒磯` 等は正しく適用）。 |
-| `C-03` | ゾーン再通過時の適用除外（旅規第86条・第87条ただし書） | ゾーン発（または着）後、一旦ゾーン外へ出て再び同ゾーン内に進入・通過（`IN→OUT→IN` の片道発着等）する場合は特例を適用しない | `一部実装・要修正` | `fare-engine.js`: `getZoneTransitions`, `isZoneReentry` | `isZoneReentry` により発側/着側 `trans.length > 2`・同一ゾーン `> 3` を除外している。ただし、`isZoneReentry` / `isStationInZone` の近接判定が緯度経度差 `< 0.8` 頼みである点、および同一ゾーン発着で `centerFareKm <= 200`（都区市内不成立）時に `isSameCityZone` フラグが片側判定へのフォールバックをブロックする条件整理が必要。 |
+| `C-03` | ゾーン再通過時の適用除外（旅規第86条・第87条ただし書） | ゾーン発（または着）後、一旦ゾーン外へ出て再び同ゾーン内に進入・通過（`IN→OUT→IN` の片道発着等）する場合は特例を適用しない | `実装済` | `fare-engine.js`: `isStationInZone`, `getZoneTransitions`, `isZoneReentry`, `evaluateZoneRules` | `[P2実装済]` `isStationInZone` に `ヶ/ケ` 表記正規化・都道府県一致判定（他県同名駅7件排除）・近接閾値 `< 0.6` を導入し、全12ゾーン・4,322駅で誤判定ゼロを検証。また `evaluateZoneRules` で同一特定都区市内 `<= 200km` 不成立時の片側東京山手線内（第87条）フォールバックを分離・許容。 |
 | `C-04` | 境界駅〜中心駅の営業キロマスタ（`BORDER_TO_CENTER_KILOS` 網羅性・欠落） | 各ゾーンの境界駅〜中心駅間の公式営業キロ（在来線・新幹線別）を正確に保持すること | `実装済` | `fare-engine.js`: `BORDER_TO_CENTER_KILOS` (72件), `getBorderToCenterDistance` | `[P1-A実装済]` 全12ゾーン（`kitakyushu`/`fukuoka` キー統一、筑肥線5駅除外、実駅ID `st-xxxx` 統一、ゾーン外誤登録削除、`kobe::shin-kobe: 0` 等）72件の境界駅公式キロを全面整備し、グラフ境界未カバー0件・全件一致をスクリプト検証済。 |
 | `C-05` | ゾーン適用時の会社別・幹地別営業キロ振り替え（東京〜品川の東海道新幹線境界・地方交通線除外） | ゾーン適用時は実乗車区間を除去し、境界駅〜中心駅間のキロを所属会社別・幹線別キロへ計上（東京都区内品川〜東海道新幹線はJR東海） | `実装済` | `fare-engine.js`: `ZONE_COMPANY_MAP`, `stripAndReplaceZoneEndpoint` | 品川境界＋東海道新幹線時のJR東海振替に加え、P0でゾーン内実乗区間の除去を会社別キロだけでなく `effectiveTrunkKm`/`effectiveLocalKm` にも同期反映（例：`東京→古市橋` で可部線4.8km除去、`東京→呉→広島` の第69条跨ぎでも誤差ゼロ）。 |
 | `C-06` | 発着が同一ゾーンで一旦外に出て戻る場合の扱い | 発着が同一の特定都区市内／山手線内で一度外に出て戻る（`IN→OUT→IN`、例：`東京→郡山→いわき→錦糸町`）場合の特例適用・中心駅基準計算 | `実装済` | `fare-engine.js`: `evaluateZoneRules`, `evaluateRouteFareAndRules` (Stage 3 Step 1 -> Step 5) | Stage 3 Step 1（近郊区間最短置換）後に `IN→OUT→IN` の3遷移と `postArt70Km + deptDelta + destDelta` を評価するため、近郊区間内大回りは最短運賃、近郊区間外経由200km超のみ双方都区市内が正しく適用される。 |
@@ -104,8 +104,8 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `D-01` | 幹線・地方交通線の区分と換算キロ計算（旅規第84条・別表第1号） | 別表第1号の地方交通線は10km以下は固有表、11km以上・混在時は営業キロ×1.1の換算キロで計算し、合計を1km未満切り上げ | `実装済` | `data/fare-rules-data.js`: `LOCAL_LINE_IDS`, `isLocalLineSegment`; `fare-engine.js`: `calculateBaseFare`, Stage 4 | `[P1-A/B実装済]` `kesennuma-line` 追加・`oito-west` オーファン削除・JR西電特内地方線（桜井線・和歌山線）の1.1倍非適用化（P1-A）に加え、`shinkansen-akita` 盛岡〜大曲間（田沢湖線）の地方交通線換算（大曲〜秋田は幹線）を実装（P1-B）。 |
 | `D-02` | 本州3社・三島3社の運賃表および長距離賃率計算 | 東・海・西・北・四・九の6社運賃表および601km超・1001km超の長距離対キロ賃率式による計算 | `実装済` | `fare-engine.js`: `JREAST_BASE_FARE_TABLE` (L18-70), `JR_CENTRAL_WEST_FARE_TABLE` (L73-91), `calculateCentralWestBaseFare`, `calculateKyushuBaseFare`, `calculateHokkaidoBaseFare`, `calculateShikokuBaseFare`, `calculateBaseFare`; `data/fare-rules-data.js`: L209-261 | 6社運賃表および長距離計算式を完備（ただしJR東日本1001km超は `centralWest + 440` 式を使用、JR北海道601-1000km・JR九州600kmまでテーブル搭載）。 |
-| `D-03` | 跨線利用時の通算加算方式（2026年3月改定 JR東日本加算額表 + 三島3社加算額表） | 複数社を跨ぐ場合、全社合算キロの本州3社基準額に、JR東日本・北海道・四国・九州の自社営業キロに対応する加算額を加算 | `一部実装・要修正` | `fare-engine.js`: `JREAST_ADDON_TABLE`, `calculateEastAddOn`, `calculateMishimaAddOn`, `calculateBaseFare`; `data/fare-rules-data.js`: L264-277 | ①JR東日本・三島3社それぞれの加算額テーブル自体は実装済。②`isInterCompany` 分岐が `isLocalOnly` より前にあるため、地方交通線のみ10km以下で社界を跨ぐ区間（大糸線等）で基準額に地方10km以下表でなく本州幹線表が使われる。③第69条・都区市内・近郊区間適用時の各社別キロ再配分に不整合あり。 |
-| `D-04` | 電車特定区間・大阪環状線運賃・その他特定区間運賃 | JR西日本C表（電車特定区間）・D表（大阪環状線内）のほか、JR東日本（品川〜横浜等）、JR西日本（大阪〜三ノ宮、京都〜大阪等）、JR東海、JR九州の特定区間割引運賃 | `一部実装・要修正` | `data/fare-rules-data.js`: `WEST_DENSHA_TOKUTEI_TABLE`, `WEST_OSAKA_LOOP_TABLE`, `WEST_DENSHA_TOKUTEI_LINES`, `WEST_DENSHA_TOKUTEI_STATIONS`; `fare-engine.js`: `calculateBaseFare`, Stage 4 | ①`WEST_DENSHA_TOKUTEI_LINES` による線区限定（新幹線除外）および地方交通線（桜井線・和歌山線）の換算キロ前 C表優先適用は `[P1-A解消済]`。②**JR東日本・東海・西（幹線特定）・九州の特定区間運賃は P2 で未実装**。 |
+| `D-03` | 跨線利用時の通算加算方式（2026年3月改定 JR東日本加算額表 + 三島3社加算額表） | 複数社を跨ぐ場合、全社合算キロの本州3社基準額に、JR東日本・北海道・四国・九州の自社営業キロに対応する加算額を加算 | `実装済` | `fare-engine.js`: `JREAST_ADDON_TABLE`, `calculateEastAddOn`, `calculateMishimaAddOn`, `calculateBaseFare`, Stage 4; `data/fare-rules-data.js`: L264-277 | `[P2実装済]` `isInterCompany` 分岐内でも `isLocalOnly` または幹線＋地方交通線混在の合計 `10km以下`（大糸線 `中土〜白馬大池` 等）では換算1.1倍せず、基準額を本州幹線表ではなく `LOCAL_UNDER_10KM_TABLES`（10km以下地方表）から算出するよう修正（第84条・第85条準拠）。 |
+| `D-04` | 電車特定区間・大阪環状線運賃・その他特定区間運賃 | JR西日本C表（電車特定区間）・D表（大阪環状線内）のほか、JR東日本（品川〜横浜等）、JR西日本（大阪〜三ノ宮、京都〜大阪等）、JR東海（名古屋〜岐阜等）の特定区間割引運賃（JR九州は旅規第79条特定区間なし） | `実装済` | `data/fare-rules-data.js`: `WEST_DENSHA_TOKUTEI_TABLE`, `WEST_OSAKA_LOOP_TABLE`, `WEST_DENSHA_TOKUTEI_LINES`, `WEST_DENSHA_TOKUTEI_STATIONS`, `SPECIAL_SECTION_FARES`, `findSpecialSectionFare`; `fare-engine.js`: `calculateBaseFare`, Stage 4 (`appliedSpecialFare`); `cli.js`: `formatFareRules` | `[P2実装済]` 2026年3月14日改定後のJR東日本継続12区間（18区間廃止除外）、JR東海6区間（名古屋〜岐阜470円等）、JR西日本6区間（大阪〜京都570円・大阪〜三ノ宮410円・大阪〜神戸450円・京都〜三ノ宮1,100円等：本体基準統一）を厳格条件（発着＋経路一致・ゾーン非適用・新幹線非利用・非跨線）で適用、`appliedSpecialFare`・`ruleId: 'D-04'` を返却。 |
 | `D-05` | 小児運賃・学生割引（旅規第28条：100km超判定基準・端数処理） | 小児は大人運賃の半額（10円未満切捨）、学割は運賃計算の基準となる営業キロ100km超で2割引（10円未満切捨） | `実装済` | `fare-engine.js`: `evaluateRouteFareAndRules` (`evalBasisKm`, `isStudentEligible`, `studentFare`) | 端数処理および基準営業キロ `evalBasisKm`（Stage 3後の `workingBasisKm` / `zoneResult.fareBasisKm`）による100km超判定を実装済。近郊区間大回り時も最短経路基準キロ（`10.4km` 等）で誤発動せず、最短自体が100km超なら正しく学割対象となる。 |
 | `D-06` | 往復割引（2026年3月廃止への対応） | 2026年3月13日限りで往復乗車券・往復割引（601km以上1割引）を完全廃止 | `実装済` | `fare-engine.js`: 往復割引なし; `optimizer-engine.js`: L2343, L2464 (`branchOneWayFare * 2`) | 往復割引を適用せず片道運賃×2で統一計算しており、2026年3月14日以降の新規則に完全準拠。 |
 | `D-07` | 運賃改定による各種特例・端数処理（10円単位切上/切捨/四捨五入） | 営業キロ1km未満切上、長距離賃率額×1.1の10円未満四捨五入、小児/学割の10円未満切捨、バリアフリー料金廃止 | `実装済` | `fare-engine.js`: `Math.ceil(km)` (L111, L121, L131, L1169), `Math.round((calcBase * 1.10) / 10) * 10` (L232, L247, L262, L277), `Math.floor(... / 10) * 10` (L1531, L1538) | 各段階の端数処理が公式規則通りに実装されている。 |
@@ -118,11 +118,11 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `E-01` | 有効期間日数（旅規第154条：基準キロの妥当性、近郊区間完結時の当日限り） | 100km以下および大都市近郊区間内完結は当日限り（1日）、101〜200kmは2日、以降200kmごとに+1日（特定都区市内・山手線内適用時は中心駅基準キロ） | `実装済` | `fare-engine.js`: `calculateValidityDays` (L500-504), L1542 | 計算式 `Math.floor((km - 1) / 200) + 2`、100km以下・近郊区間完結時の1日制限、都区市内適用時の `evalBasisKm` 使用が準拠（※ただし `B-04` の近郊区間内新幹線判定バグおよび `C-02` の順序バグの影響は間接的に受ける）。 |
 | `E-02` | 途中下車可否（旅規第156条） | 100km以下・近郊区間完結・特定都区市内/山手線内各駅・分岐駅特例区間内・一周発着駅では途中下車不可、それ以外で有効期間内なら途中下車可 | `実装済` | `fare-engine.js`: `evaluateStopover`, Stage 4; `optimizer-engine.js`: `canStopoverAll`; `app.js`: L8027-8039 | `[P1-A/B実装済]` 100km以下・近郊区間（大阪近郊新幹線 `B-04`・山形新幹線含む）・特定都区市内・一周発着駅に加え、`optimizer-engine.js` `canStopoverAll` での `branchExemptions[].nonStopoverStationIds` 途中下車不可判定および `A-05`/`A-06` 全特例連携を完了。 |
-| `E-03` | マルス16経路制限（出札補充券判定） | マルス端末の経路入力上限16経路を超過する場合は出札補充券での手書き発券扱い | `一部実装・要修正` | `fare-engine.js`: Stage 4; `app.js`: L8042-8080, L8110-8120 | `marsRouteCount` が `lineRuns.length`（省略前ラン数）でカウントされており、`buildMarsTicketViaString` での第70条省略・都区市内省略・新幹線乗換駅挿入後の実マルス入力経路数（駅名含む16枠／字数制限）と必ずしも一致しない。 |
-| `E-04` | マルス経由印字ルール（略称、中央東統合、第70条省略、都区市内完結省略、新幹線乗換駅印字・省略、東京乗換分離） | JRマルス券面の経由印字規約に沿った路線略称変換、中央東統合（神田〜東京・代々木〜新宿）、第70条・都区市内省略、新幹線前後の接続駅印字、東海道/東北系東京乗換分離 | `一部実装・要修正` | `route-engine.js`: `MARS_LINE_NAMES`, `getMarsLineName`, `buildMarsTicketViaString` | ①`kesennuma-line` 追加・オーファン削除・`RULE_70_STATION_NAMES` 共通化（P1-A済）。②ミニ新幹線（山形→`奥羽` / 秋田→`田沢湖線・奥羽`）・基準規程43条の2（`吉塚〜博多` 除外）は `[P1-B解消済]`。③`centerName` 手動入力フォールバック拡充は P2 対象。 |
+| `E-03` | マルス16経路制限（出札補充券判定） | マルス端末の経路入力上限16経路を超過する場合は出札補充券での手書き発券扱い | `実装済` | `route-engine.js`: `buildMarsTicketViaString`, `searchMarsRoute`; `fare-engine.js`: Stage 4; `app.js`: `renderMarsTicket` | `[P2実装済]` `searchMarsRoute` で `buildMarsTicketViaString` の省略後要素 `finalMarsNamesList`（第70条省略・都区市内省略・中央東統合・分岐省略・新幹線乗換駅含む）を基準に `marsRouteCount` / `isMarsIssuable` を確定（17経路→第70条省略後15経路の発券可能判定等に対応）。 |
+| `E-04` | マルス経由印字ルール（略称、中央東統合、第70条省略、都区市内完結省略、新幹線乗換駅印字・省略、東京乗換分離） | JRマルス券面の経由印字規約に沿った路線略称変換、中央東統合（神田〜東京・代々木〜新宿）、第70条・都区市内省略、新幹線前後の接続駅印字、東海道/東北系東京乗換分離 | `実装済` | `route-engine.js`: `MARS_LINE_NAMES`, `getMarsLineName`, `buildMarsTicketViaString` (`resolveZoneCenterName`) | `[P1-A/B・P2実装済]` `RULE_70_STATION_NAMES` 共通化（P1-A）、ミニ新幹線（`奥羽`/`田沢湖線・奥羽`）・基準規程43条の2除外（P1-B）に加え、P2にて `buildMarsTicketViaString` の `centerName` 省略フォールバックを `SPECIFIC_CITY_ZONES` 全12ゾーン対応へ汎用化。 |
 | `E-05` | 幹在識別記号12桁（東京〜熱海、米原〜新大阪、新下関〜博多） | 券面「乗車券」直下に3区間各4桁（計12桁：`■` 新幹線 / `□` 在来線 / `・` 対象外）の識別記号を印字 | `実装済` | `app.js`: `segmentOverlapsRange` (L7563-7579), `buildKanZaiMark` (L7581-7655), L7928-7940, L8302-8322 | Web券面・PNG出力ともに3区間12桁を厳密判定して描画（ただし `cli.js` のJSON出力には未収録）。 |
 | `E-06` | 同名駅略号（`MARS_DUPLICATE_STATION_MAP` 網羅性） | 郡山（(北)/(関)）、福島（(北)/(環)）、大久保（(中)/(陽)/(奥)）等の同名駅に正式線名略号を付与 | `実装済` | `route-engine.js`: `MARS_DUPLICATE_STATION_MAP` (L219-388), `getMarsStationName` (L390-398); `app.js`: `getStationMarsName` (L210-220) | `build-data.js` 内の全54同名駅グループの該当駅IDが100% `MARS_DUPLICATE_STATION_MAP` に収録されていることをスクリプト検証済。 |
-| `E-07` | 券サイズ（85mm / 120mm）および6社地紋 | 経由数・文字数に応じた85mm/120mm自動切替、および発売社に応じた6社地紋（E/C/W/北/S/K）表示 | `一部実装・要修正` | `app.js`: `MARS_COMPANY_MARKS` (L7658-7665), `getMarsJimonDataUri` (L7668-7681), `getStationCompanyKey` (L4579-4596), L8042-8080 | 120mm判定が `marsCount >= 7 || marsStrLen >= 28` の簡易閾値。また6社地紋の判定関数 `getStationCompanyKey` が発駅の都道府県マップ中心のため、境界駅（例: 下関や京都・新大阪の東海道新幹線発着）の発券会社切替を詳細には反映しない。 |
+| `E-07` | 券サイズ（85mm / 120mm）および6社地紋 | 経由数・文字数に応じた85mm/120mm自動切替、および発売社に応じた6社地紋（E/C/W/北/S/K）表示 | `実装済` | `app.js`: `MARS_COMPANY_MARKS`, `getMarsJimonDataUri`, `getStationCompanyKey`, `getTicketIssuingCompanyKey`, `renderMarsTicket`, `exportMarsTicketPng` | `[P2実装済]` 駅名標カラー用 `getStationCompanyKey` と券面地紋発売会社用 `getTicketIssuingCompanyKey` を分離し、東海道新幹線（東京/品川/新横浜/小田原/熱海/米原/京都/新大阪→`central`）・山陽新幹線/博多南線（小倉/博多→`west`）・北海道新幹線（新青森→`hokkaido`）等、境界駅の発券会社を運行会社と実乗経路に基づき正確に切替。また85mm/120mm判定も省略後 `marsRouteCount` に連動。 |
 
 ---
 
@@ -130,8 +130,8 @@
 
 | ID | ルール名・根拠条文 | 公式ルール概要 | 現状ステータス | 実装箇所（ファイル・関数/定数） | 現状の課題・未対応エッジケース・既知バグ |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `F-01` | 分割購入DP（`findOptimalSplitTickets`）の概算運賃と厳密運賃の乖離リスク | 経路上の各駅で分割購入した合算運賃の最安探索が、第69/70条・特定都区市内・特定区間運賃等を反映した厳密運賃と一致すること | `一部実装・要修正` | `optimizer-engine.js`: `estimateSubFare` (L654-720), 2次元DP (L732-770), `buildExactSubTicket` (L313-539), 局所最適化 (L810-841) | ①DP表を作る `estimateSubFare` が第69条・第70条・特定都区市内・近郊区間短縮・特定区間運賃を一切考慮しないため、±2駅局所探索の範囲外にある最適分割点（例: 都区市内境界や第70条境目）を見逃すリスクがある。②厳密評価関数 `buildExactSubTicket` L456 が `article70Applied: false, article70ShortenKm: 0` 固定のため、東京跨ぎの分割切符が実態より高額に評価されるバグあり。 |
-| `F-02` | 延長先買い（101km超え・近郊区間脱出）の適法性・前途放棄の扱い | 目的地の手前で途中下車したい場合に、101km超または近郊区間外の駅まで通し購入して目的地で前途放棄下車する手法の適法性・正確性 | `一部実装・要修正` | `optimizer-engine.js`: `findExtensionTargets` (L961-1075), 戦略4 (L1812-1866), 戦略5内延長 (L2025-2051, L2182-2208) | 途中下車不可条件の解消手段としては有効に動作するが、①近郊区間脱出判定が `evaluateSuburbanArea`（`B-03`/`B-04` の不整合あり）に依存、②特定都区市内ゾーン内の駅が目的地のときの前途放棄可否・ゾーン適用との併用案内が簡易的。 |
+| `F-01` | 分割購入DP（`findOptimalSplitTickets`）の概算運賃と厳密運賃の乖離リスク | 経路上の各駅で分割購入した合算運賃の最安探索が、第69/70条・特定都区市内・特定区間運賃等を反映した厳密運賃と一致すること | `実装済` | `optimizer-engine.js`: `estimateSubFare`, `findOptimalSplitTickets`, `buildExactSubTicket` | `[P0/P3実装済]` ①`estimateSubFare` に `D-04` 特定区間運賃（`SPECIAL_SECTION_FARES`）・`WEST_DENSHA_TOKUTEI_LINES` + 換算前営業キロ100km以下判定・`D-03` 地方交通線混在10km以下（`isMixedUnder10km`/`centralKm`）を組み込み。②`keySplitIndices`（特定区間端・特定都区市内境界・会社境界・第69/70条境界）を抽出し、`exactCache` 付き厳密評価を2分割・3分割および局所最適化へ統合。③`buildExactSubTicket` で `FareRulesData.isRuleShinkansenSegment` 適用、`evaluateSuburbanArea` への区間リスト渡し、Omittion適用後 `marsNamesList.length` と `fareRules.marsRouteCount` / `isMarsIssuable` 同期、第70条再評価を実施。 |
+| `F-02` | 延長先買い（101km超え・近郊区間脱出）の適法性・前途放棄の扱い | 目的地の手前で途中下車したい場合に、101km超または近郊区間外の駅まで通し購入して目的地で前途放棄下車する手法の適法性・正確性 | `実装済` | `optimizer-engine.js`: `canStopoverAndDrop`, `collectBranchNonStopoverSet`, `findExtensionTargets`, `findCheapestTicketPlan` | `[P3実装済]` ①`canStopoverAndDrop(routeResult, midStops, dropId, stations)` により「途中下車駅（`midStops`）は規則上すべて途中下車可」「最終降車駅（`dropId`）は発ゾーン内・分岐駅特例通過区間内を禁止、着ゾーン内は前途放棄・回収扱いとして許可」を厳密分離判定。②`findExtensionTargets` が全区間メタデータ＋`subSegments` を `FareEngine.evaluateSuburbanArea` へ渡し、`canStopoverAndDrop` と連動。③戦略4/5で着ゾーン内降車時の「前途放棄・回収」案内を出力。 |
 | `F-03` | 新幹線1区間組み込みによる近郊区間解除（完全別線区間と同一線区間の扱い） | 近郊区間内完結で100km超時に、近郊区間から除外されている新幹線区間を1区間挟んで途中下車可能にする戦略（完全別線は別途特急券必須・同一線区間は在来線乗車可。大阪近郊区間では `新大阪〜西明石` のみ除外対象） | `実装済` | `optimizer-engine.js`: `SUBURBAN_BYPASS_SHINKANSEN_PAIRS`, `isSeparateShinkansenBypassPair`, `getShinkansenBypassDetails`, `findSuburbanBypassesWithShinkansen` | `[P1-A実装済]` `SUBURBAN_BYPASS_SHINKANSEN_PAIRS` および `insertCandidatePatterns` から大阪近郊区間内の `京都〜新大阪` を削除し、大阪近郊脱出候補を `新大阪〜新神戸` 等のみに整合（`B-04` と連動）。 |
 
 ---
@@ -193,8 +193,8 @@ flowchart TD
 | **① 経路探索**<br>(`PathFinder`) | ・グラフ構築・最短/一筆書き探索<br>・共用新幹線除外<br>・`shinkansenSegments` 展開 | `{ deptId, viaIds[], destId, searchMode, useShinkansen, shinkansenSegments[] }` | `{ fullSegments[], stops[], allStationIds[], hasEstimatedDistance, directShortestSegments[] }` |
 | **② 経路成立・重複判定**<br>(`ValidityChecker`) | ・第68条（連続・折り返し・一周）<br>・第16条の2 第1項/第2項・第16条の3<br>・完全別線（東京〜熱海/新下関〜博多）<br>・第160条の4/6（分岐・折り返し特例） | `{ fullSegments[], stops[], deptId, destId }` | `{ isOneWayTrip, isLoopRoute, hasDuplicate, duplicateStationIds[], branchExemptions[], parallelRuleBadges[] }` |
 | **③ 営業キロ補正（P0/P1-A実装済）**<br>(`DistanceCorrector`) | **適用順序を厳密固定**:<br>1. 近郊区間判定（第157条第2項）→ 完結なら `shortestSegments` に置換し以後を評価（5エリア境界・大阪新幹線例外 `[P1-A済]`）<br>2. 分岐駅/特定列車控除反映<br>3. 第69条（`evaluateArticle69Rules` 全9区間・複数回通過 `[P1-A済]`）<br>4. 第70条（`evaluateArticle70Rules` `上中里・王子・東十条` 含む全駅 `[P1-A済]`）<br>5. 第86/87条（`evaluateZoneRules` + `stripAndReplaceZoneEndpoint` 全12ゾーン72件境界キロ `[P1-A済]`） | `{ fullSegments[], directShortestSegments[], branchExemptions[], isLoopRoute, deptId, destId, graph }` | `{ isSuburbanOnly, suburbanAreaName, totalKm (actualRouteTotalKm), fareBasisKm, effectiveBasisKm, zoneResult, article69Details[], article70ShortenKm, trunkKm, localKm, companyKms, appliedRules[] }` |
-| **④ 運賃計算**<br>(`FareCalculator`) | ・第84条換算キロ（電車特定区間内地方線例外 `[P1-A済]`）<br>・6社運賃表・長距離賃率・通算加算<br>・電車特定(C/D表)・特定区間運賃(P2)<br>・小児・学割（補正後 `evalBasisKm` 基準） | `{ trunkKm, localKm, companyKms, workingSegments[], evalBasisKm, isSuburbanOnly, isLoopRoute }` | `{ isAvailable, fareKm, adultFare, childFare, studentFare, isStudentEligible, primaryCompany, isInterCompany }` |
-| **⑤ 効力・券面生成**<br>(`TicketRenderer`) | ・第154条 有効期間<br>・第156条 途中下車可否（`nonStopoverStationIds` `[P1-B済]`）<br>・マルス経由印字（ミニ新幹線 `奥羽`/`田沢湖線・奥羽` `[P1-B済]`）<br>・16経路・120mm・地紋(P2)・CLI整形 | `{ workingSegments[], fareRules, validityInputs }` | `{ validityDays, stopoverAllowed, stopoverSummary, marsString, marsRouteCount, isMarsIssuable, appliedRules[] }` |
+| **④ 運賃計算**<br>(`FareCalculator`) | ・第84条換算キロ（電車特定区間内地方線例外 `[P1-A済]`・10km以下地方/混在跨線基準額 `[P2済]`）<br>・6社運賃表・長距離賃率・通算加算<br>・電車特定(C/D表)・特定区間運賃24区間(`[P2済]`)<br>・非近郊100km以下一周不可(`[P2済]`)・小児/学割 | `{ trunkKm, localKm, companyKms, workingSegments[], evalBasisKm, isSuburbanOnly, isLoopRoute }` | `{ isAvailable, fareKm, adultFare, childFare, studentFare, isStudentEligible, appliedSpecialFare, primaryCompany, isInterCompany }` |
+| **⑤ 効力・券面生成**<br>(`TicketRenderer`) | ・第154条 有効期間・第156条 途中下車可否（`P1-B済`）<br>・マルス経由印字（ミニ新幹線・全12ゾーン省略汎用化 `[P2済]`）<br>・省略後16経路カウント(`[P2済]`)・120mm・境界駅6社地紋(`[P2済]`) | `{ workingSegments[], fareRules, validityInputs }` | `{ validityDays, stopoverAllowed, stopoverSummary, marsString, marsRouteCount, isMarsIssuable, appliedRules[] }` |
 
 ---
 
@@ -211,8 +211,8 @@ flowchart TD
 | 7 | `fare-engine.js` | `SUBURBAN_DEFINITION`, `evaluateSuburbanArea` | **[P1-A解消済]** 5エリア境界精査（`shinonoi-line` 塩尻〜松本限定・大阪 `sanin-main`/`kansai-west`/`ako-line`）および大阪近郊区間新幹線（`米原〜新大阪`, `西明石〜相生` 非解除／`新大阪〜西明石` のみ解除）を実装。 | 済 |
 | 8 | `data/fare-rules-data.js`, `fare-engine.js` | `WEST_DENSHA_TOKUTEI_LINES`, `isDenshaTokuteiOnly`, `calculateBaseFare` | **[P1-A解消済]** 線区判定追加（新幹線除外）・1.1倍換算前判定・`company === 'west'` C/D表の地方線優先適用を実装（他社特定区間運賃は P2）。 | 済 |
 | 9 | `fare-engine.js` (`evaluateRouteFareAndRules`) | Stage 3 Pipeline | **[P0解消済]** 近郊区間適用時に最短セグメント置換および `evalBasisKm` の Stage 3 同期を実装。 | 済 |
-| 10 | `optimizer-engine.js` | `SUBURBAN_BYPASS_SHINKANSEN_PAIRS`, `buildExactSubTicket`, `estimateSubFare` | **[P1-A解消済]** 大阪近郊区間内の `京都〜新大阪` をバイパス候補から除外（[P0解消] 厳密評価第70条。DP用 `estimateSubFare` の精度向上は P3対応）。 | 中 |
-| 11 | `cli.js:335-368` | `formatFareRules` | CLIのJSON出力へ `article70ShortenKm`, `appliedRules` を追加済。なお `article69Details`, `isLocalOnly`, `isOsakaLoopOnly`, `isDenshaTokuteiOnly`, `primaryCompany`, `isInterCompany`, `eastKm` 等の一部詳細項目は依然省略中。 | 低 |
+| 10 | `optimizer-engine.js` | `SUBURBAN_BYPASS_SHINKANSEN_PAIRS`, `buildExactSubTicket`, `estimateSubFare`, `canStopoverAndDrop` | **[P3全解消済]** 大阪近郊 `京都〜新大阪` バイパス除外（P1-A）、厳密評価第70条（P0）、`estimateSubFare` 規則整合・`keySplitIndices` + `exactCache`・`marsRouteCount` 同期・`canStopoverAndDrop` 延長先買い判定を実装（P3）。 | 中 |
+| 11 | `cli.js` / `app.js` | `formatFareRules` / `renderMarsTicket` | `[P3完了]` `cli.js` `formatFareRules` に `isAvailable`, `primaryCompany`, `isInterCompany`, `trunkKm`, `localKm`, `eastKm`〜`kyushuKm`, `article69Details` を追加、`app.js` `renderMarsTicket` に `特定区間運賃` ルールタグを表示。 | 低 |
 | 12 | `route-engine.js:1609` | `resolveStation` | 同名駅解決のフォールバックが「新幹線駅優先→最初の1件」となっており、同名異駅の意図しない選択を防ぐには常に駅IDまたは都道府県指定が前提となる（`cli.js` は都道府県フィルタ対応済）。 | 低 |
 
 ---
@@ -242,19 +242,24 @@ flowchart TD
    - `MINI_SHINKANSEN_LINE_IDS` / `isRuleShinkansenSegment` により UI/地図と規則判定を分離し、秋田新幹線 盛岡〜大曲の地方交通線換算（大曲〜秋田は幹線）、山形新幹線の仙台近郊区間在来線扱い、マルス印字（`奥羽` / `田沢湖線・奥羽`）、および並行在来線との同一線15コリドー重複判定を実装。
    - `nagoya-maibara` の `cLines` から `tokai-minoakasaka` を削除・整理し、長与支線の別線扱い確認テストを追加（`Active Regression: 91 / 91 PASS`, `XFAIL: 0 / 0`）。
 
-### Phase P2: 運賃精度・マルス券面・発券判定の向上
-1. **特定区間運賃マスタの導入**:
-   - 2026年3月14日改定後のJR東日本継続特定区間（品川〜横浜、渋谷〜横浜、新宿〜八王子等）およびJR東海・西日本（幹線内特定）・九州の主要特定区間運賃テーブルを実装。
-2. **マルス券面・発券判定の厳密化**:
-   - `buildMarsTicketViaString` の省略後経路に基づく16経路カウント、および `centerName` 手動入力フォールバック拡充。
-   - `app.js` `getStationCompanyKey` の境界駅発券会社判定・120mm券判定基準の精緻化。
-3. **一般選択乗車（第157条第1項）および第16条の2第2項エッジケース拡充**:
-   - 特定路線間選択乗車と分岐重複エッジケースの補完。
+### Phase P2: 運賃精度・マルス券面・発券判定の向上（✅ 完了）
+1. **特定区間運賃マスタの導入（完了）**:
+   - `data/fare-rules-data.js` に `SPECIAL_SECTION_FARES`（2026年3月14日改定後のJR東日本継続12区間・18区間廃止除外、JR東海6区間、JR西日本京阪神6区間、計24区間：JR九州は旅規上なし）および `findSpecialSectionFare` を実装。
+   - `fare-engine.js` Stage 4 にてゾーン非適用・非跨線・新幹線非利用・発着＆経由路線完全一致時のみ適用し、`appliedSpecialFare`・`ruleId: 'D-04'` を返却（`cli.js` JSON出力にも対応）。
+2. **運賃・経路エッジケースの解消（完了）**:
+   - `D-03`: 合計10km以下の地方交通線単独／幹地混在跨線（大糸線 `中土〜白馬大池` 等）で基準額を `LOCAL_UNDER_10KM_TABLES` から算出。
+   - `A-01`: `MAX_BACKTRACK_ATTEMPTS` を `24` へ引き上げ、非近郊区間100km以下一周（`岡山〜倉敷〜総社〜岡山` 47km）の `isAvailable: false`・`adultFare: 0` を厳密化。
+   - `C-03`: `isStationInZone` に `ヶ/ケ` 正規化・都道府県一致・近接閾値 `< 0.6` を実装し全12ゾーンの他県同名駅誤判定を排除、`evaluateZoneRules` の同一都区市内 `<= 200km` 時第87条フォールバックも整理。
+   - `A-03` / `A-07`: 第16条の2第2項 `evaluateParagraph2Conditions` 一元化＆セグメント粒度判定化、および第157条第1項選択乗車バッジ（原則同一線新幹線＋在来線10区間）を拡充。
+3. **マルス券面・発券判定の厳密化（完了）**:
+   - `buildMarsTicketViaString` の `centerName` 省略フォールバックを全12ゾーン対応へ汎用化し、省略後実要素数 `finalMarsNamesList.length` で `marsRouteCount` / `isMarsIssuable` を算出（第70条省略後15経路の発券可能化を確認）。
+   - `app.js` に `getTicketIssuingCompanyKey` を新設し、境界駅（東京・品川・新横浜・小田原・熱海・米原・京都・新大阪・小倉・博多・新青森・下関等）の発売会社地紋判定と120mm判定を精緻化（`Active Regression: 109 / 109 PASS`, `XFAIL: 0 / 0`）。
 
-### Phase P3: 最適化エンジンとの完全整合
-1. **分割DPの精度向上（[P0完了] 厳密評価側の第70条再評価は済）**:
-   - `estimateSubFare` への第69/70条・特定都区市内境界ヒント組み込み、または厳密評価キャッシュによる最適解見逃し防止。
-2. **近郊区間バイパス候補の是正（✅ P1-A完了）**:
-   - `SUBURBAN_BYPASS_SHINKANSEN_PAIRS` および `insertCandidatePatterns` から大阪近郊区間内の `新大阪〜京都` を削除し、大阪近郊脱出候補を `新大阪〜新神戸` 等へ統一済。
-3. **CLI（`cli.js`）出力・回帰テスト拡充**:
-   - `formatFareRules` の情報拡充および全戦略（分割・分岐往復・延長・新幹線バイパス）の規則整合自動テスト整備。
+### Phase P3: 最適化エンジンとの完全整合（✅ 完了 → Phase P0〜P3 全完了）
+1. **分割DP・厳密評価の規則完全整合（✅ P3完了：`F-01`）**:
+   - `estimateSubFare` へ `D-04`（特定区間運賃）、`WEST_DENSHA_TOKUTEI_LINES` + 換算前100km以下判定、`D-03`（10km以下跨線）を組み込み、`keySplitIndices` 抽出 + `exactCache` 付き厳密評価を統合。
+   - `buildExactSubTicket` の `isRuleShinkansenSegment` 適用、`evaluateSuburbanArea` への区間渡し、発券除外後 `marsNamesList` と `fareRules.marsRouteCount` / `isMarsIssuable` 同期を実装。
+2. **延長先買い・前途放棄判定と近郊バイパス是正（✅ P1-A / P3完了：`F-02`, `F-03`）**:
+   - `canStopoverAndDrop` により途中下車可否と着ゾーン内最終降車（前途放棄・回収）を厳密分離し、`findExtensionTargets` と戦略4/5へ統合。
+3. **UI・CLI仕上げ＆全項目回帰完了（✅ P3完了：`app.js`, `cli.js`, `tests/`）**:
+   - `app.js` 特定区間運賃タグ、`cli.js` `formatFareRules` 全詳細項目追加、ゴールデンテスト `Active Regression: 118 / 118 PASS, XFAIL: 0 / 0`（台帳全対象 36/36 項目実装完了）。

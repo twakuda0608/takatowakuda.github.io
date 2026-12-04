@@ -2669,8 +2669,18 @@
     }
 
     // 5. マルス経由線リストの組み立て（発着駅・中心駅の新幹線駅名省略）
-    const deptCenterName = (fareRules && fareRules.deptZone) ? fareRules.deptZone.centerName : ((fareRules && (fareRules.displayDeptName === '東京都区内' || fareRules.displayDeptName === '東京山手線内')) ? '東京' : null);
-    const destCenterName = (fareRules && fareRules.destZone) ? fareRules.destZone.centerName : ((fareRules && (fareRules.displayDestName === '東京都区内' || fareRules.displayDestName === '東京山手線内')) ? '東京' : ((fareRules && fareRules.displayDestName === '京都市内') ? '京都' : null));
+    const resolveZoneCenterName = (zoneObj, displayName) => {
+      if (zoneObj && zoneObj.centerName) return zoneObj.centerName;
+      if (!displayName) return null;
+      for (const z of Object.values(SPECIFIC_CITY_ZONES)) {
+        if (z.displayName === displayName || z.name === displayName) {
+          return z.centerName;
+        }
+      }
+      return null;
+    };
+    const deptCenterName = resolveZoneCenterName(fareRules ? fareRules.deptZone : null, fareRules ? fareRules.displayDeptName : null);
+    const destCenterName = resolveZoneCenterName(fareRules ? fareRules.destZone : null, fareRules ? fareRules.displayDestName : null);
 
     const marsNamesList = [];
     for (let i = 0; i < finalMergedRuns.length; i++) {
@@ -2812,7 +2822,7 @@
     // 重複区間なし（一筆書き）探索におけるバックトラック・代替経路探索
     // 前半レグの最短経路が後半レグの唯一のアクセス路を塞いでしまった場合に、
     // 原因となった路線・エッジを特定して前レグの別ルートを再探索する
-    const MAX_BACKTRACK_ATTEMPTS = (options && typeof options.maxBacktrackAttempts === 'number') ? options.maxBacktrackAttempts : 8;
+    const MAX_BACKTRACK_ATTEMPTS = (options && typeof options.maxBacktrackAttempts === 'number') ? options.maxBacktrackAttempts : 24;
     let attemptCount = 0;
     let fullLegs = null;
     let lastStuckOrigin = null;
@@ -3225,6 +3235,9 @@
           // 全レグ結合時の一筆書き・重複チェック (新在別線・ノード重複・コリドー重複)
           const testFullSegments = [];
           currentLegs.forEach(leg => leg.forEach(s => testFullSegments.push(s)));
+          if (testFullSegments.length === 0) {
+            break;
+          }
           const testExemption = detectBranchAndTurnaroundExemptions(testFullSegments, deptId, destId, stations, SAME_LINE_PARALLEL_CORRIDORS);
           const testStationIds = [testFullSegments[0].from, ...testFullSegments.map(s => s.to)];
           const testStationCounts = new Map();
@@ -3487,6 +3500,41 @@
       if (fullSegments[idx]) exemptedConvSegSet.add(fullSegments[idx]);
     });
 
+    // 旅規第16条の2 第2項（条件付き別線15区間）判定ヘルパー (cond1: 途中駅発着 / cond2: 途中駅他線接続)
+    function evaluateParagraph2Conditions(c, dName, aName, segs, stMap) {
+      const endSet = new Set(c.endpoints);
+      const intermediateStations = new Set();
+      c.shinkansenStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
+      c.conventionalStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
+
+      const cond1 = intermediateStations.has(dName) || intermediateStations.has(aName);
+      let cond2 = false;
+      const isSegInCorridor = (seg) => {
+        if (!seg) return false;
+        const n1 = stMap[seg.from] ? stMap[seg.from].name : seg.from;
+        const n2 = stMap[seg.to] ? stMap[seg.to].name : seg.to;
+        if (c.shinkansenLines.has(seg.lineId) && c.shinkansenStations.has(n1) && c.shinkansenStations.has(n2)) return true;
+        if (c.conventionalLines.has(seg.lineId) && c.conventionalStations.has(n1) && c.conventionalStations.has(n2)) return true;
+        return false;
+      };
+
+      for (let k = 0; k < segs.length - 1; k++) {
+        const s1 = segs[k];
+        const s2 = segs[k + 1];
+        const transSt = stMap[s1.to];
+        const transName = transSt ? transSt.name : s1.to;
+        if (intermediateStations.has(transName)) {
+          const in1 = isSegInCorridor(s1);
+          const in2 = isSegInCorridor(s2);
+          if ((in1 && !in2) || (!in1 && in2)) {
+            cond2 = true;
+            break;
+          }
+        }
+      }
+      return { cond1, cond2, isSeparate: (cond1 || cond2) };
+    }
+
     // エッジごとの通過回数集計 (無向エッジとして同一区間の往復または重複通過を検出)
     // 2026年3月改定対応:
     // - 東海道新幹線と東海道本線の東京〜熱海間は完全別線扱いのため、乗り分け往復は「重複なし」として許可
@@ -3553,30 +3601,8 @@
             } else {
               // 第16条の2 第2項（条件付き別線15区間）:
               // 途中駅発着 (cond1) または 途中駅での他線接続 (cond2) があれば別線 (重複なし)
-              const endSet = new Set(c.endpoints);
-              const intermediateStations = new Set();
-              c.shinkansenStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
-              c.conventionalStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
-
-              const cond1 = intermediateStations.has(deptName) || intermediateStations.has(destName);
-              let cond2 = false;
-              const isLineInCorridor = (lid) => (c.shinkansenLines.has(lid) || c.conventionalLines.has(lid));
-
-              for (let k = 0; k < fullSegments.length - 1; k++) {
-                const s1 = fullSegments[k];
-                const s2 = fullSegments[k + 1];
-                const transSt = stations[s1.to];
-                const transName = transSt ? transSt.name : s1.to;
-                if (intermediateStations.has(transName)) {
-                  if ((isLineInCorridor(s1.lineId) && !isLineInCorridor(s2.lineId)) ||
-                      (!isLineInCorridor(s1.lineId) && isLineInCorridor(s2.lineId))) {
-                    cond2 = true;
-                    break;
-                  }
-                }
-              }
-
-              if (!cond1 && !cond2) {
+              const p2Eval = evaluateParagraph2Conditions(c, deptName, destName, fullSegments, stations);
+              if (!p2Eval.isSeparate) {
                 duplicateForCorridor = true;
               }
             }
@@ -3647,30 +3673,8 @@
       if (!c.isParagraph2) {
         isSameLine = true;
       } else {
-        // 第2項条件判定 (cond1, cond2)
-        const endSet = new Set(c.endpoints);
-        const intermediateStations = new Set();
-        c.shinkansenStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
-        c.conventionalStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
-
-        const cond1 = intermediateStations.has(deptName) || intermediateStations.has(destName);
-        let cond2 = false;
-        const isLineInCorridor = (lid) => (c.shinkansenLines.has(lid) || c.conventionalLines.has(lid));
-
-        for (let k = 0; k < fullSegments.length - 1; k++) {
-          const s1 = fullSegments[k];
-          const s2 = fullSegments[k + 1];
-          const transSt = stations[s1.to];
-          const transName = transSt ? transSt.name : s1.to;
-          if (intermediateStations.has(transName)) {
-            if ((isLineInCorridor(s1.lineId) && !isLineInCorridor(s2.lineId)) ||
-                (!isLineInCorridor(s1.lineId) && isLineInCorridor(s2.lineId))) {
-              cond2 = true;
-              break;
-            }
-          }
-        }
-        if (!cond1 && !cond2) {
+        const p2Eval = evaluateParagraph2Conditions(c, deptName, destName, fullSegments, stations);
+        if (!p2Eval.isSeparate) {
           isSameLine = true;
         }
       }
@@ -3986,6 +3990,17 @@
       finalMarsString = finalMarsNamesList.join('・');
     }
 
+    // E-03: 第70条省略・都区市内省略・中央東統合・分岐駅省略・新幹線乗換駅後の実マルス要素数で16経路制限を更新
+    if (fareRules && Array.isArray(finalMarsNamesList) && finalMarsNamesList.length > 0) {
+      const postOmissionCount = finalMarsNamesList.length;
+      fareRules.marsRouteCount = postOmissionCount;
+      fareRules.isMarsIssuable = (postOmissionCount <= 16);
+      fareRules.marsIssuableStatus = fareRules.isMarsIssuable
+        ? `マルス発券可能（経由線数: ${postOmissionCount} / 16経路以内）`
+        : `マルス発券不可・出札補充券対応（経由線数: ${postOmissionCount} / 16経路超過）`;
+      fareRules.marsNamesList = finalMarsNamesList;
+    }
+
     // 適用特例バッジ (parallelRuleBadges) の生成
     const parallelRuleBadges = [];
     if (!hasDuplicate) {
@@ -4020,49 +4035,70 @@
         });
       }
 
-      // 2. 新在別線適用 (旅規第16条の2 第2項 15区間) & 3. 選択乗車可能区間 (旅規第157条)
+      // 2. 新在別線適用 (旅規第16条の2 第2項 15区間) & 3. 選択乗車可能区間 (旅規第157条第1項)
       const allStationNames = new Set(allStationIds.map(id => stations[id]?.name || id));
+      const hasNormStationName = (name) => {
+        const n1 = String(name || '');
+        const n2 = n1.replace(/ヶ/g, 'ケ');
+        const n3 = n1.replace(/ケ/g, 'ヶ');
+        return allStationNames.has(n1) || allStationNames.has(n2) || allStationNames.has(n3);
+      };
       const optionalRidingNames = [];
+      const nonPara2OptionalNames = [];
+
       SAME_LINE_PARALLEL_CORRIDORS.forEach(c => {
-        if (!c.isParagraph2) return;
         const hasShinkansen = (corridorShinkansenMap.get(c.id) || 0) > 0;
         const hasConventional = (corridorConventionalMap.get(c.id) || 0) > 0;
         const corridorName = `${c.endpoints[0]}〜${c.endpoints[1]}`;
 
-        if (hasShinkansen && hasConventional) {
+        if (c.isParagraph2 && hasShinkansen && hasConventional) {
           // 両方通過し、途中駅発着または他線接続で成立した場合
-          const endSet = new Set(c.endpoints);
-          const intermediateStations = new Set();
-          c.shinkansenStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
-          c.conventionalStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
-          const cond1 = intermediateStations.has(deptName) || intermediateStations.has(destName);
-          let cond2 = false;
-          const isLineInCorridor = (lid) => (c.shinkansenLines.has(lid) || c.conventionalLines.has(lid));
-          for (let k = 0; k < fullSegments.length - 1; k++) {
-            const s1 = fullSegments[k];
-            const s2 = fullSegments[k + 1];
-            const transSt = stations[s1.to];
-            const transName = transSt ? transSt.name : s1.to;
-            if (intermediateStations.has(transName)) {
-              if ((isLineInCorridor(s1.lineId) && !isLineInCorridor(s2.lineId)) ||
-                  (!isLineInCorridor(s1.lineId) && isLineInCorridor(s2.lineId))) {
-                cond2 = true;
-                break;
-              }
-            }
-          }
-          if (cond1 || cond2) {
+          const p2Eval = evaluateParagraph2Conditions(c, deptName, destName, fullSegments, stations);
+          if (p2Eval.isSeparate) {
             parallelRuleBadges.push({
               type: 'shin-zai-bessen',
               label: `新在別線適用（${corridorName}）`,
               detail: '旅規第16条の2第2項により途中駅発着・他線接続のため新幹線と在来線を別線として扱い一筆書き成立'
             });
           }
-        } else if (hasShinkansen || hasConventional) {
+        } else if ((hasShinkansen || hasConventional) && !(hasShinkansen && hasConventional)) {
           // 片側のみ通過（選択乗車可能区間: 当該区間の両端駅を両方通過している場合のみ対象）
-          if (allStationNames.has(c.endpoints[0]) && allStationNames.has(c.endpoints[1])) {
-            optionalRidingNames.push(corridorName);
+          if (hasNormStationName(c.endpoints[0]) && hasNormStationName(c.endpoints[1])) {
+            if (c.isParagraph2) {
+              optionalRidingNames.push(corridorName);
+            } else {
+              nonPara2OptionalNames.push(corridorName);
+            }
           }
+        }
+      });
+
+      // 旅規第157条第1項 在来線複線・別線選択乗車区間
+      const CONVENTIONAL_OPTIONAL_RIDING_CORRIDORS = [
+        { endpoints: ['横浜', '大船'], label: '横浜〜大船（東海道・根岸線）', lines: new Set(['tokaido', 'negishi-line', 'yokosuka-line']) },
+        { endpoints: ['日暮里', '赤羽'], label: '日暮里〜赤羽（田端・尾久経由）', lines: new Set(['tohoku-main', 'keihin-tohoku']) },
+        { endpoints: ['赤羽', '大宮'], label: '赤羽〜大宮（浦和・武蔵浦和経由）', lines: new Set(['tohoku-main', 'saikyo-line']) },
+        { endpoints: ['品川', '鶴見'], label: '品川〜鶴見（川崎・武蔵小杉経由）', lines: new Set(['tokaido', 'yokosuka-line', 'keihin-tohoku']) },
+        { endpoints: ['東京', '蘇我'], label: '東京〜蘇我（総武・京葉線）', lines: new Set(['sobu-main', 'sotobo-line', 'keiyo']) },
+        { endpoints: ['山科', '近江塩津'], label: '山科〜近江塩津（米原・湖西線）', lines: new Set(['tokaido-west', 'hokuriku-main', 'kosei-line']) },
+        { endpoints: ['大阪', '天王寺'], label: '大阪〜天王寺（環状線内・外回り）', lines: new Set(['osaka-loop']) },
+        { endpoints: ['三原', '海田市'], label: '三原〜海田市（山陽・呉線）', lines: new Set(['sanyo-main', 'kure-line']) },
+        { endpoints: ['岩国', '櫛ヶ浜'], label: '岩国〜櫛ヶ浜（山陽・岩徳線）', lines: new Set(['sanyo-main', 'gantoku-line']) },
+        { endpoints: ['大沼', '森'], label: '大沼〜森（大沼公園・渡島砂原経由）', lines: new Set(['hokkaido-hakodate', 'hokkaido-hakodate-sawara']) }
+      ];
+      CONVENTIONAL_OPTIONAL_RIDING_CORRIDORS.forEach(corr => {
+        if (hasNormStationName(corr.endpoints[0]) && hasNormStationName(corr.endpoints[1])) {
+          if (fullSegments.some(seg => corr.lines.has(seg.lineId))) {
+            if (!optionalRidingNames.includes(corr.label)) {
+              optionalRidingNames.push(corr.label);
+            }
+          }
+        }
+      });
+
+      nonPara2OptionalNames.forEach(name => {
+        if (!optionalRidingNames.includes(name)) {
+          optionalRidingNames.push(name);
         }
       });
 
@@ -4073,7 +4109,7 @@
         parallelRuleBadges.push({
           type: 'optional-riding',
           label: `選択乗車可（${displayNames}）`,
-          detail: '旅規第157条により並行する新幹線・在来線のどちらの経路も選択乗車可能'
+          detail: '旅規第157条第1項により並行する新幹線・在来線または指定選択乗車経路のいずれかを選択乗車可能'
         });
       }
     }

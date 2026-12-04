@@ -4548,6 +4548,7 @@
     'ueno': 'east',
     'shinjuku': 'east',
     'nagoya': 'central',
+    'maibara': 'west',
     'kyoto': 'west',
     'osaka': 'west',
     'st-fzkz': 'west',
@@ -4555,8 +4556,11 @@
     'shin-kobe': 'west',
     'shinkobe': 'west',
     'hiroshima': 'west',
+    'atami': 'east',
+    'st-e3g7': 'west',
     'kokura': 'kyushu',
     'hakata': 'kyushu',
+    'shin-aomori': 'east',
     'sapporo': 'hokkaido',
     'takamatsu': 'shikoku',
     'st-qwme': 'shikoku'
@@ -4593,6 +4597,47 @@
       }
     }
     return 'east';
+  }
+
+  /**
+   * マルス券面地紋の発売会社キーを境界駅・利用経路別に厳密判定
+   */
+  function getTicketIssuingCompanyKey(result, deptSt) {
+    const baseCompany = getStationCompanyKey(deptSt);
+    if (!result) return baseCompany;
+
+    const fr = result.fareRules || {};
+    const sections = Array.isArray(result.sections) ? result.sections : [];
+    const firstSec = sections[0] || null;
+    const deptName = (deptSt && deptSt.name) || result.deptName || '';
+
+    // 境界駅での新幹線単独・管理外事業者路線発着時の発売会社切替
+    const tokaidoShinkansenBorders = new Set(['東京', '品川', '新横浜', '小田原', '熱海', '米原', '京都', '新大阪']);
+    if (tokaidoShinkansenBorders.has(deptName)) {
+      if (fr.primaryCompany === 'central' && !fr.isInterCompany) return 'central';
+      if (firstSec && firstSec.lineId === 'shinkansen-tokaido') {
+        if ((baseCompany === 'east' && (fr.eastKm || 0) === 0) ||
+            (baseCompany === 'west' && (fr.westKm || 0) === 0)) {
+          return 'central';
+        }
+      }
+      if (deptName === '熱海' && firstSec && firstSec.lineId === 'tokai-tokaido' && (fr.eastKm || 0) === 0) {
+        return 'central';
+      }
+    }
+
+    if (deptName === '小倉' || deptName === '博多') {
+      if (fr.primaryCompany === 'west' && !fr.isInterCompany) return 'west';
+      if (firstSec && (firstSec.lineId === 'shinkansen-sanyo' || firstSec.lineId === 'hakataminami-line') && (fr.kyushuKm || 0) === 0) {
+        return 'west';
+      }
+    }
+
+    if (deptName === '新青森' && fr.primaryCompany === 'hokkaido' && !fr.isInterCompany) {
+      return 'hokkaido';
+    }
+
+    return baseCompany;
   }
 
   function getStationCompanyColor(st) {
@@ -8039,21 +8084,23 @@
     }
 
     // 7. 券サイズ（85mm / 120mm / 出札補充券）自動判定 & 所轄JR会社別地紋適用
-    const marsCount = fr.marsRouteCount || (result.sections ? result.sections.length : 1);
+    const marsCount = fr.marsRouteCount || (Array.isArray(result.marsNamesList) && result.marsNamesList.length > 0 ? result.marsNamesList.length : (result.sections ? result.sections.length : 1));
     const marsStrLen = (result.marsString || '').length;
     const isMarsIssuable = fr.isMarsIssuable !== false && marsCount <= 16;
-    const is120mm = (marsCount >= 7 || marsStrLen >= 28 || !isMarsIssuable);
+    const is120mm = isMarsIssuable && (marsCount >= 7 || marsStrLen >= 28);
 
     const ticketCard = document.getElementById('mars-ticket-card');
     if (ticketCard) {
       const deptSt = (typeof STATIONS !== 'undefined' && result.deptId && STATIONS[result.deptId])
         ? STATIONS[result.deptId]
         : (typeof STATIONS !== 'undefined' && result.deptName ? Object.values(STATIONS).find(s => s.name === result.deptName) : null);
-      const companyKey = (typeof getStationCompanyKey === 'function') ? getStationCompanyKey(deptSt) : 'east';
+      const companyKey = (typeof getTicketIssuingCompanyKey === 'function')
+        ? getTicketIssuingCompanyKey(result, deptSt)
+        : ((typeof getStationCompanyKey === 'function') ? getStationCompanyKey(deptSt) : 'east');
       const jimonUri = getMarsJimonDataUri(companyKey);
       ticketCard.style.setProperty('--mars-jimon-url', 'url("' + jimonUri + '")');
 
-      if (is120mm) ticketCard.classList.add('is-120mm');
+      if (is120mm || !isMarsIssuable) ticketCard.classList.add('is-120mm');
       else ticketCard.classList.remove('is-120mm');
 
       ticketCard.classList.remove('is-hojyu');
@@ -8172,6 +8219,13 @@
       if (fr.article70Applied) {
         tags.push({ text: '第70条短縮', cls: 'tag-primary' });
       }
+      if (fr.appliedSpecialFare && fr.appliedSpecialFare.name) {
+        tags.push({
+          text: `特定区間運賃（${fr.appliedSpecialFare.name}）`,
+          detail: `旅規第79条特定区間運賃（${(fr.appliedSpecialFare.fare || 0).toLocaleString()}円）を適用`,
+          cls: 'tag-success'
+        });
+      }
       if (fr.hasBranchShortening) {
         const exList = Array.isArray(fr.branchExemptions) ? fr.branchExemptions : [];
         const hasBranchPass = exList.some(ex => ex.type === 'branch-pass');
@@ -8252,7 +8306,9 @@
     const deptSt = (typeof STATIONS !== 'undefined' && result.deptId && STATIONS[result.deptId])
       ? STATIONS[result.deptId]
       : (typeof STATIONS !== 'undefined' && result.deptName ? Object.values(STATIONS).find(s => s.name === result.deptName) : null);
-    const companyKey = (typeof getStationCompanyKey === 'function') ? getStationCompanyKey(deptSt) : 'east';
+    const companyKey = (typeof getTicketIssuingCompanyKey === 'function')
+      ? getTicketIssuingCompanyKey(result, deptSt)
+      : ((typeof getStationCompanyKey === 'function') ? getStationCompanyKey(deptSt) : 'east');
 
     // 2倍解像度 Canvas (1280 × 860、基準座標系 640 × 430)
     const canvas = document.createElement('canvas');
@@ -11319,6 +11375,7 @@
       getOrCreateTicketViaTooltip,
       getMarsJimonDataUri,
       getStationCompanyKey,
+      getTicketIssuingCompanyKey,
       buildKanZaiMark,
       renderMarsTicket,
       buildTicketCopyText,
@@ -11384,6 +11441,7 @@
       fitTicketViaWidth,
       getMarsJimonDataUri,
       getStationCompanyKey,
+      getTicketIssuingCompanyKey,
       buildKanZaiMark,
       renderMarsTicket,
       buildTicketCopyText,

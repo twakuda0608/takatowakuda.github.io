@@ -1097,17 +1097,25 @@
   };
 
   /**
-   * 同名駅の他都道府県誤判定を防ぐためのゾーン所属チェック (中心駅との近接判定)
+   * 同名駅の他都道府県誤判定を防ぐためのゾーン所属チェック (ヶ/ケ正規化＋都道府県＋近接判定)
    */
   function isStationInZone(stId, stName, zone, stationsMap) {
-    if (!zone || !zone.stationNames || !zone.stationNames.has(stName)) return false;
+    if (!zone || !zone.stationNames || !stName) return false;
+    const altName1 = stName.replace(/ヶ/g, 'ケ');
+    const altName2 = stName.replace(/ケ/g, 'ヶ');
+    if (!zone.stationNames.has(stName) && !zone.stationNames.has(altName1) && !zone.stationNames.has(altName2)) {
+      return false;
+    }
     if (!stId || !stationsMap || !stationsMap[stId]) return true;
     const st = stationsMap[stId];
     const centerSt = stationsMap[zone.centerId];
+    if (centerSt && st.pref && centerSt.pref && st.pref !== centerSt.pref) {
+      return false;
+    }
     if (!centerSt || st.lat == null || centerSt.lat == null) return true;
     const dLat = Math.abs(st.lat - centerSt.lat);
     const dLng = Math.abs(st.lng - centerSt.lng);
-    return (dLat < 0.8 && dLng < 0.8);
+    return (dLat < 0.6 && dLng < 0.6);
   }
 
   /**
@@ -1468,8 +1476,8 @@
     }
 
     // C. 異なるゾーンまたは片側ゾーン発着
-    if (!deptApplied && !destApplied && !isSameCityZone) {
-      if (deptCityZone && !isZoneReentry(deptCityZone, true, false)) {
+    if (!deptApplied && !destApplied) {
+      if (!isSameCityZone && deptCityZone && !isZoneReentry(deptCityZone, true, false)) {
         const dInfo = calcDeptBorder(deptCityZone);
         if (dInfo.deptCenterKm > 200.0) {
           deptApplied = true;
@@ -1481,7 +1489,8 @@
           distDeptToBorder = dInfo.distDeptToBorder;
         }
       }
-      if (!deptApplied && isDeptYamanote && !isZoneReentry(yamanoteZone, true, false)) {
+      // 同一特定都区市内（東京都区内）でも200km以下不成立かつ片側のみ山手線内の場合は第87条判定へフォールバック可能
+      if (!deptApplied && !isSameYamanote && isDeptYamanote && !isZoneReentry(yamanoteZone, true, false)) {
         const yInfo = calcDeptBorder(yamanoteZone);
         if (yInfo.deptCenterKm > 100.0 && yInfo.deptCenterKm <= 200.0) {
           deptApplied = true;
@@ -1494,7 +1503,7 @@
         }
       }
 
-      if (destCityZone && !isZoneReentry(destCityZone, false, true)) {
+      if (!isSameCityZone && destCityZone && !isZoneReentry(destCityZone, false, true)) {
         const aInfo = calcDestBorder(destCityZone);
         if (aInfo.destCenterKm > 200.0) {
           destApplied = true;
@@ -1506,7 +1515,7 @@
           distBorderToDest = aInfo.distBorderToDest;
         }
       }
-      if (!destApplied && isDestYamanote && !isZoneReentry(yamanoteZone, false, true)) {
+      if (!destApplied && !isSameYamanote && isDestYamanote && !isZoneReentry(yamanoteZone, false, true)) {
         const yInfo = calcDestBorder(yamanoteZone);
         if (yInfo.destCenterKm > 100.0 && yInfo.destCenterKm <= 200.0) {
           destApplied = true;
@@ -1571,7 +1580,17 @@
 
     // 1. 跨線利用 (通算加算方式)
     if (isInterCompany) {
-      const baseAmount = calculateCentralWestBaseFare(roundedKm);
+      // 地方交通線単独または幹線＋地方混在で合計営業キロ10km以下の場合、基準額は地方交通線10km以下表を適用 (旅規第84条・第85条)
+      const useLocalUnder10Base = (
+        (isLocalOnly || !!options.isMixedUnder10km) &&
+        roundedKm <= 10 &&
+        FareRulesData &&
+        FareRulesData.LOCAL_UNDER_10KM_TABLES
+      );
+      const under10BaseCompany = (options.centralKm > 0 || company === 'central') ? 'central' : 'west';
+      const baseAmount = useLocalUnder10Base
+        ? lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES[under10BaseCompany] || FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedKm)
+        : calculateCentralWestBaseFare(roundedKm);
       const eastAddOn = eastKm > 0 ? calculateEastAddOn(eastKm) : 0;
       const hokkaidoAddOn = (hokkaidoKm > 0 && FareRulesData) ? calculateMishimaAddOn(FareRulesData.HOKKAIDO_ADDON_TABLE, hokkaidoKm) : 0;
       const shikokuAddOn = (shikokuKm > 0 && FareRulesData) ? calculateMishimaAddOn(FareRulesData.SHIKOKU_ADDON_TABLE, shikokuKm) : 0;
@@ -2219,38 +2238,77 @@
       })
     );
 
+    const isMixedUnder10km = (calcTrunkKm > 0 && calcLocalKm > 0 && rawStage4Km <= 10.0);
     let fareKm = workingBasisKm;
-    const isAvailable = true;
+    const isAvailable = !(isLoopRoute && actualRouteTotalKm <= 100);
     if (isOsakaLoopOnly || isDenshaTokuteiOnly) {
       fareKm = rawStage4Km;
     } else if (calcTrunkKm > 0 && calcLocalKm > 0) {
-      fareKm = Math.ceil(calcTrunkKm + calcLocalKm * 1.1);
+      fareKm = isMixedUnder10km ? rawStage4Km : Math.ceil(calcTrunkKm + calcLocalKm * 1.1);
     } else if (calcTrunkKm === 0 && calcLocalKm > 0) {
       fareKm = (calcLocalKm <= 10) ? calcLocalKm : Math.ceil(calcLocalKm * 1.1);
     } else {
       fareKm = calcTrunkKm;
     }
 
-    // 9. 運賃計算 (大人・小児・学割)
+    // 9. 運賃計算 (大人・小児・学割・特定区間運賃 D-04)
     const fareOpts = {
       company: primaryCompany,
       isInterCompany: isInterCompany,
       eastKm: kmMap.east,
+      centralKm: kmMap.central,
       hokkaidoKm: kmMap.hokkaido,
       shikokuKm: kmMap.shikoku,
       kyushuKm: kmMap.kyushu,
       isLocalOnly: (calcTrunkKm === 0 && calcLocalKm > 0),
+      isMixedUnder10km: isMixedUnder10km,
       isOsakaLoopOnly: isOsakaLoopOnly,
       isDenshaTokuteiOnly: isDenshaTokuteiOnly
     };
 
-    const adultFare = calculateBaseFare(fareKm, fareOpts);
+    const rawAdultFare = isAvailable ? calculateBaseFare(fareKm, fareOpts) : 0;
+    const hasRuleShinkansenInWorking = workingSegments.some(s => (
+      FareRulesData && FareRulesData.isRuleShinkansenSegment
+        ? FareRulesData.isRuleShinkansenSegment(s)
+        : !!(s && (s.isShinkansen || (s.lineId && s.lineId.startsWith('shinkansen-'))))
+    ));
+    const specialFareCandidate = (
+      isAvailable &&
+      FareRulesData &&
+      typeof FareRulesData.findSpecialSectionFare === 'function'
+    )
+      ? FareRulesData.findSpecialSectionFare(deptName, destName, {
+          workingSegments,
+          primaryCompany,
+          isInterCompany,
+          zoneApplied: !!(zoneResult.deptApplied || zoneResult.destApplied),
+          isLoopRoute,
+          hasRuleShinkansen: hasRuleShinkansenInWorking
+        })
+      : null;
+
+    const appliedSpecialFare = (specialFareCandidate && specialFareCandidate.fare < rawAdultFare)
+      ? { name: specialFareCandidate.name, fare: specialFareCandidate.fare, company: specialFareCandidate.company }
+      : null;
+
+    const adultFare = appliedSpecialFare ? appliedSpecialFare.fare : rawAdultFare;
     const childFare = Math.floor(adultFare / 2 / 10) * 10;
 
     // 学割運賃 (旅規第28条: 判定営業キロが100km超過で2割引・10円未満端数切捨)
     const evalBasisKm = (zoneResult.deptApplied || zoneResult.destApplied) ? zoneResult.fareBasisKm : workingBasisKm;
-    const isStudentEligible = evalBasisKm > 100.0;
+    const isStudentEligible = isAvailable && evalBasisKm > 100.0;
     const studentFare = isStudentEligible ? Math.floor((adultFare * 0.8) / 10) * 10 : adultFare;
+
+    if (appliedSpecialFare) {
+      appliedRules.push({
+        step: appliedRules.length + 1,
+        ruleId: 'D-04',
+        code: 'SPECIAL_SECTION_FARE',
+        label: `特定区間運賃（${appliedSpecialFare.name}：${appliedSpecialFare.fare.toLocaleString()}円）`,
+        deltaKm: 0,
+        basisKmAfter: Math.round(evalBasisKm * 10) / 10
+      });
+    }
 
     // 10. 有効期間日数 (旅規第154条: 営業キロまたは中心駅営業キロ)
     const validityDays = calculateValidityDays(evalBasisKm, suburbanInfo.isSuburbanOnly);
@@ -2266,8 +2324,10 @@
       originalBranchExemptions
     );
 
-    // 12. マルス経由線数カウント (16経路の壁)
-    const marsRouteCount = lineRuns.length > 0 ? lineRuns.length : (sections.length > 0 ? sections.length : 1);
+    // 12. マルス経由線数カウント (16経路の壁: 実省略後要素があれば優先)
+    const marsRouteCount = (Array.isArray(routeResult.marsNamesList) && routeResult.marsNamesList.length > 0)
+      ? routeResult.marsNamesList.length
+      : (lineRuns.length > 0 ? lineRuns.length : (sections.length > 0 ? sections.length : 1));
     const isMarsIssuable = (marsRouteCount <= 16);
     const marsIssuableStatus = isMarsIssuable
       ? `マルス発券可能（経由線数: ${marsRouteCount} / 16経路以内）`
@@ -2309,6 +2369,7 @@
       childFare: childFare,
       studentFare: studentFare,
       isStudentEligible: isStudentEligible,
+      appliedSpecialFare: appliedSpecialFare,
 
       isEast2026Revision: true,
       primaryCompany: primaryCompany,

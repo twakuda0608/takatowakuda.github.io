@@ -143,6 +143,23 @@
     return (typeof fareRules.adultFare === 'number') ? fareRules.adultFare : Infinity;
   }
 
+  function collectBranchNonStopoverSet(routeResult) {
+    const nonStopoverSet = new Set();
+    if (!routeResult) return nonStopoverSet;
+    const fareRules = routeResult.fareRules;
+    const branchExemptions = (fareRules && Array.isArray(fareRules.branchExemptions))
+      ? fareRules.branchExemptions
+      : (Array.isArray(routeResult.branchExemptions) ? routeResult.branchExemptions : []);
+    branchExemptions.forEach(ex => {
+      if (Array.isArray(ex.nonStopoverStationIds)) {
+        ex.nonStopoverStationIds.forEach(id => nonStopoverSet.add(id));
+      } else if (ex.turnaroundStationId) {
+        nonStopoverSet.add(ex.turnaroundStationId);
+      }
+    });
+    return nonStopoverSet;
+  }
+
   /**
    * ある乗車券で stopIds 全駅に途中下車できるかの厳密判定
    */
@@ -158,23 +175,11 @@
     const destZone = fareRules.destZone;
 
     // 分岐駅通過・折り返し特例適用時、折り返し区間内の駅は途中下車不可
-    const branchExemptions = Array.isArray(fareRules.branchExemptions)
-      ? fareRules.branchExemptions
-      : (Array.isArray(routeResult.branchExemptions) ? routeResult.branchExemptions : []);
-    if (branchExemptions.length > 0) {
-      const nonStopoverSet = new Set();
-      branchExemptions.forEach(ex => {
-        if (Array.isArray(ex.nonStopoverStationIds)) {
-          ex.nonStopoverStationIds.forEach(id => nonStopoverSet.add(id));
-        } else if (ex.turnaroundStationId) {
-          nonStopoverSet.add(ex.turnaroundStationId);
-        }
-      });
-      if (nonStopoverSet.size > 0) {
-        for (const stId of stopIds) {
-          if (stId === routeResult.deptId || stId === routeResult.destId) continue;
-          if (nonStopoverSet.has(stId)) return false;
-        }
+    const nonStopoverSet = collectBranchNonStopoverSet(routeResult);
+    if (nonStopoverSet.size > 0) {
+      for (const stId of stopIds) {
+        if (stId === routeResult.deptId || stId === routeResult.destId) continue;
+        if (nonStopoverSet.has(stId)) return false;
       }
     }
 
@@ -194,6 +199,35 @@
         if (FareEngine.isStationInZone(stId, stName, destZone, stations)) {
           return false;
         }
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * 延長先買いにおける「途中訪問駅（再乗車あり）の途中下車可否」と「最終目的地（前途放棄）の下車可否」の分離判定
+   * - 途中訪問駅 (midStops): 通常通り発側/着側ゾーン内・分岐折り返し区間内での途中下車を禁止
+   * - 最終目的地 (dropId): 発側ゾーン内および分岐折り返し区間内は不可だが、着側特定都区市内ゾーン内は最終下車（前途放棄・回収）として適法許容
+   */
+  function canStopoverAndDrop(routeResult, midStops, dropId, stations) {
+    if (!canStopoverAll(routeResult, midStops || [], stations)) return false;
+    if (!dropId) return true;
+    if (dropId === routeResult.destId) return true;
+
+    const fareRules = routeResult.fareRules;
+    if (dropId === routeResult.deptId) return false;
+
+    const nonStopoverSet = collectBranchNonStopoverSet(routeResult);
+    if (nonStopoverSet.has(dropId)) {
+      return false;
+    }
+
+    if (fareRules.deptZoneApplied && fareRules.deptZone && FareEngine && FareEngine.isStationInZone) {
+      const dropSt = stations && stations[dropId];
+      const dropName = dropSt ? dropSt.name : dropId;
+      if (FareEngine.isStationInZone(dropId, dropName, fareRules.deptZone, stations)) {
+        return false;
       }
     }
 
@@ -393,7 +427,10 @@
     for (const seg of subSegments) {
       const segTenths = Math.round((seg.dist || 0) * 10);
       subTotalTenths += segTenths;
-      if (seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-'))) {
+      const isSegRuleShink = (FareRulesData && FareRulesData.isRuleShinkansenSegment)
+        ? FareRulesData.isRuleShinkansenSegment(seg)
+        : !!(seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-')));
+      if (isSegRuleShink) {
         subHasShinkansen = true;
       }
       if (seg.isEstimated) {
@@ -448,22 +485,27 @@
       isEstimated: !!r.isEstimated
     }));
 
-    // 近郊区間完結の可能性がある場合のみ directShortestKm を厳密算出
+    // 近郊区間完結の可能性がある場合のみ directShortestKm / directShortestSegments を厳密算出
     let directShortestKm = subTotalKm;
+    let directShortestSegments = null;
     if (subDeptId === subDestId) {
       directShortestKm = 0.0;
-    } else if (!subHasShinkansen && graph && RouteEngine && RouteEngine.findLeg) {
+      directShortestSegments = [];
+    } else if (graph && RouteEngine && RouteEngine.findLeg) {
       const hasDetourHint = subLineRuns.length >= 2 || (Array.isArray(routeResult.viaIds) && routeResult.viaIds.length > 0);
-      if (hasDetourHint) {
+      const mayIncludeOsakaShink = subSections.some(s => s.lineId === 'shinkansen-tokaido' || s.lineId === 'shinkansen-sanyo');
+      if (hasDetourHint && (!subHasShinkansen || mayIncludeOsakaShink)) {
         const subInfo = (FareEngine && FareEngine.evaluateSuburbanArea)
-          ? FareEngine.evaluateSuburbanArea(subSections, subAllStationIds, stations, lines)
+          ? FareEngine.evaluateSuburbanArea(subSections, subAllStationIds, stations, lines, subSegments)
           : null;
         if (!subInfo || subInfo.isSuburbanOnly) {
           try {
             const directCache = options.directShortestCache || null;
             const dKey = `${subDeptId}::${subDestId}`;
             if (directCache && directCache.has(dKey)) {
-              directShortestKm = directCache.get(dKey);
+              const cachedDirect = directCache.get(dKey);
+              directShortestKm = (cachedDirect && typeof cachedDirect === 'object') ? cachedDirect.km : cachedDirect;
+              directShortestSegments = (cachedDirect && typeof cachedDirect === 'object') ? cachedDirect.segments : null;
             } else {
               const directLeg = RouteEngine.findLeg(graph, subDeptId, subDestId, {
                 allowShinkansen: false,
@@ -472,8 +514,9 @@
               if (directLeg && directLeg.length > 0) {
                 const directTenths = directLeg.reduce((sum, s) => sum + Math.round((s.dist || 0) * 10), 0);
                 directShortestKm = directTenths / 10;
+                directShortestSegments = directLeg;
               }
-              if (directCache) directCache.set(dKey, directShortestKm);
+              if (directCache) directCache.set(dKey, { km: directShortestKm, segments: directShortestSegments });
             }
           } catch (e) {}
         }
@@ -490,6 +533,7 @@
       marsString: '',
       totalKm: subTotalKm,
       directShortestKm: directShortestKm,
+      directShortestSegments: directShortestSegments,
       actualKm: subRawKm,
       hasEstimatedDistance: subHasEstimated,
       unregisteredLines: Array.from(unregisteredSet),
@@ -543,6 +587,16 @@
     subRouteResult.marsString = marsString;
     subRouteResult.marsFormat = marsString;
     subRouteResult.marsNamesList = marsNamesList;
+
+    if (fareRules && Array.isArray(marsNamesList) && marsNamesList.length > 0) {
+      const postOmissionCount = marsNamesList.length;
+      fareRules.marsRouteCount = postOmissionCount;
+      fareRules.isMarsIssuable = (postOmissionCount <= 16);
+      fareRules.marsIssuableStatus = fareRules.isMarsIssuable
+        ? `マルス発券可能（経由線数: ${postOmissionCount} / 16経路以内）`
+        : `マルス発券不可・出札補充券対応（経由線数: ${postOmissionCount} / 16経路超過）`;
+      fareRules.marsNamesList = marsNamesList;
+    }
 
     if (buildGeometry) {
       attachSliceGeometry(subRouteResult, stations, lines, tracks);
@@ -636,24 +690,35 @@
     const cumKyushu = new Int32Array(N + 1);
     const cumOsakaLoop = new Int32Array(N + 1);
     const cumDenshaTokutei = new Int32Array(N + 1);
+    const cumWestDenshaLines = new Int32Array(N + 1);
+    const cumRuleShinkansen = new Int32Array(N + 1);
+    const normNodeNames = new Array(N + 1);
 
     const westDenshaSet = (FareRulesData && FareRulesData.WEST_DENSHA_TOKUTEI_STATIONS) ? FareRulesData.WEST_DENSHA_TOKUTEI_STATIONS : null;
+    const westDenshaLineSet = (FareRulesData && FareRulesData.WEST_DENSHA_TOKUTEI_LINES) ? FareRulesData.WEST_DENSHA_TOKUTEI_LINES : null;
     for (let idx = 0; idx <= N; idx++) {
       const stId = nodeIds[idx];
       const stName = (stations[stId] && stations[stId].name) ? stations[stId].name : stId;
+      normNodeNames[idx] = String(stName).replace(/ヶ/g, 'ケ');
       const inDensha = (westDenshaSet && westDenshaSet.has(stName)) ? 1 : 0;
       cumDenshaTokutei[idx] = (idx > 0 ? cumDenshaTokutei[idx - 1] : 0) + inDensha;
     }
 
+    const segCompanies = new Array(N);
     for (let s = 0; s < N; s++) {
       const seg = segs[s];
       const tenths = Math.round((seg.dist !== undefined ? seg.dist : (seg.km || 0)) * 10);
       const comp = (FareEngine && FareEngine.getLineCompany)
         ? FareEngine.getLineCompany(seg.lineId, seg.lineName, seg.from, seg.to, stations)
         : 'east';
+      segCompanies[s] = comp;
       const isLocal = (FareRulesData && FareRulesData.isLocalLineSegment)
         ? FareRulesData.isLocalLineSegment(seg.lineId, seg.from, seg.to, stations)
         : false;
+      const isSegRuleShink = (FareRulesData && FareRulesData.isRuleShinkansenSegment)
+        ? FareRulesData.isRuleShinkansenSegment(seg)
+        : !!(seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-')));
+      const inWestDenshaLine = !isSegRuleShink && seg.lineId && (!westDenshaLineSet || westDenshaLineSet.has(seg.lineId));
 
       cumTotal[s + 1] = cumTotal[s] + tenths;
       cumTrunk[s + 1] = cumTrunk[s] + (isLocal ? 0 : tenths);
@@ -665,7 +730,79 @@
       cumShikoku[s + 1] = cumShikoku[s] + (comp === 'shikoku' ? tenths : 0);
       cumKyushu[s + 1] = cumKyushu[s] + (comp === 'kyushu' ? tenths : 0);
       cumOsakaLoop[s + 1] = cumOsakaLoop[s] + (seg.lineId === 'osaka-loop' ? 1 : 0);
+      cumWestDenshaLines[s + 1] = cumWestDenshaLines[s] + (inWestDenshaLine ? 1 : 0);
+      cumRuleShinkansen[s + 1] = cumRuleShinkansen[s] + (isSegRuleShink ? 1 : 0);
     }
+
+    // 特定区間運賃インデックス (O(1) 判定用) & 重要候補分割ノード (keySplitIndices) 構築
+    const specialEndpointSet = new Set();
+    const specialByPairKey = new Map();
+    if (FareRulesData && Array.isArray(FareRulesData.SPECIAL_SECTION_FARES)) {
+      for (const entry of FareRulesData.SPECIAL_SECTION_FARES) {
+        const aNorm = String(entry.a).replace(/ヶ/g, 'ケ');
+        const bNorm = String(entry.b).replace(/ヶ/g, 'ケ');
+        specialEndpointSet.add(aNorm);
+        specialEndpointSet.add(bNorm);
+        const key = aNorm < bNorm ? `${aNorm}::${bNorm}` : `${bNorm}::${aNorm}`;
+        if (!specialByPairKey.has(key)) specialByPairKey.set(key, []);
+        specialByPairKey.get(key).push(entry);
+      }
+    }
+
+    const art69Endpoints = new Set();
+    if (FareRulesData && Array.isArray(FareRulesData.ARTICLE_69_CORRIDORS)) {
+      FareRulesData.ARTICLE_69_CORRIDORS.forEach(c => {
+        (c.endStationNames || []).forEach(n => art69Endpoints.add(String(n).replace(/ヶ/g, 'ケ')));
+      });
+    }
+    const rule70Names = (FareRulesData && FareRulesData.RULE_70_STATION_NAMES) ? FareRulesData.RULE_70_STATION_NAMES : null;
+    const allZonesList = (FareRulesData && FareRulesData.SPECIFIC_CITY_ZONES) ? Object.values(FareRulesData.SPECIFIC_CITY_ZONES) : [];
+    const zoneMembershipByNode = new Array(N + 1);
+    for (let idx = 0; idx <= N; idx++) {
+      const zSet = new Set();
+      const stId = nodeIds[idx];
+      const stName = (stations[stId] && stations[stId].name) ? stations[stId].name : stId;
+      for (const z of allZonesList) {
+        if (FareEngine && FareEngine.isStationInZone && FareEngine.isStationInZone(stId, stName, z, stations)) {
+          zSet.add(z.id);
+        }
+      }
+      zoneMembershipByNode[idx] = zSet;
+    }
+
+    const keySplitIndexSet = new Set();
+    for (let idx = 1; idx < N; idx++) {
+      const stId = nodeIds[idx];
+      const stName = (stations[stId] && stations[stId].name) ? stations[stId].name : stId;
+      const nName = normNodeNames[idx];
+
+      // 1. 特定区間運賃の端駅
+      if (specialEndpointSet.has(nName)) keySplitIndexSet.add(idx);
+      // 2. 会社境界駅
+      if (COMPANY_BORDER_STATION_NAMES.has(stName) || segCompanies[idx - 1] !== segCompanies[idx]) {
+        keySplitIndexSet.add(idx);
+      }
+      // 3. 第69条・第70条の端駅
+      if (art69Endpoints.has(nName)) keySplitIndexSet.add(idx);
+      if (rule70Names) {
+        const prevName = (stations[nodeIds[idx - 1]] && stations[nodeIds[idx - 1]].name) || nodeIds[idx - 1];
+        const nextName = (stations[nodeIds[idx + 1]] && stations[nodeIds[idx + 1]].name) || nodeIds[idx + 1];
+        if (rule70Names.has(stName) && (!rule70Names.has(prevName) || !rule70Names.has(nextName))) {
+          keySplitIndexSet.add(idx);
+        }
+      }
+      // 4. 特定都区市内・山手線内の境界駅
+      const curZ = zoneMembershipByNode[idx];
+      const prevZ = zoneMembershipByNode[idx - 1];
+      const nextZ = zoneMembershipByNode[idx + 1];
+      for (const zId of curZ) {
+        if (!prevZ.has(zId) || !nextZ.has(zId)) {
+          keySplitIndexSet.add(idx);
+          break;
+        }
+      }
+    }
+    const keySplitIndices = Array.from(keySplitIndexSet).sort((a, b) => a - b);
 
     // ノードの接続路線数・境界駅ボーナス (タイブレーク用)
     const nodeJunctionScore = new Int32Array(N + 1);
@@ -688,10 +825,12 @@
       company: 'east',
       isInterCompany: false,
       eastKm: 0,
+      centralKm: 0,
       hokkaidoKm: 0,
       shikokuKm: 0,
       kyushuKm: 0,
       isLocalOnly: false,
+      isMixedUnder10km: false,
       isOsakaLoopOnly: false,
       isDenshaTokuteiOnly: false
     };
@@ -746,40 +885,75 @@
       if (kyushuKm > 0) { activeCount++; if (kyushuKm > maxCompKm) { maxCompKm = kyushuKm; primaryCompany = 'kyushu'; } }
       const isInterCompany = activeCount > 1;
 
-      let fareKm = totalKm;
-      if (trunkKm > 0 && localKm > 0) {
-        fareKm = Math.ceil(trunkKm + localKm * 1.1);
+      const rawStage4Km = Math.round((trunkKm + localKm) * 10) / 10;
+      const segCount = j - i;
+      const subHasRuleShinkansen = (cumRuleShinkansen[j] - cumRuleShinkansen[i]) > 0;
+      const isLocalOnly = (trunkKm === 0 && localKm > 0);
+      const isMixedUnder10km = (trunkKm > 0 && localKm > 0 && rawStage4Km <= 10.0);
+      const isOsakaLoopOnly = (cumOsakaLoop[j] - cumOsakaLoop[i] === segCount) && rawStage4Km <= 25;
+      const denshaCount = cumDenshaTokutei[j] - (i > 0 ? cumDenshaTokutei[i - 1] : 0);
+      const isDenshaTokuteiOnly = (
+        primaryCompany === 'west' &&
+        !isInterCompany &&
+        rawStage4Km <= 100 &&
+        !subHasRuleShinkansen &&
+        (cumWestDenshaLines[j] - cumWestDenshaLines[i] === segCount) &&
+        !!westDenshaSet &&
+        denshaCount === (segCount + 1)
+      );
+
+      let fareKm = rawStage4Km;
+      if (isOsakaLoopOnly || isDenshaTokuteiOnly) {
+        fareKm = rawStage4Km;
+      } else if (trunkKm > 0 && localKm > 0) {
+        fareKm = isMixedUnder10km ? rawStage4Km : Math.ceil(trunkKm + localKm * 1.1);
       } else if (trunkKm === 0 && localKm > 0) {
         fareKm = (localKm <= 10) ? localKm : Math.ceil(localKm * 1.1);
       } else {
         fareKm = trunkKm;
       }
 
-      const isLocalOnly = (trunkKm === 0 && localKm > 0);
-      const segCount = j - i;
-      const isOsakaLoopOnly = (cumOsakaLoop[j] - cumOsakaLoop[i] === segCount) && fareKm <= 25;
-      const denshaCount = cumDenshaTokutei[j] - (i > 0 ? cumDenshaTokutei[i - 1] : 0);
-      const isDenshaTokuteiOnly = (
-        primaryCompany === 'west' &&
-        !isInterCompany &&
-        fareKm <= 100 &&
-        !!westDenshaSet &&
-        denshaCount === (segCount + 1)
-      );
-
       fareOptsScratch.company = primaryCompany;
       fareOptsScratch.isInterCompany = isInterCompany;
       fareOptsScratch.eastKm = eastKm;
+      fareOptsScratch.centralKm = centralKm;
       fareOptsScratch.hokkaidoKm = hokkaidoKm;
       fareOptsScratch.shikokuKm = shikokuKm;
       fareOptsScratch.kyushuKm = kyushuKm;
       fareOptsScratch.isLocalOnly = isLocalOnly;
+      fareOptsScratch.isMixedUnder10km = isMixedUnder10km;
       fareOptsScratch.isOsakaLoopOnly = isOsakaLoopOnly;
       fareOptsScratch.isDenshaTokuteiOnly = isDenshaTokuteiOnly;
 
-      const adultFare = (FareEngine && FareEngine.calculateBaseFare)
+      let adultFare = (FareEngine && FareEngine.calculateBaseFare)
         ? FareEngine.calculateBaseFare(fareKm, fareOptsScratch)
         : 0;
+
+      // D-04: 特定区間運賃反映 (ゾーン非適用域 <=100km / 非跨線 / 新幹線非利用 / 発着・経由路線厳格一致)
+      if (!isInterCompany && !subHasRuleShinkansen && nodeIds[i] !== nodeIds[j]) {
+        const dNorm = normNodeNames[i];
+        const aNorm = normNodeNames[j];
+        if (specialEndpointSet.has(dNorm) && specialEndpointSet.has(aNorm)) {
+          const pairKey = dNorm < aNorm ? `${dNorm}::${aNorm}` : `${aNorm}::${dNorm}`;
+          const candidates = specialByPairKey.get(pairKey);
+          if (candidates) {
+            for (const entry of candidates) {
+              if (entry.company !== primaryCompany) continue;
+              let linesOk = true;
+              for (let s = i; s < j; s++) {
+                if (!entry.allowedLineSet.has(segs[s].lineId)) {
+                  linesOk = false;
+                  break;
+                }
+              }
+              if (linesOk && entry.adultFare < adultFare) {
+                adultFare = entry.adultFare;
+                break;
+              }
+            }
+          }
+        }
+      }
 
       if (fareType === 'child') {
         return Math.floor(adultFare / 2 / 10) * 10;
@@ -878,7 +1052,37 @@
       }
       if (!valid || boundaries[0] !== 0) continue;
 
-      // 境界前後 ±2駅 の座標降下局所最適化 (最大2パス)
+      // 境界前後 ±2駅 + 重要境界候補 (keySplitIndices) の座標降下局所最適化 (最大2パス)
+      if (k === 2 && keySplitIndices.length > 0) {
+        let best2Fare = getExactSubFare(0, boundaries[1]) + getExactSubFare(boundaries[1], N);
+        let best2Junc = nodeJunctionScore[boundaries[1]];
+        for (const candP of keySplitIndices) {
+          const candFare = getExactSubFare(0, candP) + getExactSubFare(candP, N);
+          const candJunc = nodeJunctionScore[candP];
+          if (candFare < best2Fare || (candFare === best2Fare && candJunc > best2Junc)) {
+            best2Fare = candFare;
+            best2Junc = candJunc;
+            boundaries[1] = candP;
+          }
+        }
+      } else if (k === 3 && keySplitIndices.length >= 2 && keySplitIndices.length <= 16) {
+        let best3Fare = getExactSubFare(0, boundaries[1]) + getExactSubFare(boundaries[1], boundaries[2]) + getExactSubFare(boundaries[2], N);
+        for (let aIdx = 0; aIdx < keySplitIndices.length; aIdx++) {
+          const p1 = keySplitIndices[aIdx];
+          const f1 = getExactSubFare(0, p1);
+          if (f1 >= best3Fare) continue;
+          for (let bIdx = aIdx + 1; bIdx < keySplitIndices.length; bIdx++) {
+            const p2 = keySplitIndices[bIdx];
+            const f123 = f1 + getExactSubFare(p1, p2) + getExactSubFare(p2, N);
+            if (f123 < best3Fare) {
+              best3Fare = f123;
+              boundaries[1] = p1;
+              boundaries[2] = p2;
+            }
+          }
+        }
+      }
+
       for (let pass = 0; pass < 2; pass++) {
         let changed = false;
         for (let m = 1; m < k; m++) {
@@ -888,12 +1092,21 @@
           const minP = Math.max(left + 1, curP - 2);
           const maxP = Math.min(right - 1, curP + 2);
 
+          const candSet = new Set();
+          for (let candP = minP; candP <= maxP; candP++) {
+            if (candP !== curP) candSet.add(candP);
+          }
+          for (const candP of keySplitIndices) {
+            if (candP > left && candP < right && candP !== curP) {
+              candSet.add(candP);
+            }
+          }
+
           let bestP = curP;
           let bestPairFare = getExactSubFare(left, curP) + getExactSubFare(curP, right);
           let bestPairJunc = nodeJunctionScore[curP];
 
-          for (let candP = minP; candP <= maxP; candP++) {
-            if (candP === curP) continue;
+          for (const candP of candSet) {
             const candPairFare = getExactSubFare(left, candP) + getExactSubFare(candP, right);
             const candJunc = nodeJunctionScore[candP];
             if (candPairFare < bestPairFare || (candPairFare === bestPairFare && candJunc > bestPairJunc)) {
@@ -1084,7 +1297,7 @@
 
           if (testRes && testRes.success && testRes.isOneWayTrip && testRes.fareRules) {
             if (testRes.fareRules.stopoverAllowed === true) {
-              if (canStopoverAll(testRes, stopoverCheckIds, stations)) {
+              if (canStopoverAndDrop(testRes, midStops, endId, stations)) {
                 extTargets.push({
                   id: candId,
                   name: candSt.name,
@@ -1117,10 +1330,11 @@
           let nextExited = curr.exitedSuburban;
           if (!nextExited && FareEngine && FareEngine.evaluateSuburbanArea) {
             const subRes = FareEngine.evaluateSuburbanArea(
-              [{ lineId: edge.lineId, isShinkansen: edge.isShinkansen }],
+              [{ lineId: edge.lineId, lineName: edge.lineName, isShinkansen: edge.isShinkansen, from: curr.id, to: edge.to }],
               [curr.id, edge.to],
               stations,
-              lines
+              lines,
+              [{ lineId: edge.lineId, lineName: edge.lineName, isShinkansen: edge.isShinkansen, from: curr.id, to: edge.to }]
             );
             if (!subRes.isSuburbanOnly || (baseSuburbanArea && subRes.areaName !== baseSuburbanArea)) {
               nextExited = true;
@@ -1899,12 +2113,23 @@
             const extName = ext.name;
 
             const isSuburbanExit = (resBase.totalKm > 100 && resBase.fareRules.isSuburbanOnly === true);
+            const dropInDestZone = !!(
+              ext.routeResult.fareRules &&
+              ext.routeResult.fareRules.destZoneApplied &&
+              ext.routeResult.fareRules.destZone &&
+              FareEngine &&
+              FareEngine.isStationInZone &&
+              FareEngine.isStationInZone(finalTarget, dropName, ext.routeResult.fareRules.destZone, stations)
+            );
+            const dropClause = dropInDestZone
+              ? `${dropName}駅（着側${ext.routeResult.fareRules.displayDestName}・最終下車）で前途放棄・回収`
+              : `${dropName}駅で前途放棄して下車`;
             const tag = isSuburbanExit
               ? `大都市近郊区間脱出（${extName}駅まで購入し${dropName}駅で下車・前途放棄）`
               : `101km超え延長買い（${extName}駅まで購入し${dropName}駅で下車・前途放棄）`;
             const note = isSuburbanExit
-              ? `${dropName}の先の${extName}駅まで通しで購入することで大都市近郊区間特例を脱出し、途中下車が可能になります（有効期間${ext.routeResult.fareRules.validityDays}日間、${dropName}駅で前途放棄して下車できます）。`
-              : `${dropName}の先の${extName}駅まで通しで購入することで営業キロ101kmを超えて途中下車が可能となり、学割等の割引も適用されます（有効期間${ext.routeResult.fareRules.validityDays}日間、${dropName}駅で前途放棄して下車できます）。`;
+              ? `${dropName}の先の${extName}駅まで通しで購入することで大都市近郊区間特例を脱出し、途中下車が可能になります（有効期間${ext.routeResult.fareRules.validityDays}日間、${dropClause}できます）。`
+              : `${dropName}の先の${extName}駅まで通しで購入することで営業キロ101kmを超えて途中下車が可能となり、学割等の割引も適用されます（有効期間${ext.routeResult.fareRules.validityDays}日間、${dropClause}できます）。`;
 
             candidatePlans.push({
               title: isSuburbanExit ? `近郊区間脱出・延長購入（${extName}まで先買い）` : `101km超え延長購入（${extName}まで先買い）`,
@@ -2379,6 +2604,7 @@
           const juncs = junctionMap.get(vId) || [];
           for (const j of juncs) {
             if (checkTimeBudget()) break;
+            if (j.id === deptId || j.id === destId) continue;
             const branchKey = `${deptId}::${j.id}::${destId}::${vId}`;
             if (evaluatedBranchSets.has(branchKey)) continue;
             evaluatedBranchSets.add(branchKey);
@@ -2975,6 +3201,7 @@
     findSuburbanBypassesWithShinkansen,
     getTicketPrice,
     canStopoverAll,
+    canStopoverAndDrop,
     findNearbyJunctions,
     findExtensionTargets,
     trySuburbanBypassWithShinkansen,

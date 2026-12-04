@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>時刻計算 | Takato Wakuda</title>
+  <link rel="icon" type="image/jpeg" href="/Wave.jpg">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/common.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="page-header">
+    <span class="page-header-title">時刻計算</span>
+  </header>
+
+  <main class="wrap">
+    <section class="page-card calc-card" aria-label="時刻計算の設定">
+      <div class="section-head">
+        <span class="section-label">基準の時刻</span>
+        <div class="section-actions">
+          <label class="date-toggle">
+            <input type="checkbox" id="includeDate">
+            <span>日付も</span>
+          </label>
+          <button type="button" id="nowBtn" class="chip-btn">現在時刻</button>
+        </div>
+      </div>
+
+      <div id="dateInputsRow" class="selector-group" hidden>
+        <div class="inputs-row">
+          <label class="input-unit">
+            <input type="number" id="inputYear" min="1900" max="2099" inputmode="numeric" aria-label="年">
+            <span>年</span>
+          </label>
+          <label class="input-unit">
+            <input type="number" id="inputMonth" min="1" max="12" inputmode="numeric" aria-label="月">
+            <span>月</span>
+          </label>
+          <label class="input-unit">
+            <input type="number" id="inputDay" min="1" max="31" inputmode="numeric" aria-label="日">
+            <span>日</span>
+          </label>
+        </div>
+        <div class="picker-anchor">
+          <button type="button" id="calBtn" class="icon-btn" tabindex="-1" title="カレンダー選択" aria-label="カレンダー選択">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+          </button>
+          <input type="date" id="hiddenDate" tabindex="-1" aria-hidden="true">
+        </div>
+      </div>
+
+      <div class="selector-group">
+        <div class="inputs-row">
+          <label class="input-unit">
+            <input type="number" id="inputHour" min="0" max="23" inputmode="numeric" aria-label="時">
+            <span>時</span>
+          </label>
+          <label class="input-unit">
+            <input type="number" id="inputMinute" min="0" max="59" inputmode="numeric" aria-label="分">
+            <span>分</span>
+          </label>
+        </div>
+        <div class="picker-anchor">
+          <button type="button" id="timePickerBtn" class="icon-btn" tabindex="-1" title="時刻選択" aria-label="時刻選択">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+          </button>
+          <input type="time" id="hiddenTime" tabindex="-1" aria-hidden="true">
+        </div>
+      </div>
+
+      <hr class="card-divider">
+
+      <div class="section-head">
+        <span class="section-label">加減する時間</span>
+        <button type="button" id="resetBtn" class="chip-btn" tabindex="-1">リセット</button>
+      </div>
+
+      <div class="direction-group" role="group" aria-label="計算方向">
+        <button type="button" class="dir-btn is-active" data-dir="after" tabindex="-1" aria-pressed="true">後（＋）</button>
+        <button type="button" class="dir-btn" data-dir="before" tabindex="-1" aria-pressed="false">前（－）</button>
+      </div>
+
+      <div class="inputs-row delta-row">
+        <label class="input-unit">
+          <input type="number" id="deltaHours" min="0" inputmode="numeric" value="0" aria-label="時間">
+          <span>時間</span>
+        </label>
+        <label class="input-unit">
+          <input type="number" id="deltaMinutes" min="0" inputmode="numeric" value="60" aria-label="分">
+          <span>分</span>
+        </label>
+      </div>
+
+      <div class="quick-chips" aria-label="分調整ショートカット">
+        <button type="button" class="quick-btn" data-add-min="-10">-10</button>
+        <button type="button" class="quick-btn" data-add-min="-5">-5</button>
+        <button type="button" class="quick-btn" data-add-min="-1">-1</button>
+        <button type="button" class="quick-btn" data-add-min="1">+1</button>
+        <button type="button" class="quick-btn" data-add-min="5">+5</button>
+        <button type="button" class="quick-btn" data-add-min="10">+10</button>
+      </div>
+    </section>
+
+    <section class="page-card result-card" aria-live="polite" aria-label="計算結果">
+      <div class="result-top">
+        <span class="section-label">計算結果</span>
+        <span id="dayDiffBadge" class="day-badge" hidden></span>
+      </div>
+
+      <div id="resultBody" class="result-body">
+        <div id="resultDate" class="result-date" hidden></div>
+        <div id="resultTime" class="result-time">--:--</div>
+      </div>
+
+      <div id="resultError" class="result-error" hidden></div>
+
+      <div class="result-actions">
+        <button type="button" id="useResultBtn" class="secondary-btn">結果を基準に</button>
+        <button type="button" id="copyBtn" class="primary-btn">コピー</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js" defer></script>
+  <script src="/common.js"></script>
+</body>
+</html>

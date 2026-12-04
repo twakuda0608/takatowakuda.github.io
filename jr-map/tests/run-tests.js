@@ -234,6 +234,52 @@ function executeCase(tc) {
     return { type: 'cheapest', result: optRes };
   }
 
+  if (cmd === 'stopover-check') {
+    const viaInputs = Array.isArray(inp.via) ? inp.via : [];
+    const deptRef = pickRefStation([inp.dest, ...viaInputs]);
+    const deptSt = resolveStationId(inp.dept, deptRef);
+    const destSt = resolveStationId(inp.dest, deptSt);
+
+    const viaSts = [];
+    let prev = deptSt;
+    for (const v of viaInputs) {
+      const vSt = resolveStationId(v, prev);
+      viaSts.push(vSt);
+      prev = vSt;
+    }
+
+    const shinkansenSegments = [];
+    if (Array.isArray(inp.shinkansenSegments)) {
+      for (const seg of inp.shinkansenSegments) {
+        const fSt = resolveStationId(seg.from, deptSt);
+        const tSt = resolveStationId(seg.to, fSt);
+        shinkansenSegments.push({ fromId: fSt.id, toId: tSt.id });
+      }
+    }
+
+    const routeRes = RouteEngine.searchMarsRoute(deptSt.id, viaSts.map(s => s.id), destSt.id, {
+      useShinkansen: !!inp.useShinkansen,
+      searchMode: inp.searchMode || 'shortest',
+      shinkansenSegments,
+      forceShinkansenOnlyInSegments: shinkansenSegments.length > 0,
+      fareType: inp.fareType || 'adult',
+      skipGeometry: true,
+      tracks: {}
+    });
+
+    if (!routeRes || !routeRes.success) {
+      return { type: 'stopover-check', result: { success: false, error: routeRes ? routeRes.error : 'route failed' } };
+    }
+    if (typeof OptimizerEngine.canStopoverAndDrop !== 'function') {
+      return { type: 'stopover-check', result: { success: true, allowed: null, missingFn: true } };
+    }
+
+    const midStopIds = (Array.isArray(inp.midStops) ? inp.midStops : []).map(n => resolveStationId(n, deptSt).id);
+    const dropId = inp.drop ? resolveStationId(inp.drop, destSt).id : null;
+    const allowed = OptimizerEngine.canStopoverAndDrop(routeRes, midStopIds, dropId, STATIONS);
+    return { type: 'stopover-check', result: { success: true, allowed } };
+  }
+
   throw new Error(`未対応コマンド: ${cmd}`);
 }
 
@@ -331,6 +377,32 @@ function assertCase(tc, execOut) {
         mismatches.push(`appliedRuleIds: expected ${JSON.stringify(exp.appliedRuleIds)}, got ${JSON.stringify(actualRuleIds)}`);
       }
     }
+    if (Array.isArray(exp.appliedRuleIdsIncludes)) {
+      const actualRuleIds = (fr.appliedRules || []).map(r => r.ruleId);
+      for (const rid of exp.appliedRuleIdsIncludes) {
+        if (!actualRuleIds.includes(rid)) {
+          mismatches.push(`appliedRuleIdsIncludes: missing "${rid}" in [${actualRuleIds.join(', ')}]`);
+        }
+      }
+    }
+    if (exp.appliedSpecialFare !== undefined) {
+      if (exp.appliedSpecialFare === null) {
+        if (fr.appliedSpecialFare) {
+          mismatches.push(`appliedSpecialFare: expected null, got ${JSON.stringify(fr.appliedSpecialFare)}`);
+        }
+      } else {
+        if (!fr.appliedSpecialFare) {
+          mismatches.push(`appliedSpecialFare: expected ${JSON.stringify(exp.appliedSpecialFare)}, got ${JSON.stringify(fr.appliedSpecialFare)}`);
+        } else {
+          if (exp.appliedSpecialFare.name !== undefined && fr.appliedSpecialFare.name !== exp.appliedSpecialFare.name) {
+            mismatches.push(`appliedSpecialFare.name: expected ${JSON.stringify(exp.appliedSpecialFare.name)}, got ${JSON.stringify(fr.appliedSpecialFare.name)}`);
+          }
+          if (exp.appliedSpecialFare.fare !== undefined && fr.appliedSpecialFare.fare !== exp.appliedSpecialFare.fare) {
+            mismatches.push(`appliedSpecialFare.fare: expected ${exp.appliedSpecialFare.fare}, got ${fr.appliedSpecialFare.fare}`);
+          }
+        }
+      }
+    }
     if (Array.isArray(exp.badgeLabelsIncludes)) {
       const labels = (res.parallelRuleBadges || []).map(b => b.label || '');
       for (const sub of exp.badgeLabelsIncludes) {
@@ -353,6 +425,26 @@ function assertCase(tc, execOut) {
       if (JSON.stringify(names) !== JSON.stringify(exp.splitStationNames)) {
         mismatches.push(`splitStationNames: expected ${JSON.stringify(exp.splitStationNames)}, got ${JSON.stringify(names)}`);
       }
+    }
+    if (Array.isArray(exp.ticketFares)) {
+      const fares = cheapestSplit && Array.isArray(cheapestSplit.tickets) ? cheapestSplit.tickets.map(t => t.fare) : [];
+      if (JSON.stringify(fares) !== JSON.stringify(exp.ticketFares)) {
+        mismatches.push(`ticketFares: expected ${JSON.stringify(exp.ticketFares)}, got ${JSON.stringify(fares)}`);
+      }
+    }
+    if (Array.isArray(exp.ticketMarsRouteCounts)) {
+      const counts = cheapestSplit && Array.isArray(cheapestSplit.tickets)
+        ? cheapestSplit.tickets.map(t => (t.routeResult && t.routeResult.fareRules) ? t.routeResult.fareRules.marsRouteCount : null)
+        : [];
+      if (JSON.stringify(counts) !== JSON.stringify(exp.ticketMarsRouteCounts)) {
+        mismatches.push(`ticketMarsRouteCounts: expected ${JSON.stringify(exp.ticketMarsRouteCounts)}, got ${JSON.stringify(counts)}`);
+      }
+    }
+  } else if (execOut.type === 'stopover-check') {
+    if (res.missingFn) {
+      mismatches.push('OptimizerEngine.canStopoverAndDrop is not defined');
+    } else if (exp.allowed !== undefined) {
+      compareValue('allowed', res.allowed, exp.allowed, mismatches);
     }
   } else if (execOut.type === 'cheapest') {
     const fields = ['baselineFare', 'cheapestFare', 'cheapestEffectiveFare'];
