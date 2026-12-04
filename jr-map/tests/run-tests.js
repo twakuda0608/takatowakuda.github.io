@@ -1,0 +1,497 @@
+#!/usr/bin/env node
+/**
+ * JR Passenger Rules Golden Test Runner
+ * tracks.js を読み込まず Node.js 標準モジュールのみで高速実行する。
+ *
+ * Usage:
+ *   node tests/run-tests.js
+ *   node tests/run-tests.js --rule B-01
+ *   node tests/run-tests.js --id active-east-under-100km
+ *   node tests/run-tests.js --verbose
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const ROOT_DIR = path.resolve(__dirname, '..');
+const CASES_PATH = path.resolve(__dirname, 'golden-cases.json');
+
+// エンジン内の console.warn を退避（テスト出力を汚さないため）
+const engineWarnings = [];
+console.warn = (...args) => {
+  engineWarnings.push(args.map(a => String(a)).join(' '));
+};
+
+// ブラウザグローバル互換シム & tracks.js の読み込みスキップ
+global.window = global.window || global;
+const tracksPath = path.resolve(ROOT_DIR, 'data', 'tracks.js');
+require.cache[tracksPath] = {
+  id: tracksPath,
+  filename: tracksPath,
+  loaded: true,
+  exports: {}
+};
+window.JR_TRACKS = {};
+
+const buildData = require(path.resolve(ROOT_DIR, 'data', 'build-data.js'));
+const STATIONS = buildData.JR_STATIONS || {};
+const LINES = buildData.JR_LINES || [];
+const CATEGORIES = buildData.JR_CATEGORIES || [];
+
+window.JR_STATIONS = STATIONS;
+window.STATIONS = STATIONS;
+window.JR_LINES = LINES;
+window.JR_CATEGORIES = CATEGORIES;
+
+require(path.resolve(ROOT_DIR, 'data', 'official-kilos.js'));
+require(path.resolve(ROOT_DIR, 'data', 'fare-rules-data.js'));
+require(path.resolve(ROOT_DIR, 'fare-engine.js'));
+const RouteEngine = require(path.resolve(ROOT_DIR, 'route-engine.js'));
+const OptimizerEngine = require(path.resolve(ROOT_DIR, 'optimizer-engine.js'));
+
+// -------------------------------------------------------
+// 駅解決ヘルパー（cli.js 同等の決定論的解決）
+// -------------------------------------------------------
+function getPrefAbbr(pref) {
+  if (!pref) return '';
+  if (pref === '北海道') return '北海道';
+  return pref.replace(/[都府県]$/, '');
+}
+
+function distKm(a, b) {
+  if (!a || !b || typeof a.lat !== 'number' || typeof b.lat !== 'number') return Infinity;
+  const meanLatRad = ((a.lat + b.lat) * 0.5) * (Math.PI / 180);
+  const dx = (a.lng - b.lng) * 111.32 * Math.cos(meanLatRad);
+  const dy = (a.lat - b.lat) * 111.32;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+function resolveStationId(input, refStation) {
+  const raw = String(input || '').trim();
+  if (!raw) throw new Error('駅指定が空です');
+
+  if (STATIONS[raw]) return STATIONS[raw];
+  const lower = raw.toLowerCase();
+  for (const id in STATIONS) {
+    if (id.toLowerCase() === lower) return STATIONS[id];
+  }
+
+  const parenMatch = raw.match(/^(.+?)[（(]([^）)]+)[）)]$/);
+  if (parenMatch) {
+    const baseName = parenMatch[1].trim();
+    const prefRaw = parenMatch[2].trim();
+    const prefAbbr = getPrefAbbr(prefRaw);
+    const matches = Object.values(STATIONS).filter(st => {
+      if (!st) return false;
+      if (st.name !== baseName) return false;
+      return st.pref === prefRaw || getPrefAbbr(st.pref || '') === prefAbbr;
+    });
+    if (matches.length === 1) return matches[0];
+    if (matches.length > 1) {
+      matches.sort((a, b) => (refStation ? distKm(refStation, a) - distKm(refStation, b) : 0));
+      return matches[0];
+    }
+    throw new Error(`駅が見つかりません: ${raw}`);
+  }
+
+  const exactMatches = Object.values(STATIONS).filter(st => st && st.name === raw);
+  if (exactMatches.length === 1) return exactMatches[0];
+  if (exactMatches.length > 1) {
+    const sorted = exactMatches.slice().sort((a, b) => {
+      if (refStation) {
+        const da = distKm(refStation, a);
+        const db = distKm(refStation, b);
+        if (Math.abs(da - db) > 0.1) return da - db;
+      }
+      return (b.lines ? b.lines.length : 0) - (a.lines ? a.lines.length : 0);
+    });
+    return sorted[0];
+  }
+
+  throw new Error(`駅が見つかりません: ${raw}`);
+}
+
+function pickRefStation(inputs) {
+  for (const raw of inputs) {
+    if (!raw) continue;
+    const s = String(raw).trim();
+    if (STATIONS[s]) return STATIONS[s];
+    const m = Object.values(STATIONS).filter(st => st && st.name === s);
+    if (m.length === 1) return m[0];
+  }
+  return null;
+}
+
+// -------------------------------------------------------
+// 引数パース
+// -------------------------------------------------------
+function parseCliArgs(argv) {
+  const filters = { rules: [], ids: [], verbose: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--verbose' || a === '-v') {
+      filters.verbose = true;
+    } else if (a === '--rule' && i + 1 < argv.length) {
+      argv[++i].split(',').forEach(s => { if (s.trim()) filters.rules.push(s.trim()); });
+    } else if (a.startsWith('--rule=')) {
+      a.slice(7).split(',').forEach(s => { if (s.trim()) filters.rules.push(s.trim()); });
+    } else if (a === '--id' && i + 1 < argv.length) {
+      argv[++i].split(',').forEach(s => { if (s.trim()) filters.ids.push(s.trim()); });
+    } else if (a.startsWith('--id=')) {
+      a.slice(5).split(',').forEach(s => { if (s.trim()) filters.ids.push(s.trim()); });
+    }
+  }
+  return filters;
+}
+
+// -------------------------------------------------------
+// ケース実行とアサーション
+// -------------------------------------------------------
+function executeCase(tc) {
+  const inp = tc.input || {};
+  const cmd = tc.command || 'route';
+
+  if (cmd === 'route' || cmd === 'split') {
+    const viaInputs = Array.isArray(inp.via) ? inp.via : [];
+    const deptRef = pickRefStation([inp.dest, ...viaInputs]);
+    const deptSt = resolveStationId(inp.dept, deptRef);
+    const destSt = resolveStationId(inp.dest, deptSt);
+
+    const viaSts = [];
+    let prev = deptSt;
+    for (const v of viaInputs) {
+      const vSt = resolveStationId(v, prev);
+      viaSts.push(vSt);
+      prev = vSt;
+    }
+
+    const shinkansenSegments = [];
+    if (Array.isArray(inp.shinkansenSegments)) {
+      for (const seg of inp.shinkansenSegments) {
+        const fSt = resolveStationId(seg.from, deptSt);
+        const tSt = resolveStationId(seg.to, fSt);
+        shinkansenSegments.push({ fromId: fSt.id, toId: tSt.id });
+      }
+    }
+
+    const routeRes = RouteEngine.searchMarsRoute(deptSt.id, viaSts.map(s => s.id), destSt.id, {
+      useShinkansen: !!inp.useShinkansen,
+      searchMode: inp.searchMode || (inp.requireOneWay ? 'oneway' : 'shortest'),
+      shinkansenSegments,
+      forceShinkansenOnlyInSegments: shinkansenSegments.length > 0,
+      fareType: inp.fareType || 'adult',
+      skipGeometry: true,
+      tracks: {}
+    });
+
+    if (cmd === 'route') {
+      return { type: 'route', result: routeRes };
+    }
+
+    if (!routeRes || !routeRes.success) {
+      return { type: 'split', result: { success: false, error: routeRes ? routeRes.error : 'route failed', routeResult: routeRes } };
+    }
+
+    const splitRes = OptimizerEngine.findOptimalSplitTickets(routeRes, {
+      fareType: inp.fareType || 'adult',
+      skipGeometry: true,
+      tracks: {}
+    });
+    return { type: 'split', result: splitRes, routeResult: routeRes };
+  }
+
+  if (cmd === 'cheapest') {
+    const visitInputs = Array.isArray(inp.visits) ? inp.visits : [];
+    const returnToStart = inp.returnToStart !== undefined ? !!inp.returnToStart : true;
+    const deptRef = pickRefStation([...visitInputs, inp.dest]);
+    const deptSt = resolveStationId(inp.dept, deptRef);
+
+    const visitSts = [];
+    let prev = deptSt;
+    for (const v of visitInputs) {
+      const vSt = resolveStationId(v, prev);
+      visitSts.push(vSt);
+      prev = vSt;
+    }
+
+    let destSt = null;
+    if (!returnToStart && inp.dest) {
+      destSt = resolveStationId(inp.dest, prev);
+    }
+
+    const optRes = OptimizerEngine.findCheapestTicketPlan(deptSt.id, visitSts.map(s => s.id), {
+      returnToStart,
+      destId: returnToStart ? null : (destSt ? destSt.id : null),
+      keepOrder: !!inp.keepOrder,
+      preferStopover: !!inp.preferStopover,
+      useShinkansen: !!inp.useShinkansen,
+      fareType: inp.fareType || 'adult',
+      maxPlans: inp.maxPlans || 5,
+      skipGeometry: true,
+      tracks: {}
+    });
+    return { type: 'cheapest', result: optRes };
+  }
+
+  throw new Error(`未対応コマンド: ${cmd}`);
+}
+
+function compareValue(field, actual, expected, mismatches) {
+  if (typeof expected === 'number') {
+    if (typeof actual !== 'number' || Number.isNaN(actual)) {
+      mismatches.push(`${field}: expected ${expected}, got ${actual}`);
+      return;
+    }
+    if (Math.abs(actual - expected) > 0.05) {
+      mismatches.push(`${field}: expected ${expected}, got ${actual}`);
+    }
+    return;
+  }
+  if (actual !== expected) {
+    mismatches.push(`${field}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
+
+function assertCase(tc, execOut) {
+  const exp = tc.expected || {};
+  const mismatches = [];
+  const res = execOut.result;
+  const expectedSuccess = exp.success !== undefined ? exp.success : true;
+
+  if (!res || !!res.success !== expectedSuccess) {
+    mismatches.push(`success: expected ${expectedSuccess}, got ${res ? res.success : res} (error: ${res && res.error ? res.error : 'none'})`);
+    return mismatches;
+  }
+
+  if (!expectedSuccess) {
+    return mismatches;
+  }
+
+  if (execOut.type === 'route') {
+    const fr = res.fareRules || {};
+    const routeDirectFields = [
+      'isOneWayTrip', 'totalKm', 'actualKm', 'marsString',
+      'isLoopRoute', 'hasEstimatedDistance'
+    ];
+    for (const k of routeDirectFields) {
+      if (exp[k] !== undefined) compareValue(k, res[k], exp[k], mismatches);
+    }
+
+    if (exp.article70Applied !== undefined) {
+      const actual70 = fr.article70Applied !== undefined ? fr.article70Applied : res.article70Applied;
+      compareValue('article70Applied', actual70, exp.article70Applied, mismatches);
+    }
+    if (exp.article70ShortenKm !== undefined) {
+      const actual70Km = fr.article70ShortenKm !== undefined ? fr.article70ShortenKm : res.article70ShortenKm;
+      compareValue('article70ShortenKm', actual70Km, exp.article70ShortenKm, mismatches);
+    }
+
+    const fareRulesFields = [
+      'fareKm', 'adultFare', 'childFare', 'studentFare', 'isStudentEligible',
+      'stopoverAllowed', 'validityDays', 'displayDeptName', 'displayDestName',
+      'deptZoneApplied', 'destZoneApplied', 'article69Applied', 'hasBranchShortening',
+      'isSuburbanOnly', 'suburbanAreaName', 'isInterCompany', 'primaryCompany',
+      'eastKm', 'centralKm', 'westKm', 'hokkaidoKm', 'shikokuKm', 'kyushuKm',
+      'trunkKm', 'localKm', 'marsRouteCount', 'isMarsIssuable', 'isAvailable'
+    ];
+    for (const k of fareRulesFields) {
+      if (exp[k] !== undefined) compareValue(k, fr[k], exp[k], mismatches);
+    }
+
+    if (exp.marsContains !== undefined) {
+      const ms = String(res.marsString || '');
+      const targets = Array.isArray(exp.marsContains) ? exp.marsContains : [exp.marsContains];
+      for (const sub of targets) {
+        if (!ms.includes(sub)) {
+          mismatches.push(`marsContains: "${ms}" does not include "${sub}"`);
+        }
+      }
+    }
+    if (exp.marsNotContains !== undefined) {
+      const ms = String(res.marsString || '');
+      const targets = Array.isArray(exp.marsNotContains) ? exp.marsNotContains : [exp.marsNotContains];
+      for (const sub of targets) {
+        if (ms.includes(sub)) {
+          mismatches.push(`marsNotContains: "${ms}" unexpectedly includes "${sub}"`);
+        }
+      }
+    }
+    if (Array.isArray(exp.appliedCorridorIds)) {
+      const actualIds = (fr.article69Details || []).map(c => c.id);
+      for (const cid of exp.appliedCorridorIds) {
+        if (!actualIds.includes(cid)) {
+          mismatches.push(`appliedCorridorIds: missing "${cid}" in [${actualIds.join(', ')}]`);
+        }
+      }
+    }
+    if (Array.isArray(exp.badgeLabelsIncludes)) {
+      const labels = (res.parallelRuleBadges || []).map(b => b.label || '');
+      for (const sub of exp.badgeLabelsIncludes) {
+        if (!labels.some(l => l.includes(sub))) {
+          mismatches.push(`badgeLabelsIncludes: missing "${sub}" in [${labels.join(', ')}]`);
+        }
+      }
+    }
+  } else if (execOut.type === 'split') {
+    const fields = ['throughFare', 'hasCheaperSplit', 'cheapestSplitFare', 'maxSavings'];
+    for (const k of fields) {
+      if (exp[k] !== undefined) compareValue(k, res[k], exp[k], mismatches);
+    }
+    const cheapestSplit = (res.splits && res.splits.length > 0) ? res.splits[res.splits.length - 1] : null;
+    if (exp.splitCount !== undefined) {
+      compareValue('splitCount', cheapestSplit ? cheapestSplit.splitCount : 0, exp.splitCount, mismatches);
+    }
+    if (Array.isArray(exp.splitStationNames)) {
+      const names = cheapestSplit ? (cheapestSplit.splitStationNames || []) : [];
+      if (JSON.stringify(names) !== JSON.stringify(exp.splitStationNames)) {
+        mismatches.push(`splitStationNames: expected ${JSON.stringify(exp.splitStationNames)}, got ${JSON.stringify(names)}`);
+      }
+    }
+  } else if (execOut.type === 'cheapest') {
+    const fields = ['baselineFare', 'cheapestFare', 'cheapestEffectiveFare'];
+    for (const k of fields) {
+      if (exp[k] !== undefined) compareValue(k, res[k], exp[k], mismatches);
+    }
+    const topPlan = (res.plans && res.plans.length > 0) ? res.plans[0] : null;
+    if (exp.topPlanTitleIncludes !== undefined) {
+      const title = topPlan ? (topPlan.title || '') : '';
+      if (!title.includes(exp.topPlanTitleIncludes)) {
+        mismatches.push(`topPlanTitleIncludes: "${title}" does not include "${exp.topPlanTitleIncludes}"`);
+      }
+    }
+    if (exp.topPlanTicketCount !== undefined) {
+      compareValue('topPlanTicketCount', topPlan ? topPlan.ticketCount : 0, exp.topPlanTicketCount, mismatches);
+    }
+    if (exp.topPlanStopoverAllowed !== undefined) {
+      const actualStopover = topPlan ? !!topPlan.allMainTicketsStopover : false;
+      compareValue('topPlanStopoverAllowed', actualStopover, exp.topPlanStopoverAllowed, mismatches);
+    }
+    if (exp.anyPlanHasTagIncludes !== undefined) {
+      const allTags = (res.plans || []).flatMap(p => p.tags || p.strategyTags || []);
+      if (!allTags.some(t => t.includes(exp.anyPlanHasTagIncludes))) {
+        mismatches.push(`anyPlanHasTagIncludes: missing "${exp.anyPlanHasTagIncludes}"`);
+      }
+    }
+    if (exp.noPlanHasTagIncludes !== undefined) {
+      const allTags = (res.plans || []).flatMap(p => p.tags || p.strategyTags || []);
+      const hit = allTags.find(t => t.includes(exp.noPlanHasTagIncludes));
+      if (hit) {
+        mismatches.push(`noPlanHasTagIncludes: unexpectedly found tag "${hit}"`);
+      }
+    }
+  }
+
+  return mismatches;
+}
+
+// -------------------------------------------------------
+// メイン実行
+// -------------------------------------------------------
+function main() {
+  const t0 = Date.now();
+  const filters = parseCliArgs(process.argv.slice(2));
+
+  if (!fs.existsSync(CASES_PATH)) {
+    console.error(`テストケースファイルが見つかりません: ${CASES_PATH}`);
+    process.exit(1);
+  }
+
+  const raw = JSON.parse(fs.readFileSync(CASES_PATH, 'utf8'));
+  const allCases = Array.isArray(raw) ? raw : (raw.cases || []);
+
+  const targetCases = allCases.filter(tc => {
+    if (filters.rules.length > 0 && !filters.rules.includes(tc.ruleId)) return false;
+    if (filters.ids.length > 0 && !filters.ids.includes(tc.id)) return false;
+    return true;
+  });
+
+  if (targetCases.length === 0) {
+    console.error('条件に一致するテストケースがありません。');
+    process.exit(1);
+  }
+
+  const stats = {
+    activeTotal: 0,
+    activePass: 0,
+    activeFail: 0,
+    expectedFailTotal: 0,
+    xfail: 0,
+    xpass: 0
+  };
+
+  const activeFailures = [];
+  const xpassList = [];
+  const xfailList = [];
+
+  for (const tc of targetCases) {
+    const status = tc.status || 'active';
+    let mismatches = [];
+    let execError = null;
+
+    try {
+      const out = executeCase(tc);
+      mismatches = assertCase(tc, out);
+    } catch (err) {
+      execError = err.message || String(err);
+      mismatches = [`Exception: ${execError}`];
+    }
+
+    const passed = (mismatches.length === 0);
+
+    if (status === 'expected_fail') {
+      stats.expectedFailTotal++;
+      if (passed) {
+        stats.xpass++;
+        xpassList.push({ tc });
+        console.log(`[XPASS] ${tc.id} (${tc.ruleId}) - expected_fail passed unexpectedly!`);
+      } else {
+        stats.xfail++;
+        xfailList.push({ tc, mismatches });
+        if (filters.verbose) {
+          console.log(`[XFAIL] ${tc.id} (${tc.ruleId}): ${mismatches.join('; ')}`);
+        }
+      }
+    } else {
+      stats.activeTotal++;
+      if (passed) {
+        stats.activePass++;
+        if (filters.verbose) {
+          console.log(`[PASS]  ${tc.id} (${tc.ruleId})`);
+        }
+      } else {
+        stats.activeFail++;
+        activeFailures.push({ tc, mismatches });
+        console.log(`[FAIL]  ${tc.id} (${tc.ruleId}): ${mismatches.join(' | ')}`);
+      }
+    }
+  }
+
+  const elapsedMs = Date.now() - t0;
+
+  console.log('\n============================================================');
+  console.log('JR Golden Test Summary');
+  console.log('============================================================');
+  console.log(`Active Regression : ${stats.activePass} / ${stats.activeTotal} PASS` + (stats.activeFail > 0 ? ` (${stats.activeFail} FAIL)` : ''));
+  console.log(`Known Bug / Unimpl: ${stats.xfail} / ${stats.expectedFailTotal} XFAIL` + (stats.xpass > 0 ? ` (${stats.xpass} XPASS)` : ''));
+  console.log(`Elapsed           : ${elapsedMs} ms`);
+
+  if (xpassList.length > 0) {
+    console.log('\n--- XPASS (昇格候補: expected_fail -> active) ---');
+    xpassList.forEach(({ tc }) => {
+      console.log(`  * ${tc.id} [${tc.ruleId}]`);
+    });
+  }
+
+  if (activeFailures.length > 0) {
+    console.log('\n--- Active Failures ---');
+    activeFailures.forEach(({ tc, mismatches }) => {
+      console.log(`  * ${tc.id} [${tc.ruleId}]: ${mismatches.join(' | ')}`);
+    });
+    process.exitCode = 1;
+  } else {
+    process.exitCode = 0;
+  }
+}
+
+main();

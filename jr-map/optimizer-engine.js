@@ -159,6 +159,25 @@
     const deptZone = fareRules.deptZone;
     const destZone = fareRules.destZone;
 
+    // 分岐駅通過・折り返し特例適用時、折り返し区間内の駅は途中下車不可
+    const branchExemptions = Array.isArray(fareRules.branchExemptions)
+      ? fareRules.branchExemptions
+      : (Array.isArray(routeResult.branchExemptions) ? routeResult.branchExemptions : []);
+    if (branchExemptions.length > 0) {
+      const nonStopoverSet = new Set();
+      branchExemptions.forEach(ex => {
+        if (Array.isArray(ex.nonStopoverStationIds)) {
+          ex.nonStopoverStationIds.forEach(id => nonStopoverSet.add(id));
+        }
+      });
+      if (nonStopoverSet.size > 0) {
+        for (const stId of stopIds) {
+          if (stId === routeResult.deptId || stId === routeResult.destId) continue;
+          if (nonStopoverSet.has(stId)) return false;
+        }
+      }
+    }
+
     if (!deptZoneApplied && !destZoneApplied) return true;
 
     for (const stId of stopIds) {
@@ -350,6 +369,27 @@
     let subHasEstimated = false;
     const unregisteredSet = new Set();
 
+    // 親ルートに適用された分岐駅通過・折り返し特例のうち、このスライス [i..j] に完全に含まれるものを引き継ぐ
+    const parentBranchExemptions = Array.isArray(routeResult.branchExemptions) ? routeResult.branchExemptions : [];
+    const subBranchExemptions = [];
+    let subBranchShortenTenths = 0;
+    if (parentBranchExemptions.length > 0) {
+      for (const ex of parentBranchExemptions) {
+        if (typeof ex.startSegIdx === 'number' && typeof ex.endSegIdx === 'number' &&
+            ex.startSegIdx >= i && ex.endSegIdx <= j - 1) {
+          const forbiddenSet = new Set(ex.forbiddenEndpointIds || []);
+          if (!forbiddenSet.has(subDeptId) && !forbiddenSet.has(subDestId)) {
+            subBranchExemptions.push({
+              ...ex,
+              startSegIdx: ex.startSegIdx - i,
+              endSegIdx: ex.endSegIdx - i
+            });
+            subBranchShortenTenths += Math.round((ex.shortenKm || 0) * 10);
+          }
+        }
+      }
+    }
+
     for (const seg of subSegments) {
       const segTenths = Math.round((seg.dist || 0) * 10);
       subTotalTenths += segTenths;
@@ -387,7 +427,9 @@
       }
     }
 
-    const subTotalKm = subTotalTenths / 10;
+    const subRawKm = subTotalTenths / 10;
+    const subBranchShortenKm = subBranchShortenTenths / 10;
+    const subTotalKm = Math.max(0, Math.round((subRawKm - subBranchShortenKm) * 10) / 10);
     const subSections = subLineRuns.map(r => ({
       lineId: r.lineId,
       lineName: r.lineName,
@@ -448,13 +490,16 @@
       marsString: '',
       totalKm: subTotalKm,
       directShortestKm: directShortestKm,
-      actualKm: subTotalKm,
+      actualKm: subRawKm,
       hasEstimatedDistance: subHasEstimated,
       unregisteredLines: Array.from(unregisteredSet),
       isOneWayTrip: true,
       isLoopRoute: (subDeptId === subDestId),
       article70Applied: false,
       article70ShortenKm: 0,
+      hasBranchShortening: subBranchExemptions.length > 0,
+      branchShortenKm: subBranchShortenKm,
+      branchExemptions: subBranchExemptions,
       fareRules: null,
       parallelRuleBadges: [],
       sections: subSections,
@@ -652,17 +697,43 @@
     };
 
     function estimateSubFare(i, j) {
-      const totalKm = (cumTotal[j] - cumTotal[i]) / 10;
+      let totalKm = (cumTotal[j] - cumTotal[i]) / 10;
       if (totalKm <= 0) return 0;
 
-      const trunkKm = (cumTrunk[j] - cumTrunk[i]) / 10;
-      const localKm = (cumLocal[j] - cumLocal[i]) / 10;
-      const eastKm = (cumEast[j] - cumEast[i]) / 10;
-      const centralKm = (cumCentral[j] - cumCentral[i]) / 10;
-      const westKm = (cumWest[j] - cumWest[i]) / 10;
-      const hokkaidoKm = (cumHokkaido[j] - cumHokkaido[i]) / 10;
-      const shikokuKm = (cumShikoku[j] - cumShikoku[i]) / 10;
-      const kyushuKm = (cumKyushu[j] - cumKyushu[i]) / 10;
+      let trunkKm = (cumTrunk[j] - cumTrunk[i]) / 10;
+      let localKm = (cumLocal[j] - cumLocal[i]) / 10;
+      let eastKm = (cumEast[j] - cumEast[i]) / 10;
+      let centralKm = (cumCentral[j] - cumCentral[i]) / 10;
+      let westKm = (cumWest[j] - cumWest[i]) / 10;
+      let hokkaidoKm = (cumHokkaido[j] - cumHokkaido[i]) / 10;
+      let shikokuKm = (cumShikoku[j] - cumShikoku[i]) / 10;
+      let kyushuKm = (cumKyushu[j] - cumKyushu[i]) / 10;
+
+      const parentBranchEx = Array.isArray(routeResult.branchExemptions) ? routeResult.branchExemptions : [];
+      if (parentBranchEx.length > 0) {
+        const sliceDeptId = nodeIds[i];
+        const sliceDestId = nodeIds[j];
+        for (const ex of parentBranchEx) {
+          if (typeof ex.startSegIdx === 'number' && typeof ex.endSegIdx === 'number' &&
+              ex.startSegIdx >= i && ex.endSegIdx <= j - 1) {
+            const forbiddenIds = ex.forbiddenEndpointIds || [];
+            if (!forbiddenIds.includes(sliceDeptId) && !forbiddenIds.includes(sliceDestId)) {
+              const sKm = ex.shortenKm || 0;
+              totalKm = Math.max(0, Math.round((totalKm - sKm) * 10) / 10);
+              if (ex.isLocal) localKm = Math.max(0, Math.round((localKm - sKm) * 10) / 10);
+              else trunkKm = Math.max(0, Math.round((trunkKm - sKm) * 10) / 10);
+              const deds = ex.companyDeductions || (ex.company ? { [ex.company]: sKm } : {});
+              if (deds.east) eastKm = Math.max(0, Math.round((eastKm - deds.east) * 10) / 10);
+              if (deds.central) centralKm = Math.max(0, Math.round((centralKm - deds.central) * 10) / 10);
+              if (deds.west) westKm = Math.max(0, Math.round((westKm - deds.west) * 10) / 10);
+              if (deds.hokkaido) hokkaidoKm = Math.max(0, Math.round((hokkaidoKm - deds.hokkaido) * 10) / 10);
+              if (deds.shikoku) shikokuKm = Math.max(0, Math.round((shikokuKm - deds.shikoku) * 10) / 10);
+              if (deds.kyushu) kyushuKm = Math.max(0, Math.round((kyushuKm - deds.kyushu) * 10) / 10);
+            }
+          }
+        }
+        if (totalKm <= 0) return 0;
+      }
 
       let activeCount = 0;
       let primaryCompany = 'east';

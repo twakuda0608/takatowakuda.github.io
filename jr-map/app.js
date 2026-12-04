@@ -8173,7 +8173,23 @@
         tags.push({ text: '第70条短縮', cls: 'tag-primary' });
       }
       if (fr.hasBranchShortening) {
-        tags.push({ text: '特定分岐区間', cls: 'tag-primary' });
+        const exList = Array.isArray(fr.branchExemptions) ? fr.branchExemptions : [];
+        const hasBranchPass = exList.some(ex => ex.type === 'branch-pass');
+        const hasSpecificTurn = exList.some(ex => ex.type === 'specific-train-turnaround');
+        const prefix = (hasBranchPass && !hasSpecificTurn)
+          ? '特定分岐区間'
+          : (!hasBranchPass && hasSpecificTurn)
+            ? '折り返し区間外乗車'
+            : '特定分岐・折り返し特例';
+        const labels = exList.map(ex => ex.label).filter(Boolean).join('・');
+        const shortenStr = (typeof fr.branchShortenKm === 'number' && fr.branchShortenKm > 0)
+          ? ` -${fr.branchShortenKm.toFixed(1)}km`
+          : '';
+        const tagText = labels ? `${prefix}（${labels}${shortenStr}）` : prefix;
+        const nonStopoverText = labels
+          ? `※折り返し区間内（${labels}間）は途中下車不可（下車時は別途運賃が必要）`
+          : '※折り返し区間内は途中下車不可（下車時は別途運賃が必要）';
+        tags.push({ text: tagText, detail: nonStopoverText, cls: 'tag-primary' });
       }
 
       // 新在別線・完全別線・選択乗車バッジ (旅規第16条の2, 第157条)

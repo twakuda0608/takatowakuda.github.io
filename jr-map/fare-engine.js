@@ -506,7 +506,7 @@
   /**
    * 途中下車可否の判定 (旅規第156条)
    */
-  function evaluateStopover(km, isSuburbanOnly, isLoopRoute, hasShinkansen, shinkansenBypassed, hasTokaidoShinkansen) {
+  function evaluateStopover(km, isSuburbanOnly, isLoopRoute, hasShinkansen, shinkansenBypassed, hasTokaidoShinkansen, branchExemptions = []) {
     if (km <= 100) {
       return {
         allowed: false,
@@ -533,6 +533,10 @@
     detail += ' 【特定都区市内・山手線内特例】特定都区市内または東京山手線内発着の乗車券は、そのゾーン内の駅では途中下車できません（ゾーン外では何度でも途中下車可能）。';
     if (hasTokaidoShinkansen) {
       detail += ' 【東海道新幹線別線化（2026年3月改定）】東京〜熱海間の東海道新幹線（JR東海）と東海道本線は完全別線扱いとなり、別線相互の乗り分けが可能です。';
+    }
+    if (branchExemptions && branchExemptions.length > 0) {
+      const labels = branchExemptions.map(ex => ex.label || `${ex.branchStation}〜${ex.turnaroundStation}`).join('・');
+      detail += ` ※折り返し区間内（${labels}間）は途中下車不可（下車時は別途運賃が必要）`;
     }
 
     return {
@@ -823,7 +827,7 @@
   /**
    * 特定都区市内 (旅規第86条) & 東京山手線内 (旅規第87条) の判定・適用
    */
-  function evaluateZoneRules(deptStationName, destStationName, deptId, destId, totalKm, fullSegments, stations, graph) {
+  function evaluateZoneRules(deptStationName, destStationName, deptId, destId, totalKm, fullSegments, stations, graph, branchExemptions = []) {
     if (!FareRulesData || !FareRulesData.SPECIFIC_CITY_ZONES) {
       return {
         displayDeptName: deptStationName,
@@ -837,6 +841,8 @@
         destDelta: 0,
         deptBorderStationId: null,
         destBorderStationId: null,
+        deptBorderSegIdx: -1,
+        destBorderSegIdx: -1,
         deptBorderDist: 0,
         destBorderDist: 0
       };
@@ -909,53 +915,56 @@
       let distDeptToBorder = 0;
       let deptDelta = 0;
       let deptCenterKm = totalKm;
+      let deptBorderSegIdx = -1;
 
-      if (deptStationName === zone.centerName) {
-        deptDelta = 0;
-        deptCenterKm = totalKm;
-        deptBorderStationId = deptId;
-        distDeptToBorder = 0;
-      } else {
-        let cumDist = 0;
-        for (let i = 0; i < segments.length; i++) {
-          const seg = segments[i];
-          const segDist = seg.dist !== undefined ? seg.dist : (seg.km || 0);
-          const fName = stations[seg.from] ? stations[seg.from].name : seg.from;
-          const tName = stations[seg.to] ? stations[seg.to].name : seg.to;
+      let cumDist = 0;
+      for (let i = 0; i < segments.length; i++) {
+        const seg = segments[i];
+        const segDist = seg.dist !== undefined ? seg.dist : (seg.km || 0);
+        const fName = stations[seg.from] ? stations[seg.from].name : seg.from;
+        const tName = stations[seg.to] ? stations[seg.to].name : seg.to;
 
-          const isFromInZone = isStationInZoneLocal(seg.from, fName, zone);
-          const isToInZone = isStationInZoneLocal(seg.to, tName, zone);
-          const isShinkansen = seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-'));
+        const isFromInZone = isStationInZoneLocal(seg.from, fName, zone);
+        const isToInZone = isStationInZoneLocal(seg.to, tName, zone);
 
-          if (isFromInZone && isShinkansen) {
-            deptBorderStationId = seg.from;
-            distDeptToBorder = cumDist;
-            break;
-          }
-
-          if (isFromInZone && !isToInZone) {
-            deptBorderStationId = seg.from;
-            distDeptToBorder = cumDist;
-            break;
-          }
-          cumDist += segDist;
+        if (isFromInZone && !isToInZone) {
+          deptBorderStationId = seg.from;
+          distDeptToBorder = cumDist;
+          deptBorderSegIdx = i;
+          break;
         }
-
-        if (deptBorderStationId) {
-          const borderStName = stations[deptBorderStationId] ? stations[deptBorderStationId].name : deptBorderStationId;
-          let borderToCenter = 0;
-          if (zone.centerName === borderStName) {
-            borderToCenter = 0;
-          } else if (zone.id === 'tokyo' && borderStName === '赤羽') {
-            borderToCenter = 13.2;
-          } else {
-            borderToCenter = getBorderToCenterDistance(zone.id, deptBorderStationId, graph, zone.centerId);
-          }
-          deptDelta = borderToCenter - distDeptToBorder;
-          deptCenterKm = totalKm + deptDelta;
-        }
+        cumDist += segDist;
       }
-      return { deptBorderStationId, distDeptToBorder, deptDelta, deptCenterKm };
+
+      if (deptBorderStationId) {
+        if (branchExemptions && branchExemptions.length > 0 && deptBorderSegIdx > 0) {
+          let prefixExemptKm = 0;
+          branchExemptions.forEach(ex => {
+            if (typeof ex.endSegIdx === 'number' && ex.endSegIdx < deptBorderSegIdx) {
+              prefixExemptKm += (ex.shortenKm || 0);
+            }
+          });
+          if (prefixExemptKm > 0) {
+            distDeptToBorder = Math.max(0, Math.round((distDeptToBorder - prefixExemptKm) * 10) / 10);
+          }
+        }
+        const borderStName = stations[deptBorderStationId] ? stations[deptBorderStationId].name : deptBorderStationId;
+        let borderToCenter = 0;
+        if (zone.centerName === borderStName) {
+          borderToCenter = 0;
+        } else if (zone.id === 'tokyo' && borderStName === '赤羽') {
+          borderToCenter = 13.2;
+        } else {
+          borderToCenter = getBorderToCenterDistance(zone.id, deptBorderStationId, graph, zone.centerId);
+        }
+        if (borderStName !== zone.centerName && borderToCenter === 0) {
+          deptDelta = 0;
+        } else {
+          deptDelta = borderToCenter - distDeptToBorder;
+        }
+        deptCenterKm = totalKm + deptDelta;
+      }
+      return { deptBorderStationId, distDeptToBorder, deptDelta, deptCenterKm, deptBorderSegIdx };
     }
 
     // 着側境界駅・補正キロの算出 (終点側から逆走査)
@@ -964,58 +973,61 @@
       let distBorderToDest = 0;
       let destDelta = 0;
       let destCenterKm = totalKm;
+      let destBorderSegIdx = -1;
 
-      if (destStationName === zone.centerName) {
-        destDelta = 0;
-        destCenterKm = totalKm;
-        destBorderStationId = destId;
-        distBorderToDest = 0;
-      } else {
-        let cumDistBack = 0;
-        for (let i = segments.length - 1; i >= 0; i--) {
-          const seg = segments[i];
-          const segDist = seg.dist !== undefined ? seg.dist : (seg.km || 0);
-          const fName = stations[seg.from] ? stations[seg.from].name : seg.from;
-          const tName = stations[seg.to] ? stations[seg.to].name : seg.to;
+      let cumDistBack = 0;
+      for (let i = segments.length - 1; i >= 0; i--) {
+        const seg = segments[i];
+        const segDist = seg.dist !== undefined ? seg.dist : (seg.km || 0);
+        const fName = stations[seg.from] ? stations[seg.from].name : seg.from;
+        const tName = stations[seg.to] ? stations[seg.to].name : seg.to;
 
-          const isFromInZone = isStationInZoneLocal(seg.from, fName, zone);
-          const isToInZone = isStationInZoneLocal(seg.to, tName, zone);
-          const isShinkansen = seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-'));
+        const isFromInZone = isStationInZoneLocal(seg.from, fName, zone);
+        const isToInZone = isStationInZoneLocal(seg.to, tName, zone);
 
-          if (isToInZone && isShinkansen) {
-            destBorderStationId = seg.to;
-            distBorderToDest = cumDistBack;
-            break;
-          }
-
-          if (isToInZone && !isFromInZone) {
-            destBorderStationId = seg.to;
-            distBorderToDest = cumDistBack;
-            break;
-          }
-          cumDistBack += segDist;
+        if (isToInZone && !isFromInZone) {
+          destBorderStationId = seg.to;
+          distBorderToDest = cumDistBack;
+          destBorderSegIdx = i;
+          break;
         }
-
-        if (!destBorderStationId && segments.length > 0) {
-          destBorderStationId = segments[0].from;
-          distBorderToDest = totalKm;
-        }
-
-        if (destBorderStationId) {
-          const borderStName = stations[destBorderStationId] ? stations[destBorderStationId].name : destBorderStationId;
-          let borderToCenter = 0;
-          if (zone.centerName === borderStName) {
-            borderToCenter = 0;
-          } else if (zone.id === 'osaka' && borderStName === '新大阪') {
-            borderToCenter = 3.8;
-          } else {
-            borderToCenter = getBorderToCenterDistance(zone.id, destBorderStationId, graph, zone.centerId);
-          }
-          destDelta = borderToCenter - distBorderToDest;
-          destCenterKm = totalKm + destDelta;
-        }
+        cumDistBack += segDist;
       }
-      return { destBorderStationId, distBorderToDest, destDelta, destCenterKm };
+
+      if (!destBorderStationId && segments.length > 0) {
+        destBorderStationId = segments[0].from;
+        distBorderToDest = totalKm;
+      }
+
+      if (destBorderStationId) {
+        if (branchExemptions && branchExemptions.length > 0 && destBorderSegIdx >= 0) {
+          let suffixExemptKm = 0;
+          branchExemptions.forEach(ex => {
+            if (typeof ex.startSegIdx === 'number' && ex.startSegIdx > destBorderSegIdx) {
+              suffixExemptKm += (ex.shortenKm || 0);
+            }
+          });
+          if (suffixExemptKm > 0) {
+            distBorderToDest = Math.max(0, Math.round((distBorderToDest - suffixExemptKm) * 10) / 10);
+          }
+        }
+        const borderStName = stations[destBorderStationId] ? stations[destBorderStationId].name : destBorderStationId;
+        let borderToCenter = 0;
+        if (zone.centerName === borderStName) {
+          borderToCenter = 0;
+        } else if (zone.id === 'osaka' && borderStName === '新大阪') {
+          borderToCenter = 3.8;
+        } else {
+          borderToCenter = getBorderToCenterDistance(zone.id, destBorderStationId, graph, zone.centerId);
+        }
+        if (borderStName !== zone.centerName && borderToCenter === 0) {
+          destDelta = 0;
+        } else {
+          destDelta = borderToCenter - distBorderToDest;
+        }
+        destCenterKm = totalKm + destDelta;
+      }
+      return { destBorderStationId, distBorderToDest, destDelta, destCenterKm, destBorderSegIdx };
     }
 
     let deptDelta = 0;
@@ -1026,6 +1038,8 @@
     let displayDestName = destStationName;
     let deptBorderStationId = null;
     let destBorderStationId = null;
+    let deptBorderSegIdx = -1;
+    let destBorderSegIdx = -1;
     let distDeptToBorder = 0;
     let distBorderToDest = 0;
     let candidateDeptZone = null;
@@ -1054,6 +1068,8 @@
           destDelta = aInfo.destDelta;
           deptBorderStationId = dInfo.deptBorderStationId;
           destBorderStationId = aInfo.destBorderStationId;
+          deptBorderSegIdx = dInfo.deptBorderSegIdx;
+          destBorderSegIdx = aInfo.destBorderSegIdx;
           distDeptToBorder = dInfo.distDeptToBorder;
           distBorderToDest = aInfo.distBorderToDest;
         }
@@ -1078,6 +1094,8 @@
           destDelta = aInfo.destDelta;
           deptBorderStationId = dInfo.deptBorderStationId;
           destBorderStationId = aInfo.destBorderStationId;
+          deptBorderSegIdx = dInfo.deptBorderSegIdx;
+          destBorderSegIdx = aInfo.destBorderSegIdx;
           distDeptToBorder = dInfo.distDeptToBorder;
           distBorderToDest = aInfo.distBorderToDest;
         }
@@ -1086,44 +1104,53 @@
 
     // C. 異なるゾーンまたは片側ゾーン発着
     if (!deptApplied && !destApplied && !isSameCityZone) {
-      let rawDeptZone = deptCityZone || (isDeptYamanote ? yamanoteZone : null);
-      let rawDestZone = destCityZone || (isDestYamanote ? yamanoteZone : null);
-
-      if (rawDeptZone && !isZoneReentry(rawDeptZone, true, false)) {
-        const dInfo = calcDeptBorder(rawDeptZone);
-        if (rawDeptZone.id !== 'yamanote' && dInfo.deptCenterKm > 200.0) {
+      if (deptCityZone && !isZoneReentry(deptCityZone, true, false)) {
+        const dInfo = calcDeptBorder(deptCityZone);
+        if (dInfo.deptCenterKm > 200.0) {
           deptApplied = true;
-          candidateDeptZone = rawDeptZone;
-          displayDeptName = rawDeptZone.displayName;
+          candidateDeptZone = deptCityZone;
+          displayDeptName = deptCityZone.displayName;
           deptDelta = dInfo.deptDelta;
           deptBorderStationId = dInfo.deptBorderStationId;
-          distDeptToBorder = dInfo.distDeptToBorder;
-        } else if (isDeptYamanote && dInfo.deptCenterKm > 100.0 && dInfo.deptCenterKm <= 200.0) {
-          deptApplied = true;
-          candidateDeptZone = yamanoteZone;
-          displayDeptName = yamanoteZone.displayName;
-          deptDelta = dInfo.deptDelta;
-          deptBorderStationId = dInfo.deptBorderStationId;
+          deptBorderSegIdx = dInfo.deptBorderSegIdx;
           distDeptToBorder = dInfo.distDeptToBorder;
         }
       }
+      if (!deptApplied && isDeptYamanote && !isZoneReentry(yamanoteZone, true, false)) {
+        const yInfo = calcDeptBorder(yamanoteZone);
+        if (yInfo.deptCenterKm > 100.0 && yInfo.deptCenterKm <= 200.0) {
+          deptApplied = true;
+          candidateDeptZone = yamanoteZone;
+          displayDeptName = yamanoteZone.displayName;
+          deptDelta = yInfo.deptDelta;
+          deptBorderStationId = yInfo.deptBorderStationId;
+          deptBorderSegIdx = yInfo.deptBorderSegIdx;
+          distDeptToBorder = yInfo.distDeptToBorder;
+        }
+      }
 
-      if (rawDestZone && !isZoneReentry(rawDestZone, false, true)) {
-        const aInfo = calcDestBorder(rawDestZone);
-        if (rawDestZone.id !== 'yamanote' && aInfo.destCenterKm > 200.0) {
+      if (destCityZone && !isZoneReentry(destCityZone, false, true)) {
+        const aInfo = calcDestBorder(destCityZone);
+        if (aInfo.destCenterKm > 200.0) {
           destApplied = true;
-          candidateDestZone = rawDestZone;
-          displayDestName = rawDestZone.displayName;
+          candidateDestZone = destCityZone;
+          displayDestName = destCityZone.displayName;
           destDelta = aInfo.destDelta;
           destBorderStationId = aInfo.destBorderStationId;
+          destBorderSegIdx = aInfo.destBorderSegIdx;
           distBorderToDest = aInfo.distBorderToDest;
-        } else if (isDestYamanote && aInfo.destCenterKm > 100.0 && aInfo.destCenterKm <= 200.0) {
+        }
+      }
+      if (!destApplied && isDestYamanote && !isZoneReentry(yamanoteZone, false, true)) {
+        const yInfo = calcDestBorder(yamanoteZone);
+        if (yInfo.destCenterKm > 100.0 && yInfo.destCenterKm <= 200.0) {
           destApplied = true;
           candidateDestZone = yamanoteZone;
           displayDestName = yamanoteZone.displayName;
-          destDelta = aInfo.destDelta;
-          destBorderStationId = aInfo.destBorderStationId;
-          distBorderToDest = aInfo.distBorderToDest;
+          destDelta = yInfo.destDelta;
+          destBorderStationId = yInfo.destBorderStationId;
+          destBorderSegIdx = yInfo.destBorderSegIdx;
+          distBorderToDest = yInfo.distBorderToDest;
         }
       }
     }
@@ -1150,6 +1177,8 @@
       destDelta: destDelta,
       deptBorderStationId: deptBorderStationId,
       destBorderStationId: destBorderStationId,
+      deptBorderSegIdx: deptBorderSegIdx,
+      destBorderSegIdx: destBorderSegIdx,
       deptBorderToCenter: deptBorderStationId ? Math.max(0, Math.round((deptDelta + distDeptToBorder) * 10) / 10) : 0,
       destBorderToCenter: destBorderStationId ? Math.max(0, Math.round((destDelta + distBorderToDest) * 10) / 10) : 0,
       distDeptToBorder: distDeptToBorder,
@@ -1356,12 +1385,47 @@
       eastKm = Math.max(0, Math.round((eastKm - article70ShortenKm) * 10) / 10);
     }
 
+    // 分岐駅通過特例・特定列車折り返し特例 (控除キロの反映)
+    const branchExemptions = Array.isArray(routeResult.branchExemptions) ? routeResult.branchExemptions : [];
+    const branchShortenKm = routeResult.branchShortenKm !== undefined
+      ? routeResult.branchShortenKm
+      : Math.round(branchExemptions.reduce((sum, ex) => sum + Math.round((ex.shortenKm || 0) * 10), 0)) / 10;
+    const hasBranchShortening = !!(routeResult.hasBranchShortening || branchExemptions.length > 0);
+
+    function adjustCompanyKmRaw(comp, delta) {
+      if (comp === 'east') eastKm = Math.max(0, Math.round((eastKm + delta) * 10) / 10);
+      else if (comp === 'central') centralKm = Math.max(0, Math.round((centralKm + delta) * 10) / 10);
+      else if (comp === 'west') westKm = Math.max(0, Math.round((westKm + delta) * 10) / 10);
+      else if (comp === 'hokkaido') hokkaidoKm = Math.max(0, Math.round((hokkaidoKm + delta) * 10) / 10);
+      else if (comp === 'shikoku') shikokuKm = Math.max(0, Math.round((shikokuKm + delta) * 10) / 10);
+      else if (comp === 'kyushu') kyushuKm = Math.max(0, Math.round((kyushuKm + delta) * 10) / 10);
+    }
+
+    if (branchExemptions.length > 0) {
+      branchExemptions.forEach(ex => {
+        const sKm = ex.shortenKm || 0;
+        if (sKm <= 0) return;
+        if (ex.isLocal) {
+          effectiveLocalKm = Math.max(0, Math.round((effectiveLocalKm - sKm) * 10) / 10);
+        } else {
+          effectiveTrunkKm = Math.max(0, Math.round((effectiveTrunkKm - sKm) * 10) / 10);
+        }
+        if (ex.companyDeductions) {
+          Object.entries(ex.companyDeductions).forEach(([comp, cKm]) => {
+            if (cKm > 0) adjustCompanyKmRaw(comp, -cKm);
+          });
+        } else if (ex.company) {
+          adjustCompanyKmRaw(ex.company, -sKm);
+        }
+      });
+    }
+
     if (effectiveTrunkKm < 0) effectiveTrunkKm = 0;
     if (effectiveLocalKm < 0) effectiveLocalKm = 0;
 
     // 4. 特定都区市内・東京山手線内 (旅規第86条・第87条)
     const zoneResult = evaluateZoneRules(
-      deptName, destName, deptId, destId, totalKm, fullSegments, stations, graph
+      deptName, destName, deptId, destId, totalKm, fullSegments, stations, graph, branchExemptions
     );
 
     // 5. ゾーン適用時の会社別営業キロ補正 (実乗車区間を中心駅発着に差し替え)
@@ -1380,92 +1444,91 @@
       fukuoka: 'kyushu'
     };
 
-    if (zoneResult.deptApplied && zoneResult.deptZone && deptName !== zoneResult.deptZone.centerName) {
+    function adjustCompanyKm(comp, delta) {
+      if (comp === 'east') eastKm = Math.max(0, Math.round((eastKm + delta) * 10) / 10);
+      else if (comp === 'central') centralKm = Math.max(0, Math.round((centralKm + delta) * 10) / 10);
+      else if (comp === 'west') westKm = Math.max(0, Math.round((westKm + delta) * 10) / 10);
+      else if (comp === 'hokkaido') hokkaidoKm = Math.max(0, Math.round((hokkaidoKm + delta) * 10) / 10);
+      else if (comp === 'shikoku') shikokuKm = Math.max(0, Math.round((shikokuKm + delta) * 10) / 10);
+      else if (comp === 'kyushu') kyushuKm = Math.max(0, Math.round((kyushuKm + delta) * 10) / 10);
+    }
+
+    if (zoneResult.deptApplied && zoneResult.deptZone && zoneResult.deptBorderSegIdx >= 0) {
+      const borderSeg = fullSegments[zoneResult.deptBorderSegIdx];
       const borderStId = zoneResult.deptBorderStationId;
       const borderStName = stations[borderStId] ? stations[borderStId].name : borderStId;
 
-      for (let i = 0; i < fullSegments.length; i++) {
-        const seg = fullSegments[i];
-        const isShinkansen = seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-'));
-        if (isShinkansen) break;
+      if (branchExemptions.length > 0) {
+        branchExemptions.forEach(ex => {
+          if (typeof ex.endSegIdx === 'number' && ex.endSegIdx < zoneResult.deptBorderSegIdx) {
+            if (ex.companyDeductions) {
+              Object.entries(ex.companyDeductions).forEach(([comp, cKm]) => {
+                if (cKm > 0) adjustCompanyKm(comp, cKm);
+              });
+            } else if (ex.company) {
+              adjustCompanyKm(ex.company, ex.shortenKm || 0);
+            }
+          }
+        });
+      }
 
+      for (let i = 0; i < zoneResult.deptBorderSegIdx; i++) {
+        const seg = fullSegments[i];
         const segKm = seg.dist !== undefined ? seg.dist : (seg.km || 0);
         const comp = getLineCompany(seg.lineId, seg.lineName, seg.from, seg.to, stations);
-        if (comp === 'east') eastKm = Math.max(0, eastKm - segKm);
-        else if (comp === 'central') centralKm = Math.max(0, centralKm - segKm);
-        else if (comp === 'west') westKm = Math.max(0, westKm - segKm);
-        else if (comp === 'hokkaido') hokkaidoKm = Math.max(0, hokkaidoKm - segKm);
-        else if (comp === 'shikoku') shikokuKm = Math.max(0, shikokuKm - segKm);
-        else if (comp === 'kyushu') kyushuKm = Math.max(0, kyushuKm - segKm);
+        adjustCompanyKm(comp, -segKm);
+      }
 
-        const fName = stations[seg.from] ? stations[seg.from].name : seg.from;
-        const tName = stations[seg.to] ? stations[seg.to].name : seg.to;
-        if (borderStId && (seg.to === borderStId || tName === borderStName)) {
-          break;
-        }
-      }
       let deptComp = ZONE_COMPANY_MAP[zoneResult.deptZone.id] || 'east';
-      // 特例: 東京都区内・山手線内で境界駅が「品川」かつ東海道新幹線へ接続する場合、中心駅(東京)〜品川はJR東海(central)に帰属
-      if ((zoneResult.deptZone.id === 'tokyo' || zoneResult.deptZone.id === 'yamanote') && (borderStName === '品川' || borderStId === 'shinagawa')) {
-        const hasTokaidoShinkansenFromShinagawa = fullSegments.some(s =>
-          (s.from === 'shinagawa' || (stations[s.from] && stations[s.from].name === '品川')) &&
-          (s.lineId === 'shinkansen-tokaido' || s.lineName === '東海道新幹線')
-        );
-        if (hasTokaidoShinkansenFromShinagawa) {
-          deptComp = 'central';
-        }
+      // 特例: 東京都区内・山手線内で境界駅が「品川」かつ境界エッジが東海道新幹線の場合、中心駅(東京)〜品川はJR東海(central)に帰属
+      if (
+        (zoneResult.deptZone.id === 'tokyo' || zoneResult.deptZone.id === 'yamanote') &&
+        (borderStName === '品川' || borderStId === 'shinagawa') &&
+        borderSeg &&
+        (borderSeg.lineId === 'shinkansen-tokaido' || borderSeg.lineName === '東海道新幹線')
+      ) {
+        deptComp = 'central';
       }
-      const addKm = zoneResult.deptBorderToCenter || 0;
-      if (deptComp === 'east') eastKm += addKm;
-      else if (deptComp === 'central') centralKm += addKm;
-      else if (deptComp === 'west') westKm += addKm;
-      else if (deptComp === 'hokkaido') hokkaidoKm += addKm;
-      else if (deptComp === 'shikoku') shikokuKm += addKm;
-      else if (deptComp === 'kyushu') kyushuKm += addKm;
+      adjustCompanyKm(deptComp, zoneResult.deptBorderToCenter || 0);
     }
 
-    if (zoneResult.destApplied && zoneResult.destZone && destName !== zoneResult.destZone.centerName) {
+    if (zoneResult.destApplied && zoneResult.destZone && zoneResult.destBorderSegIdx >= 0) {
+      const borderSeg = fullSegments[zoneResult.destBorderSegIdx];
       const borderStId = zoneResult.destBorderStationId;
       const borderStName = stations[borderStId] ? stations[borderStId].name : borderStId;
 
-      for (let i = fullSegments.length - 1; i >= 0; i--) {
-        const seg = fullSegments[i];
-        const isShinkansen = seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-'));
-        if (isShinkansen) break;
+      if (branchExemptions.length > 0) {
+        branchExemptions.forEach(ex => {
+          if (typeof ex.startSegIdx === 'number' && ex.startSegIdx > zoneResult.destBorderSegIdx) {
+            if (ex.companyDeductions) {
+              Object.entries(ex.companyDeductions).forEach(([comp, cKm]) => {
+                if (cKm > 0) adjustCompanyKm(comp, cKm);
+              });
+            } else if (ex.company) {
+              adjustCompanyKm(ex.company, ex.shortenKm || 0);
+            }
+          }
+        });
+      }
 
+      for (let i = fullSegments.length - 1; i > zoneResult.destBorderSegIdx; i--) {
+        const seg = fullSegments[i];
         const segKm = seg.dist !== undefined ? seg.dist : (seg.km || 0);
         const comp = getLineCompany(seg.lineId, seg.lineName, seg.from, seg.to, stations);
-        if (comp === 'east') eastKm = Math.max(0, eastKm - segKm);
-        else if (comp === 'central') centralKm = Math.max(0, centralKm - segKm);
-        else if (comp === 'west') westKm = Math.max(0, westKm - segKm);
-        else if (comp === 'hokkaido') hokkaidoKm = Math.max(0, hokkaidoKm - segKm);
-        else if (comp === 'shikoku') shikokuKm = Math.max(0, shikokuKm - segKm);
-        else if (comp === 'kyushu') kyushuKm = Math.max(0, kyushuKm - segKm);
+        adjustCompanyKm(comp, -segKm);
+      }
 
-        const fName = stations[seg.from] ? stations[seg.from].name : seg.from;
-        const tName = stations[seg.to] ? stations[seg.to].name : seg.to;
-        if (borderStId && (seg.from === borderStId || fName === borderStName)) {
-          break;
-        }
-      }
       let destComp = ZONE_COMPANY_MAP[zoneResult.destZone.id] || 'west';
-      // 特例: 東京都区内・山手線内で境界駅が「品川」かつ東海道新幹線から接続する場合、品川〜中心駅(東京)はJR東海(central)に帰属
-      if ((zoneResult.destZone.id === 'tokyo' || zoneResult.destZone.id === 'yamanote') && (borderStName === '品川' || borderStId === 'shinagawa')) {
-        const hasTokaidoShinkansenToShinagawa = fullSegments.some(s =>
-          (s.to === 'shinagawa' || (stations[s.to] && stations[s.to].name === '品川')) &&
-          (s.lineId === 'shinkansen-tokaido' || s.lineName === '東海道新幹線')
-        );
-        if (hasTokaidoShinkansenToShinagawa) {
-          destComp = 'central';
-        }
+      // 特例: 東京都区内・山手線内で境界駅が「品川」かつ境界エッジが東海道新幹線の場合、品川〜中心駅(東京)はJR東海(central)に帰属
+      if (
+        (zoneResult.destZone.id === 'tokyo' || zoneResult.destZone.id === 'yamanote') &&
+        (borderStName === '品川' || borderStId === 'shinagawa') &&
+        borderSeg &&
+        (borderSeg.lineId === 'shinkansen-tokaido' || borderSeg.lineName === '東海道新幹線')
+      ) {
+        destComp = 'central';
       }
-      const addKm = zoneResult.destBorderToCenter || 0;
-      if (destComp === 'east') eastKm += addKm;
-      else if (destComp === 'central') centralKm += addKm;
-      else if (destComp === 'west') westKm += addKm;
-      else if (destComp === 'hokkaido') hokkaidoKm += addKm;
-      else if (destComp === 'shikoku') shikokuKm += addKm;
-      else if (destComp === 'kyushu') kyushuKm += addKm;
+      adjustCompanyKm(destComp, zoneResult.destBorderToCenter || 0);
     }
 
     // 6. 主担当会社 & 跨線判定
@@ -1574,7 +1637,8 @@
       isLoopRoute,
       suburbanInfo.hasShinkansen,
       suburbanInfo.shinkansenBypassed,
-      hasTokaidoShinkansen
+      hasTokaidoShinkansen,
+      branchExemptions
     );
 
     // 12. マルス経由線数カウント (16経路の壁)
@@ -1633,6 +1697,17 @@
       article69Details: art69Result.appliedCorridors,
       article70Applied: !!routeResult.article70Applied,
       article70ShortenKm: article70ShortenKm,
+      hasBranchShortening: hasBranchShortening,
+      branchShortenKm: Math.round(branchShortenKm * 10) / 10,
+      branchExemptions: branchExemptions.map(ex => ({
+        type: ex.type,
+        branchStation: ex.branchStation,
+        turnaroundStation: ex.turnaroundStation,
+        shortenKm: ex.shortenKm,
+        company: ex.company,
+        label: ex.label,
+        nonStopoverStationIds: ex.nonStopoverStationIds || []
+      })),
 
       marsRouteCount: marsRouteCount,
       isMarsIssuable: isMarsIssuable,

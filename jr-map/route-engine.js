@@ -805,6 +805,7 @@
           if (corrInfo && !corrInfo.isParagraph2) {
             let checkKey = currKey;
             let hasOppositeSide = false;
+            const oppositeEdges = [];
             while (checkKey) {
               const p = prev.get(checkKey);
               if (!p) break;
@@ -818,10 +819,13 @@
                 const pCorr = parallelEdgeMap.get(pKey);
                 if (pCorr && pCorr.corridorId === corrInfo.corridorId && pCorr.side !== corrInfo.side) {
                   hasOppositeSide = true;
-                  break;
+                  oppositeEdges.push({ fromId: p.fromId, toId: pEdge.to, lineId: pEdge.lineId, fromKey: p.fromId + '::' + p.fromMars });
                 }
               }
               checkKey = p.fromId + '::' + p.fromMars;
+            }
+            if (hasOppositeSide && isOppositeSideAllowedByBranchRule(startId, endId, curr.id, edge, oppositeEdges, prev)) {
+              hasOppositeSide = false;
             }
             if (hasOppositeSide) continue;
           }
@@ -1969,6 +1973,415 @@
     return CACHED_PARALLEL_EDGE_MAP;
   }
 
+  function getFareRulesDataLocal() {
+    if (typeof window !== 'undefined' && window.JR_FARE_RULES_DATA) {
+      return window.JR_FARE_RULES_DATA;
+    }
+    if (typeof require !== 'undefined') {
+      try { return require('./data/fare-rules-data.js'); } catch (e) {
+        try { return require('./jr-map/data/fare-rules-data.js'); } catch (e2) {}
+      }
+    }
+    return null;
+  }
+
+  let CACHED_BRANCH_EXEMPTION_META = null;
+  function getBranchExemptionMeta() {
+    if (CACHED_BRANCH_EXEMPTION_META) return CACHED_BRANCH_EXEMPTION_META;
+    const frd = getFareRulesDataLocal();
+    const rules = (frd && Array.isArray(frd.ALL_BRANCH_TURNAROUND_EXEMPTIONS))
+      ? frd.ALL_BRANCH_TURNAROUND_EXEMPTIONS
+      : [];
+    const byBranchId = new Map();
+    const byTurnaroundId = new Map();
+    const bypassRules = [];
+
+    rules.forEach(raw => {
+      const corridorStationIds = raw.corridorStationIds || [raw.branchStationId, ...(raw.intermediateStationIds || []), raw.turnaroundStationId];
+      const corridorStationSet = (raw.corridorStationSet instanceof Set) ? raw.corridorStationSet : new Set(corridorStationIds);
+      const nonStopoverStationIds = raw.nonStopoverStationIds || [...(raw.intermediateStationIds || []), raw.turnaroundStationId];
+      const rule = {
+        ...raw,
+        corridorStationIds,
+        corridorStationSet,
+        nonStopoverStationIds
+      };
+      if (!byBranchId.has(rule.branchStationId)) byBranchId.set(rule.branchStationId, []);
+      byBranchId.get(rule.branchStationId).push(rule);
+      if (!byTurnaroundId.has(rule.turnaroundStationId)) byTurnaroundId.set(rule.turnaroundStationId, []);
+      byTurnaroundId.get(rule.turnaroundStationId).push(rule);
+      if (Array.isArray(rule.shinkansenBypassConfigs) && rule.shinkansenBypassConfigs.length > 0) {
+        bypassRules.push(rule);
+      }
+    });
+
+    CACHED_BRANCH_EXEMPTION_META = { rules, byBranchId, byTurnaroundId, bypassRules };
+    return CACHED_BRANCH_EXEMPTION_META;
+  }
+
+  function getLineCompanyLocal(lineId, lineName, fromSt, toSt, stations) {
+    if (typeof window !== 'undefined' && window.JR_FARE_ENGINE && window.JR_FARE_ENGINE.getLineCompany) {
+      return window.JR_FARE_ENGINE.getLineCompany(lineId, lineName, fromSt, toSt, stations);
+    }
+    if (typeof require !== 'undefined') {
+      try {
+        const fe = require('./fare-engine.js');
+        if (fe && fe.getLineCompany) return fe.getLineCompany(lineId, lineName, fromSt, toSt, stations);
+      } catch (e) {}
+    }
+    if (!lineId) return 'east';
+    if (lineId === 'shinkansen-tokaido' || lineId.startsWith('tokai-')) return 'central';
+    if (lineId.startsWith('hokkaido-') || lineId === 'shinkansen-hokkaido') return 'hokkaido';
+    if (lineId.startsWith('shikoku-')) return 'shikoku';
+    if (lineId !== 'hakataminami-line' && (lineId.startsWith('kyushu-') || lineId === 'shinkansen-kyushu' || lineId === 'shinkansen-nishi-kyushu')) return 'kyushu';
+    if (lineId === 'shinkansen-sanyo') return 'west';
+    return 'east';
+  }
+
+  function isOppositeSideAllowedByBranchRule(startId, endId, currId, edge, oppositeEdges, prev) {
+    const meta = getBranchExemptionMeta();
+    if (!meta || !meta.bypassRules || meta.bypassRules.length === 0) return false;
+    for (const rule of meta.bypassRules) {
+      if (rule.corridorStationSet.has(startId) || rule.corridorStationSet.has(endId)) continue;
+      if (!edge.isShinkansen) {
+        // Case 2a: current edge is conventional strictly inside L..R, and opposite Shinkansen edge matches bypassConfig
+        if (!rule.corridorStationSet.has(currId) || !rule.corridorStationSet.has(edge.to)) continue;
+        const allOppositeMatch = oppositeEdges.every(oe =>
+          rule.shinkansenBypassConfigs.some(cfg =>
+            cfg.lineIds.includes(oe.lineId) &&
+            ((oe.fromId === cfg.adjStationId && oe.toId === rule.turnaroundStationId) ||
+             (oe.fromId === rule.turnaroundStationId && oe.toId === cfg.adjStationId))
+          )
+        );
+        if (allOppositeMatch) return true;
+      } else {
+        // Case 2b: current edge is Shinkansen R -> adjStationId, and all opposite conventional edges are inside L..R
+        const matchesCfg = rule.shinkansenBypassConfigs.find(cfg =>
+          cfg.lineIds.includes(edge.lineId) &&
+          currId === rule.turnaroundStationId &&
+          edge.to === cfg.adjStationId
+        );
+        if (!matchesCfg) continue;
+        const allOppositeInside = oppositeEdges.every(oe =>
+          rule.corridorStationSet.has(oe.fromId) && rule.corridorStationSet.has(oe.toId)
+        );
+        if (!allOppositeInside) continue;
+        // Also ensure entry into L was NOT from passedMainNeighborIds
+        let entryOk = true;
+        for (const oe of oppositeEdges) {
+          if (oe.fromId === rule.branchStationId) {
+            const pEntry = prev.get(oe.fromKey);
+            if (pEntry && matchesCfg.passedMainNeighborIds.includes(pEntry.fromId)) {
+              entryOk = false;
+              break;
+            }
+          }
+        }
+        if (entryOk) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * 分岐駅を通過する列車（A: 45区間）および特定列車による折り返し区間外乗車（B: 15区間）の特例検出
+   */
+  function detectBranchAndTurnaroundExemptions(fullSegments, deptId, destId, stations, sameLineCorridors) {
+    const emptyResult = {
+      exemptions: [],
+      exemptedUndirectedEdgeDecr: new Map(),
+      exemptedNameEdgeDecr: new Map(),
+      exemptedStationCountDecr: new Map(),
+      exemptedConvSegIndices: new Set(),
+      exemptedCorridorStations: new Set()
+    };
+    if (!fullSegments || fullSegments.length < 2) return emptyResult;
+
+    const meta = getBranchExemptionMeta();
+    if (!meta || !meta.rules || meta.rules.length === 0) return emptyResult;
+
+    const allStationIds = [fullSegments[0].from, ...fullSegments.map(s => s.to)];
+    const exemptions = [];
+    const exemptedUndirectedEdgeDecr = new Map();
+    const exemptedNameEdgeDecr = new Map();
+    const exemptedStationCountDecr = new Map();
+    const exemptedConvSegIndices = new Set();
+    const exemptedCorridorStations = new Set();
+    const claimedSegIndices = new Set();
+
+    const addDecr = (map, key, amount = 1) => {
+      map.set(key, (map.get(key) || 0) + amount);
+    };
+
+    const getEdgeKeys = (seg) => {
+      const sepTrackType = getSeparateShinkansenTrackType(seg);
+      const trackType = sepTrackType || 'standard';
+      const idKey = seg.from < seg.to ? `${trackType}::${seg.from}::${seg.to}` : `${trackType}::${seg.to}::${seg.from}`;
+      const n1 = stations[seg.from] ? stations[seg.from].name : seg.from;
+      const n2 = stations[seg.to] ? stations[seg.to].name : seg.to;
+      const nameKey = (n1 !== n2)
+        ? (n1 < n2 ? `name::${trackType}::${n1}::${n2}` : `name::${trackType}::${n2}::${n1}`)
+        : null;
+      return { idKey, nameKey };
+    };
+
+    // Pattern 1: 明示的な折り返しパターン (... -> L -> ... -> R -> ... -> L -> ...)
+    for (let i = 1; i <= allStationIds.length - 4; i++) {
+      const stL = allStationIds[i];
+      const candidates = meta.byBranchId.get(stL);
+      if (!candidates || candidates.length === 0) continue;
+
+      for (const rule of candidates) {
+        if (rule.corridorStationSet.has(deptId) || rule.corridorStationSet.has(destId)) continue;
+        if (rule.corridorStationSet.has(allStationIds[i - 1])) continue;
+
+        let p = i;
+        while (
+          p < fullSegments.length &&
+          !fullSegments[p].isShinkansen &&
+          rule.corridorStationSet.has(allStationIds[p + 1])
+        ) {
+          p++;
+        }
+        const k = p;
+        if (k <= i + 1) continue;
+        if (allStationIds[k] !== rule.branchStationId) continue;
+        if (k + 1 >= allStationIds.length || rule.corridorStationSet.has(allStationIds[k + 1])) continue;
+        // 発側と着側が同一駅（単なる単純往復）は除外
+        if (allStationIds[i - 1] === allStationIds[k + 1]) continue;
+
+        // 折り返し区間内 [i+1 .. k-1] で R をちょうど1回通り、L を通らないこと
+        let rIdx = -1;
+        let rCount = 0;
+        let lInMid = false;
+        for (let m = i + 1; m < k; m++) {
+          if (allStationIds[m] === rule.turnaroundStationId) {
+            rIdx = m;
+            rCount++;
+          } else if (allStationIds[m] === rule.branchStationId) {
+            lInMid = true;
+          }
+        }
+        if (rCount !== 1 || lInMid) continue;
+
+        let conflict = false;
+        let turnaroundTenths = 0;
+        for (let sIdx = i; sIdx < k; sIdx++) {
+          if (claimedSegIndices.has(sIdx)) { conflict = true; break; }
+          turnaroundTenths += Math.round((fullSegments[sIdx].dist || 0) * 10);
+        }
+        if (conflict) continue;
+
+        const turnaroundKm = turnaroundTenths / 10;
+        if (Math.abs(turnaroundKm - rule.oneWayKm * 2) > 0.3) continue;
+
+        // 適用確定
+        for (let sIdx = i; sIdx < k; sIdx++) {
+          claimedSegIndices.add(sIdx);
+          exemptedConvSegIndices.add(sIdx);
+        }
+
+        // 重複エッジ・重複駅の相殺カウント
+        const fwdEdgeCounts = new Map();
+        const bwdEdgeCounts = new Map();
+        for (let sIdx = i; sIdx < rIdx; sIdx++) {
+          const { idKey } = getEdgeKeys(fullSegments[sIdx]);
+          fwdEdgeCounts.set(idKey, (fwdEdgeCounts.get(idKey) || 0) + 1);
+        }
+        for (let sIdx = rIdx; sIdx < k; sIdx++) {
+          const { idKey, nameKey } = getEdgeKeys(fullSegments[sIdx]);
+          bwdEdgeCounts.set(idKey, { count: (bwdEdgeCounts.get(idKey)?.count || 0) + 1, nameKey });
+        }
+        bwdEdgeCounts.forEach((info, idKey) => {
+          const fwdC = fwdEdgeCounts.get(idKey) || 0;
+          const overlap = Math.min(fwdC, info.count);
+          if (overlap > 0) {
+            addDecr(exemptedUndirectedEdgeDecr, idKey, overlap);
+            if (info.nameKey) addDecr(exemptedNameEdgeDecr, info.nameKey, overlap);
+          }
+        });
+
+        // 駅出現回数相殺: Lは往復端点として2回通るため1回分を免除、途中駅も往復双方にあれば1回分を免除
+        addDecr(exemptedStationCountDecr, rule.branchStationId, 1);
+        const fwdStations = new Set(allStationIds.slice(i + 1, rIdx));
+        const bwdStations = new Set(allStationIds.slice(rIdx + 1, k));
+        fwdStations.forEach(stId => {
+          if (bwdStations.has(stId)) {
+            addDecr(exemptedStationCountDecr, stId, 1);
+          }
+        });
+
+        const branchName = (stations[rule.branchStationId] && stations[rule.branchStationId].name) || rule.branchStationName;
+        const turnName = (stations[rule.turnaroundStationId] && stations[rule.turnaroundStationId].name) || rule.turnaroundStationName;
+        const appliedType = rule.alsoSpecificTrainTurnaround ? 'specific-train-turnaround' : rule.type;
+
+        exemptions.push({
+          id: rule.id,
+          type: appliedType,
+          pattern: 'explicit-turnaround',
+          branchStationId: rule.branchStationId,
+          branchStation: branchName,
+          turnaroundStationId: rule.turnaroundStationId,
+          turnaroundStation: turnName,
+          oneWayKm: rule.oneWayKm,
+          shortenKm: turnaroundKm,
+          company: rule.company,
+          companyDeductions: { [rule.company]: turnaroundKm },
+          isLocal: !!rule.isLocal,
+          label: `${branchName}〜${turnName}`,
+          startSegIdx: i,
+          endSegIdx: k - 1,
+          forbiddenEndpointIds: [...rule.corridorStationIds],
+          nonStopoverStationIds: [...rule.nonStopoverStationIds]
+        });
+      }
+    }
+
+    // Pattern 2: 新幹線・通過列車による分岐駅通過＋折り返し駅乗継パターン
+    for (let s = 0; s < fullSegments.length; s++) {
+      if (claimedSegIndices.has(s)) continue;
+      const segS = fullSegments[s];
+      if (!segS.isShinkansen || isSeparateShinkansen(segS)) continue;
+
+      for (const rule of meta.bypassRules) {
+        if (rule.corridorStationSet.has(deptId) || rule.corridorStationSet.has(destId)) continue;
+
+        let matched = null;
+
+        for (const cfg of rule.shinkansenBypassConfigs) {
+          if (!cfg.lineIds.includes(segS.lineId)) continue;
+
+          // Case 2a: Shinkansen adj -> R, followed by conventional R -> ... -> L -> outside(!passedMainNeighbor)
+          if (segS.from === cfg.adjStationId && segS.to === rule.turnaroundStationId) {
+            let p = s + 1;
+            while (
+              p < fullSegments.length &&
+              !fullSegments[p].isShinkansen &&
+              rule.corridorStationSet.has(allStationIds[p + 1]) &&
+              allStationIds[p + 1] !== rule.turnaroundStationId
+            ) {
+              p++;
+            }
+            const k = p;
+            if (k > s + 1 && allStationIds[k] === rule.branchStationId && k + 1 < allStationIds.length) {
+              const nextOutId = allStationIds[k + 1];
+              if (!rule.corridorStationSet.has(nextOutId) && !cfg.passedMainNeighborIds.includes(nextOutId)) {
+                const convIndices = [];
+                let ok = true;
+                for (let idx = s + 1; idx < k; idx++) {
+                  if (claimedSegIndices.has(idx)) { ok = false; break; }
+                  convIndices.push(idx);
+                }
+                if (ok && convIndices.length > 0) {
+                  matched = { cfg, convIndices, startSegIdx: s, endSegIdx: k - 1 };
+                  break;
+                }
+              }
+            }
+          }
+
+          // Case 2b: outside(!passedMainNeighbor) -> L -> ... -> R, followed by Shinkansen R -> adj
+          if (segS.from === rule.turnaroundStationId && segS.to === cfg.adjStationId) {
+            let p = s - 1;
+            while (
+              p >= 0 &&
+              !fullSegments[p].isShinkansen &&
+              rule.corridorStationSet.has(allStationIds[p]) &&
+              allStationIds[p] !== rule.turnaroundStationId
+            ) {
+              p--;
+            }
+            const i = p + 1;
+            if (i < s && allStationIds[i] === rule.branchStationId && i > 0) {
+              const prevOutId = allStationIds[i - 1];
+              if (!rule.corridorStationSet.has(prevOutId) && !cfg.passedMainNeighborIds.includes(prevOutId)) {
+                const convIndices = [];
+                let ok = true;
+                for (let idx = i; idx < s; idx++) {
+                  if (claimedSegIndices.has(idx)) { ok = false; break; }
+                  convIndices.push(idx);
+                }
+                if (ok && convIndices.length > 0) {
+                  matched = { cfg, convIndices, startSegIdx: i, endSegIdx: s };
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        if (!matched) continue;
+
+        let convTenths = 0;
+        for (const idx of matched.convIndices) {
+          convTenths += Math.round((fullSegments[idx].dist || 0) * 10);
+        }
+        const convKm = convTenths / 10;
+        if (Math.abs(convKm - rule.oneWayKm) > 0.2) continue;
+
+        // 適用確定
+        claimedSegIndices.add(s);
+        for (const idx of matched.convIndices) {
+          claimedSegIndices.add(idx);
+          exemptedConvSegIndices.add(idx);
+        }
+
+        // 並行在来線途中駅（Lおよび途中駅）の8の字重複判定から除外
+        const sFromName = stations[segS.from] ? stations[segS.from].name : segS.from;
+        const sToName = stations[segS.to] ? stations[segS.to].name : segS.to;
+        (sameLineCorridors || []).forEach(c => {
+          const isMatchS = c.shinkansenLines ? c.shinkansenLines.has(segS.lineId) : (segS.lineId === c.shinkansenLine);
+          if (isMatchS && c.shinkansenStations.has(sFromName) && c.shinkansenStations.has(sToName)) {
+            rule.corridorStationIds.forEach(stId => {
+              exemptedCorridorStations.add(`${c.id}::${stId}`);
+            });
+          }
+        });
+
+        const shinkKm = rule.oneWayKm;
+        const shortenKm = Math.round((convKm + shinkKm) * 10) / 10;
+        const shinkComp = getLineCompanyLocal(segS.lineId, segS.lineName, segS.from, segS.to, stations);
+        const companyDeductions = {};
+        companyDeductions[rule.company] = convKm;
+        companyDeductions[shinkComp] = Math.round(((companyDeductions[shinkComp] || 0) + shinkKm) * 10) / 10;
+
+        const branchName = (stations[rule.branchStationId] && stations[rule.branchStationId].name) || rule.branchStationName;
+        const turnName = (stations[rule.turnaroundStationId] && stations[rule.turnaroundStationId].name) || rule.turnaroundStationName;
+
+        exemptions.push({
+          id: rule.id,
+          type: 'branch-pass',
+          pattern: 'shinkansen-bypass',
+          branchStationId: rule.branchStationId,
+          branchStation: branchName,
+          turnaroundStationId: rule.turnaroundStationId,
+          turnaroundStation: turnName,
+          oneWayKm: rule.oneWayKm,
+          shortenKm: shortenKm,
+          company: rule.company,
+          companyDeductions: companyDeductions,
+          isLocal: !!rule.isLocal,
+          label: `${branchName}〜${turnName}`,
+          startSegIdx: matched.startSegIdx,
+          endSegIdx: matched.endSegIdx,
+          shinkansenSegIdx: s,
+          forbiddenEndpointIds: [...rule.corridorStationIds],
+          nonStopoverStationIds: [...rule.nonStopoverStationIds]
+        });
+        break;
+      }
+    }
+
+    return {
+      exemptions,
+      exemptedUndirectedEdgeDecr,
+      exemptedNameEdgeDecr,
+      exemptedStationCountDecr,
+      exemptedConvSegIndices,
+      exemptedCorridorStations
+    };
+  }
+
   /**
    * 実物マルス経由印字フォーマッタ (JRマルス券面印字仕様完全準拠)
    * fareRules (特定都区市内・山手線内・第70条適用結果) 確定後に呼び出される
@@ -2041,10 +2454,22 @@
       }
     }
 
+    // 1-b. 折り返し特例（分岐駅通過・特定列車折り返し）により運賃計算から除外される区間のみを通るランを省略
+    let activeRuns = runs;
+    if (options && options.exemptedConvSegSet && options.exemptedConvSegSet.size > 0) {
+      const nonExemptRuns = runs.filter(r => {
+        if (r.isShinkansen || !r.segments || r.segments.length === 0) return true;
+        return !r.segments.every(seg => options.exemptedConvSegSet.has(seg));
+      });
+      if (nonExemptRuns.length > 0) {
+        activeRuns = nonExemptRuns;
+      }
+    }
+
     // 隣接同一マルス名ランの事前マージ
     const preMergedRuns = [];
-    for (let i = 0; i < runs.length; i++) {
-      const r = runs[i];
+    for (let i = 0; i < activeRuns.length; i++) {
+      const r = activeRuns[i];
       if (preMergedRuns.length > 0) {
         const last = preMergedRuns[preMergedRuns.length - 1];
         if (last.marsName === r.marsName && !last.isShinkansen && !r.isShinkansen) {
@@ -2328,6 +2753,114 @@
     const legForbiddenLines = Array.from({ length: stops.length - 1 }, () => new Set());
     const legForbiddenEdges = Array.from({ length: stops.length - 1 }, () => new Set());
 
+    // レグ単位の新幹線利用可否・強制フラグを判定する共通ヘルパー
+    function getLegShinkansenFlags(origin, destination) {
+      const oSt = stations[origin];
+      const dSt = stations[destination];
+      const oName = oSt ? oSt.name : origin;
+      const dName = dSt ? dSt.name : destination;
+
+      let isThisLegShinkansen = false;
+      if (shinkansenSegs && shinkansenSegs.length > 0) {
+        const matchesShinkansenSeg = (seg, reverse) => {
+          const fromSt = resolveStation(seg.fromId, seg.from || seg.fromName, stops, stations);
+          const toSt = resolveStation(seg.toId, seg.to || seg.toName, stops, stations);
+          const fId = fromSt ? fromSt.id : seg.fromId;
+          const tId = toSt ? toSt.id : seg.toId;
+          const fName = fromSt ? fromSt.name : (seg.fromName || seg.from);
+          const tName = toSt ? toSt.name : (seg.toName || seg.to);
+          return reverse
+            ? (origin === tId || oName === tName) && (destination === fId || dName === fName)
+            : (origin === fId || oName === fName) && (destination === tId || dName === tName);
+        };
+
+        isThisLegShinkansen = shinkansenSegs.some(seg => matchesShinkansenSeg(seg, false));
+        // 順方向がない場合のみ単一レグで逆方向も許容
+        if (!isThisLegShinkansen && stops.length === 2) {
+          isThisLegShinkansen = shinkansenSegs.some(seg => matchesShinkansenSeg(seg, true));
+        }
+      }
+
+      let legAllowShinkansen = (options.useShinkansen !== undefined) ? options.useShinkansen : (options.allowShinkansen !== false);
+      let legForceShinkansen = false;
+
+      if (isThisLegShinkansen) {
+        legAllowShinkansen = true;
+        legForceShinkansen = true;
+      } else if (shinkansenSegs && shinkansenSegs.length > 0) {
+        // 特定区間のみ新幹線指定されている場合、未指定レグは新幹線を使用しない
+        legAllowShinkansen = false;
+      } else if (forceShinkansenOnly) {
+        legAllowShinkansen = false;
+      }
+
+      return { legAllowShinkansen, legForceShinkansen };
+    }
+
+    // レグが指定コリドーの新幹線側・並行在来線側のどちらを通過しているか判定するヘルパー
+    function getLegCorridorUsage(leg, corridor) {
+      let usedShinkansen = false;
+      let usedConventional = false;
+      for (const seg of leg) {
+        const st1 = stations[seg.from];
+        const st2 = stations[seg.to];
+        const n1 = st1 ? st1.name : seg.from;
+        const n2 = st2 ? st2.name : seg.to;
+        const isMatchS = corridor.shinkansenLines ? corridor.shinkansenLines.has(seg.lineId) : (seg.lineId === corridor.shinkansenLine);
+        if (isMatchS && corridor.shinkansenStations.has(n1) && corridor.shinkansenStations.has(n2)) {
+          usedShinkansen = true;
+        }
+        if (corridor.conventionalLines.has(seg.lineId) && corridor.conventionalStations.has(n1) && corridor.conventionalStations.has(n2)) {
+          usedConventional = true;
+        }
+      }
+      return { usedShinkansen, usedConventional };
+    }
+
+    // 新幹線指定レグの失敗時、グラフ上に制約なし新幹線単独経路が存在する場合はフォールバックしない
+    function findLegWithShinkansenFallback(origin, destination, legOpts, legForceShinkansen) {
+      let leg = findLeg(graph, origin, destination, legOpts);
+      if (!leg && legForceShinkansen) {
+        const hasPureShinkansen = findLeg(graph, origin, destination, {
+          allowShinkansen: true,
+          forceShinkansen: true
+        });
+        if (!hasPureShinkansen) {
+          leg = findLeg(graph, origin, destination, {
+            ...legOpts,
+            allowShinkansen: true,
+            forceShinkansen: false
+          });
+        }
+      }
+      return leg;
+    }
+
+    // 将来レグの新幹線指定区間が通過する原則同一線コリドーを事前特定 (requireOneWay 時の先行レグ事前ブロック用)
+    const futureForceShinkansenCorridors = Array.from({ length: stops.length - 1 }, () => []);
+    const futureForceShinkansenFirstSegs = Array.from({ length: stops.length - 1 }, () => null);
+    if (requireOneWay) {
+      for (let k = 0; k < stops.length - 1; k++) {
+        const { legForceShinkansen: kForceShinkansen } = getLegShinkansenFlags(stops[k], stops[k + 1]);
+        if (!kForceShinkansen) continue;
+        const kIdealLeg = findLegWithShinkansenFallback(stops[k], stops[k + 1], {
+          allowShinkansen: true,
+          forceShinkansen: true,
+          requireOneWay: true
+        }, true);
+        if (!kIdealLeg) continue;
+        if (kIdealLeg.length > 0) futureForceShinkansenFirstSegs[k] = kIdealLeg[0];
+        SAME_LINE_PARALLEL_CORRIDORS.forEach(c => {
+          if (c.isParagraph2) return;
+          if (getLegCorridorUsage(kIdealLeg, c).usedShinkansen) {
+            futureForceShinkansenCorridors[k].push(c);
+          }
+        });
+      }
+    }
+
+    const branchExemptionMeta = getBranchExemptionMeta();
+
     while (attemptCount < MAX_BACKTRACK_ATTEMPTS) {
       attemptCount++;
       const currentVisitedStations = new Set();
@@ -2340,51 +2873,7 @@
         const origin = stops[i];
         const destination = stops[i + 1];
 
-        // このレグが新幹線指定区間かどうか判定 (順方向・逆方向双方に対応)
-        const oSt = stations[origin];
-        const dSt = stations[destination];
-        const oName = oSt ? oSt.name : origin;
-        const dName = dSt ? dSt.name : destination;
-
-        let isThisLegShinkansen = false;
-        if (shinkansenSegs && shinkansenSegs.length > 0) {
-          isThisLegShinkansen = shinkansenSegs.some(seg => {
-            const fromSt = resolveStation(seg.fromId, seg.from || seg.fromName, stops, stations);
-            const toSt = resolveStation(seg.toId, seg.to || seg.toName, stops, stations);
-            const fId = fromSt ? fromSt.id : seg.fromId;
-            const tId = toSt ? toSt.id : seg.toId;
-            const fName = fromSt ? fromSt.name : (seg.fromName || seg.from);
-            const tName = toSt ? toSt.name : (seg.toName || seg.to);
-
-            return (origin === fId || oName === fName) && (destination === tId || dName === tName);
-          });
-
-          // 順方向がない場合のみ単一レグで逆方向も許容
-          if (!isThisLegShinkansen && stops.length === 2) {
-            isThisLegShinkansen = shinkansenSegs.some(seg => {
-              const fromSt = resolveStation(seg.fromId, seg.from || seg.fromName, stops, stations);
-              const toSt = resolveStation(seg.toId, seg.to || seg.toName, stops, stations);
-              const fId = fromSt ? fromSt.id : seg.fromId;
-              const tId = toSt ? toSt.id : seg.toId;
-              const fName = fromSt ? fromSt.name : (seg.fromName || seg.from);
-              const tName = toSt ? toSt.name : (seg.toName || seg.to);
-              return (origin === tId || oName === tName) && (destination === fId || dName === fName);
-            });
-          }
-        }
-
-        let legAllowShinkansen = (options.useShinkansen !== undefined) ? options.useShinkansen : (options.allowShinkansen !== false);
-        let legForceShinkansen = false;
-
-        if (isThisLegShinkansen) {
-          legAllowShinkansen = true;
-          legForceShinkansen = true;
-        } else if (shinkansenSegs && shinkansenSegs.length > 0) {
-          // 特定区間のみ新幹線指定されている場合、未指定レグは新幹線を使用しない
-          legAllowShinkansen = false;
-        } else if (forceShinkansenOnly) {
-          legAllowShinkansen = false;
-        }
+        const { legAllowShinkansen, legForceShinkansen } = getLegShinkansenFlags(origin, destination);
 
         // 基本制約チェック: 訪問済み駅 + まだ通過していない将来の経由駅および着駅の途中通過を禁止
         const futureStops = new Set();
@@ -2428,19 +2917,9 @@
             let cUsedShinkansen = false;
             let cUsedConventional = false;
             currentLegs.forEach(prevLg => {
-              prevLg.forEach(seg => {
-                const st1 = stations[seg.from];
-                const st2 = stations[seg.to];
-                const n1 = st1 ? st1.name : seg.from;
-                const n2 = st2 ? st2.name : seg.to;
-                const isMatchS = c.shinkansenLines ? c.shinkansenLines.has(seg.lineId) : (seg.lineId === c.shinkansenLine);
-                if (isMatchS && c.shinkansenStations.has(n1) && c.shinkansenStations.has(n2)) {
-                  cUsedShinkansen = true;
-                }
-                if (c.conventionalLines.has(seg.lineId) && c.conventionalStations.has(n1) && c.conventionalStations.has(n2)) {
-                  cUsedConventional = true;
-                }
-              });
+              const usage = getLegCorridorUsage(prevLg, c);
+              if (usage.usedShinkansen) cUsedShinkansen = true;
+              if (usage.usedConventional) cUsedConventional = true;
             });
 
             if (cUsedShinkansen || cUsedConventional) {
@@ -2453,6 +2932,138 @@
               }
             }
           });
+
+          // 将来のレグに新幹線指定区間がある場合、その区間が通る原則同一線コリドーの並行在来線側を先行レグで事前ブロック
+          for (let k = i + 1; k < stops.length - 1; k++) {
+            futureForceShinkansenCorridors[k].forEach(c => {
+              const edgesObj = getCorridorEdges(graph, stations, c);
+              edgesObj.cEdges.forEach(eKey => legForbiddenEdgesMerged.add(eKey));
+              if (c.conventionalIntermediateStationIds) {
+                c.conventionalIntermediateStationIds.forEach(id => {
+                  if (id !== origin && id !== destination) {
+                    legForbiddenStations.add(id);
+                  }
+                });
+              }
+            });
+          }
+
+          // 特例免除（Pattern 1 / Pattern 2）による経由駅折り返し・分岐通過区間の探索解放
+          if (branchExemptionMeta && branchExemptionMeta.rules.length > 0) {
+            // 1) 直前レグが Pattern 1 (... -> L -> ... -> R) または Pattern 2a (Shinkansen adj -> R) で到達した場合
+            if (i > 0 && currentLegs[i - 1] && currentLegs[i - 1].length > 0) {
+              const prevLeg = currentLegs[i - 1];
+              const lastSeg = prevLeg[prevLeg.length - 1];
+              const candidateRules = branchExemptionMeta.byTurnaroundId.get(origin) || [];
+
+              // 先行レグ（prevLegの末尾ターンアラウンドより前）で既に訪問済みの駅集合
+              const earlierStationsBeforeTurnaround = new Set();
+              for (let p = 0; p < i - 1; p++) {
+                currentLegs[p].forEach(s => {
+                  earlierStationsBeforeTurnaround.add(s.from);
+                  earlierStationsBeforeTurnaround.add(s.to);
+                });
+              }
+
+              for (const rule of candidateRules) {
+                if (rule.corridorStationSet.has(deptId) || rule.corridorStationSet.has(destId)) continue;
+
+                // Pattern 1: prevLeg 末尾が outside -> L -> ... -> R (非新幹線)
+                let matchedPrevEntryIdx = -1;
+                if (!lastSeg.isShinkansen) {
+                  let p = prevLeg.length - 1;
+                  while (p >= 0 && !prevLeg[p].isShinkansen && rule.corridorStationSet.has(prevLeg[p].from)) {
+                    if (prevLeg[p].from === rule.branchStationId) {
+                      matchedPrevEntryIdx = p;
+                    }
+                    p--;
+                  }
+                  // prevLeg[0..matchedPrevEntryIdx-1] がLの手前にあり、かつその直前駅がcorridor外であること
+                  if (matchedPrevEntryIdx >= 0) {
+                    const prevOutSt = prevLeg[matchedPrevEntryIdx].from === rule.branchStationId && matchedPrevEntryIdx > 0
+                      ? prevLeg[matchedPrevEntryIdx - 1].from
+                      : null;
+                    if (matchedPrevEntryIdx > 0 && prevOutSt && rule.corridorStationSet.has(prevOutSt)) {
+                      matchedPrevEntryIdx = -1;
+                    }
+                  }
+                }
+
+                // Pattern 2a: prevLeg 末尾が Shinkansen adj -> R
+                let matchedPattern2a = false;
+                if (lastSeg.isShinkansen && !isSeparateShinkansen(lastSeg) && rule.shinkansenBypassConfigs) {
+                  matchedPattern2a = rule.shinkansenBypassConfigs.some(cfg =>
+                    cfg.lineIds.includes(lastSeg.lineId) &&
+                    lastSeg.from === cfg.adjStationId &&
+                    lastSeg.to === rule.turnaroundStationId
+                  );
+                }
+
+                if (matchedPrevEntryIdx >= 0 || matchedPattern2a) {
+                  // L以前（matchedPrevEntryIdx より前）に訪問された駅は除外不可
+                  const beforeEntrySet = new Set(earlierStationsBeforeTurnaround);
+                  if (matchedPrevEntryIdx > 0) {
+                    for (let x = 0; x < matchedPrevEntryIdx; x++) {
+                      beforeEntrySet.add(prevLeg[x].from);
+                    }
+                  } else if (matchedPattern2a) {
+                    for (let x = 0; x < prevLeg.length; x++) {
+                      beforeEntrySet.add(prevLeg[x].from);
+                    }
+                  }
+
+                  // L および L..R 途中駅を禁止駅から解除、L..R 間のエッジも解除
+                  const allowIds = [rule.branchStationId, ...(rule.intermediateStationIds || [])];
+                  allowIds.forEach(stId => {
+                    if (!beforeEntrySet.has(stId) && !futureStops.has(stId)) {
+                      legForbiddenStations.delete(stId);
+                    }
+                  });
+                  const corridorAllIds = rule.corridorStationIds;
+                  for (let a = 0; a < corridorAllIds.length; a++) {
+                    for (let b = a + 1; b < corridorAllIds.length; b++) {
+                      const u = corridorAllIds[a];
+                      const v = corridorAllIds[b];
+                      legForbiddenEdgesMerged.delete(u + '::' + v);
+                      legForbiddenEdgesMerged.delete(v + '::' + u);
+                    }
+                  }
+                }
+              }
+            }
+
+            // 2) Pattern 2b: 直後の将来レグ (i + 1) が destination (= R) から Shinkansen R -> adj を強制利用する場合
+            if (i + 1 < stops.length - 1 && futureForceShinkansenFirstSegs[i + 1]) {
+              const nextShinkSeg = futureForceShinkansenFirstSegs[i + 1];
+              const candidateRules = branchExemptionMeta.byTurnaroundId.get(destination) || [];
+              for (const rule of candidateRules) {
+                if (!rule.shinkansenBypassConfigs) continue;
+                if (rule.corridorStationSet.has(deptId) || rule.corridorStationSet.has(destId)) continue;
+                const match2b = rule.shinkansenBypassConfigs.some(cfg =>
+                  cfg.lineIds.includes(nextShinkSeg.lineId) &&
+                  nextShinkSeg.from === rule.turnaroundStationId &&
+                  nextShinkSeg.to === cfg.adjStationId
+                );
+                if (match2b) {
+                  const allowIds = [rule.branchStationId, ...(rule.intermediateStationIds || [])];
+                  allowIds.forEach(stId => {
+                    if (!currentVisitedStations.has(stId) && !futureStops.has(stId)) {
+                      legForbiddenStations.delete(stId);
+                    }
+                  });
+                  const corridorAllIds = rule.corridorStationIds;
+                  for (let a = 0; a < corridorAllIds.length; a++) {
+                    for (let b = a + 1; b < corridorAllIds.length; b++) {
+                      const u = corridorAllIds[a];
+                      const v = corridorAllIds[b];
+                      legForbiddenEdgesMerged.delete(u + '::' + v);
+                      legForbiddenEdgesMerged.delete(v + '::' + u);
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
 
         const legOptions = {
@@ -2468,34 +3079,17 @@
 
         let leg = null;
         if (requireOneWay) {
-          leg = findLeg(graph, origin, destination, legOptions);
-          if (!leg && legForceShinkansen) {
-            leg = findLeg(graph, origin, destination, {
-              ...legOptions,
-              allowShinkansen: true,
-              forceShinkansen: false
-            });
-          }
+          leg = findLegWithShinkansenFallback(origin, destination, legOptions, legForceShinkansen);
         } else {
           // 最短経路モード: 禁止ノードなしで探索
-          leg = findLeg(graph, origin, destination, {
+          leg = findLegWithShinkansenFallback(origin, destination, {
             allowShinkansen: legAllowShinkansen,
             forceShinkansen: legForceShinkansen,
             forbiddenStations: new Set(),
             forbiddenLines: legForbiddenLines[i],
             forbiddenEdges: legForbiddenEdges[i],
             convTransferPenalty: options.convTransferPenalty
-          });
-          if (!leg && legForceShinkansen) {
-            leg = findLeg(graph, origin, destination, {
-              allowShinkansen: true,
-              forceShinkansen: false,
-              forbiddenStations: new Set(),
-              forbiddenLines: legForbiddenLines[i],
-              forbiddenEdges: legForbiddenEdges[i],
-              convTransferPenalty: options.convTransferPenalty
-            });
-          }
+          }, legForceShinkansen);
         }
 
         if (!leg) {
@@ -2519,21 +3113,7 @@
         if (requireOneWay) {
           SAME_LINE_PARALLEL_CORRIDORS.forEach(c => {
             if (c.isParagraph2) return;
-            let usedS = false;
-            let usedC = false;
-            leg.forEach(seg => {
-              const st1 = stations[seg.from];
-              const st2 = stations[seg.to];
-              const n1 = st1 ? st1.name : seg.from;
-              const n2 = st2 ? st2.name : seg.to;
-              const isMatchS = c.shinkansenLines ? c.shinkansenLines.has(seg.lineId) : (seg.lineId === c.shinkansenLine);
-              if (isMatchS && c.shinkansenStations.has(n1) && c.shinkansenStations.has(n2)) {
-                usedS = true;
-              }
-              if (c.conventionalLines.has(seg.lineId) && c.conventionalStations.has(n1) && c.conventionalStations.has(n2)) {
-                usedC = true;
-              }
-            });
+            const { usedShinkansen: usedS, usedConventional: usedC } = getLegCorridorUsage(leg, c);
             if (usedS && c.conventionalIntermediateStationIds) {
               c.conventionalIntermediateStationIds.forEach(id => currentVisitedStations.add(id));
             }
@@ -2549,6 +3129,7 @@
           // 全レグ結合時の一筆書き・重複チェック (新在別線・ノード重複・コリドー重複)
           const testFullSegments = [];
           currentLegs.forEach(leg => leg.forEach(s => testFullSegments.push(s)));
+          const testExemption = detectBranchAndTurnaroundExemptions(testFullSegments, deptId, destId, stations, SAME_LINE_PARALLEL_CORRIDORS);
           const testStationIds = [testFullSegments[0].from, ...testFullSegments.map(s => s.to)];
           const testStationCounts = new Map();
           testStationIds.forEach(id => testStationCounts.set(id, (testStationCounts.get(id) || 0) + 1));
@@ -2558,7 +3139,9 @@
           const originId = stops[0];
           const isLoop = (testStationIds.length >= 2 && testStationIds[0] === testStationIds[testStationIds.length - 1]);
 
-          for (const [id, count] of testStationCounts.entries()) {
+          for (const [id, rawCount] of testStationCounts.entries()) {
+            const decr = testExemption.exemptedStationCountDecr.get(id) || 0;
+            const count = Math.max(0, rawCount - decr);
             if (isLoop && id === originId) {
               if (count > 2) { hasDup = true; dupStationId = id; break; }
             } else {
@@ -2584,6 +3167,7 @@
               const hasS = (corrSMap.get(c.id) || 0) > 0;
               if (hasS && c.conventionalIntermediateStationIds) {
                 for (const stId of c.conventionalIntermediateStationIds) {
+                  if (testExemption.exemptedCorridorStations.has(c.id + '::' + stId)) continue;
                   if (testStationIds.includes(stId)) {
                     hasDup = true;
                     dupStationId = stId;
@@ -2629,11 +3213,13 @@
         futureStopsOnly.add(stId);
       }
 
-      const idealLeg = findLeg(graph, stuckOrigin, stuckDest, {
-        allowShinkansen: (options.useShinkansen !== undefined) ? options.useShinkansen : (options.allowShinkansen !== false),
+      const { legAllowShinkansen: stuckAllowShinkansen, legForceShinkansen: stuckForceShinkansen } = getLegShinkansenFlags(stuckOrigin, stuckDest);
+      const idealLeg = findLegWithShinkansenFallback(stuckOrigin, stuckDest, {
+        allowShinkansen: stuckAllowShinkansen,
+        forceShinkansen: stuckForceShinkansen,
         forbiddenStations: futureStopsOnly,
         requireOneWay: true
-      });
+      }, stuckForceShinkansen);
 
       if (!idealLeg) {
         // 制約なしでも到達不能な場合は救済不能
@@ -2710,6 +3296,44 @@
           }
         }
 
+        if (!conflictResolved) {
+          // 路線・エッジ・ノードレベルで共通がない場合、原則同一線コリドー（!isParagraph2）の反対側通過による衝突を検出
+          for (const c of SAME_LINE_PARALLEL_CORRIDORS) {
+            if (c.isParagraph2) continue;
+            const idealUsage = getLegCorridorUsage(idealLeg, c);
+            if (!idealUsage.usedShinkansen && !idealUsage.usedConventional) continue;
+
+            const prevUsage = getLegCorridorUsage(prevLeg, c);
+            const isOppositeConflict =
+              (idealUsage.usedShinkansen && prevUsage.usedConventional) ||
+              (idealUsage.usedConventional && prevUsage.usedShinkansen);
+            if (!isOppositeConflict) continue;
+
+            const edgesObj = getCorridorEdges(graph, stations, c);
+            let addedCorridorEdge = false;
+            if (prevUsage.usedConventional) {
+              edgesObj.cEdges.forEach(eKey => {
+                if (!legForbiddenEdges[p].has(eKey)) {
+                  legForbiddenEdges[p].add(eKey);
+                  addedCorridorEdge = true;
+                }
+              });
+            }
+            if (prevUsage.usedShinkansen) {
+              edgesObj.sEdges.forEach(eKey => {
+                if (!legForbiddenEdges[p].has(eKey)) {
+                  legForbiddenEdges[p].add(eKey);
+                  addedCorridorEdge = true;
+                }
+              });
+            }
+            if (addedCorridorEdge) {
+              conflictResolved = true;
+              break;
+            }
+          }
+        }
+
         if (!conflictResolved && dupStationId) {
           const connectedEdges = prevLeg.filter(s => s.from === dupStationId || s.to === dupStationId);
           for (const edgeSeg of connectedEdges) {
@@ -2755,6 +3379,17 @@
       return { success: false, error: '有効な経路が見つかりませんでした。' };
     }
 
+    // 分岐駅通過・特定列車折り返し特例の判定
+    const exemptionResult = detectBranchAndTurnaroundExemptions(fullSegments, deptId, destId, stations, SAME_LINE_PARALLEL_CORRIDORS);
+    const branchExemptions = exemptionResult.exemptions || [];
+    const branchShortenTenths = branchExemptions.reduce((sum, ex) => sum + Math.round((ex.shortenKm || 0) * 10), 0);
+    const branchShortenKm = branchShortenTenths / 10;
+    const hasBranchShortening = branchExemptions.length > 0;
+    const exemptedConvSegSet = new Set();
+    exemptionResult.exemptedConvSegIndices.forEach(idx => {
+      if (fullSegments[idx]) exemptedConvSegSet.add(fullSegments[idx]);
+    });
+
     // エッジごとの通過回数集計 (無向エッジとして同一区間の往復または重複通過を検出)
     // 2026年3月改定対応:
     // - 東海道新幹線と東海道本線の東京〜熱海間は完全別線扱いのため、乗り分け往復は「重複なし」として許可
@@ -2763,7 +3398,7 @@
     const corridorShinkansenMap = new Map();
     const corridorConventionalMap = new Map();
 
-    fullSegments.forEach(seg => {
+    fullSegments.forEach((seg, segIdx) => {
       const sepTrackType = getSeparateShinkansenTrackType(seg);
       const trackType = sepTrackType || 'standard';
       const idKey = seg.from < seg.to ? `${trackType}::${seg.from}::${seg.to}` : `${trackType}::${seg.to}::${seg.from}`;
@@ -2783,14 +3418,14 @@
         const isMatchShinkansen = c.shinkansenLines ? c.shinkansenLines.has(seg.lineId) : (seg.lineId === c.shinkansenLine);
         if (isMatchShinkansen && c.shinkansenStations.has(n1) && c.shinkansenStations.has(n2)) {
           corridorShinkansenMap.set(c.id, (corridorShinkansenMap.get(c.id) || 0) + 1);
-        } else if (c.conventionalLines.has(seg.lineId) && c.conventionalStations.has(n1) && c.conventionalStations.has(n2)) {
+        } else if (!exemptionResult.exemptedConvSegIndices.has(segIdx) && c.conventionalLines.has(seg.lineId) && c.conventionalStations.has(n1) && c.conventionalStations.has(n2)) {
           corridorConventionalMap.set(c.id, (corridorConventionalMap.get(c.id) || 0) + 1);
         }
       });
     });
 
     let hasDuplicateEdges = false;
-    fullSegments.forEach(seg => {
+    fullSegments.forEach((seg, segIdx) => {
       const sepTrackType = getSeparateShinkansenTrackType(seg);
       const trackType = sepTrackType || 'standard';
       const idKey = seg.from < seg.to ? `${trackType}::${seg.from}::${seg.to}` : `${trackType}::${seg.to}::${seg.from}`;
@@ -2800,60 +3435,66 @@
       const n2 = st2 ? st2.name : seg.to;
       const nameKey = n1 < n2 ? `name::${trackType}::${n1}::${n2}` : `name::${trackType}::${n2}::${n1}`;
 
-      const idCount = edgeCountMap.get(idKey) || 0;
-      const nameCount = (n1 !== n2) ? (edgeCountMap.get(nameKey) || 0) : idCount;
+      const rawIdCount = edgeCountMap.get(idKey) || 0;
+      const idCount = Math.max(0, rawIdCount - (exemptionResult.exemptedUndirectedEdgeDecr.get(idKey) || 0));
+      const rawNameCount = (n1 !== n2) ? (edgeCountMap.get(nameKey) || 0) : rawIdCount;
+      const nameCount = (n1 !== n2)
+        ? Math.max(0, rawNameCount - (exemptionResult.exemptedNameEdgeDecr.get(nameKey) || 0))
+        : idCount;
 
       let isCorridorDuplicate = false;
-      SAME_LINE_PARALLEL_CORRIDORS.forEach(c => {
-        const hasShinkansen = (corridorShinkansenMap.get(c.id) || 0) > 0;
-        const hasConventional = (corridorConventionalMap.get(c.id) || 0) > 0;
-        // 同一線新幹線と並行在来線の両方を通過した場合の判定
-        if (hasShinkansen && hasConventional) {
-          let duplicateForCorridor = false;
-          if (!c.isParagraph2) {
-            // 原則同一線区間 (第16条の2 第1項 ＋ 第16条の3): 無条件で重複
-            duplicateForCorridor = true;
-          } else {
-            // 第16条の2 第2項（条件付き別線15区間）:
-            // 途中駅発着 (cond1) または 途中駅での他線接続 (cond2) があれば別線 (重複なし)
-            const endSet = new Set(c.endpoints);
-            const intermediateStations = new Set();
-            c.shinkansenStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
-            c.conventionalStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
+      if (!exemptionResult.exemptedConvSegIndices.has(segIdx)) {
+        SAME_LINE_PARALLEL_CORRIDORS.forEach(c => {
+          const hasShinkansen = (corridorShinkansenMap.get(c.id) || 0) > 0;
+          const hasConventional = (corridorConventionalMap.get(c.id) || 0) > 0;
+          // 同一線新幹線と並行在来線の両方を通過した場合の判定
+          if (hasShinkansen && hasConventional) {
+            let duplicateForCorridor = false;
+            if (!c.isParagraph2) {
+              // 原則同一線区間 (第16条の2 第1項 ＋ 第16条の3): 無条件で重複
+              duplicateForCorridor = true;
+            } else {
+              // 第16条の2 第2項（条件付き別線15区間）:
+              // 途中駅発着 (cond1) または 途中駅での他線接続 (cond2) があれば別線 (重複なし)
+              const endSet = new Set(c.endpoints);
+              const intermediateStations = new Set();
+              c.shinkansenStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
+              c.conventionalStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
 
-            const cond1 = intermediateStations.has(deptName) || intermediateStations.has(destName);
-            let cond2 = false;
-            const isLineInCorridor = (lid) => (c.shinkansenLines.has(lid) || c.conventionalLines.has(lid));
+              const cond1 = intermediateStations.has(deptName) || intermediateStations.has(destName);
+              let cond2 = false;
+              const isLineInCorridor = (lid) => (c.shinkansenLines.has(lid) || c.conventionalLines.has(lid));
 
-            for (let k = 0; k < fullSegments.length - 1; k++) {
-              const s1 = fullSegments[k];
-              const s2 = fullSegments[k + 1];
-              const transSt = stations[s1.to];
-              const transName = transSt ? transSt.name : s1.to;
-              if (intermediateStations.has(transName)) {
-                if ((isLineInCorridor(s1.lineId) && !isLineInCorridor(s2.lineId)) ||
-                    (!isLineInCorridor(s1.lineId) && isLineInCorridor(s2.lineId))) {
-                  cond2 = true;
-                  break;
+              for (let k = 0; k < fullSegments.length - 1; k++) {
+                const s1 = fullSegments[k];
+                const s2 = fullSegments[k + 1];
+                const transSt = stations[s1.to];
+                const transName = transSt ? transSt.name : s1.to;
+                if (intermediateStations.has(transName)) {
+                  if ((isLineInCorridor(s1.lineId) && !isLineInCorridor(s2.lineId)) ||
+                      (!isLineInCorridor(s1.lineId) && isLineInCorridor(s2.lineId))) {
+                    cond2 = true;
+                    break;
+                  }
                 }
+              }
+
+              if (!cond1 && !cond2) {
+                duplicateForCorridor = true;
               }
             }
 
-            if (!cond1 && !cond2) {
-              duplicateForCorridor = true;
+            if (duplicateForCorridor) {
+              const isMatchShinkansen = c.shinkansenLines ? c.shinkansenLines.has(seg.lineId) : (seg.lineId === c.shinkansenLine);
+              if (isMatchShinkansen && c.shinkansenStations.has(n1) && c.shinkansenStations.has(n2)) {
+                isCorridorDuplicate = true;
+              } else if (c.conventionalLines.has(seg.lineId) && c.conventionalStations.has(n1) && c.conventionalStations.has(n2)) {
+                isCorridorDuplicate = true;
+              }
             }
           }
-
-          if (duplicateForCorridor) {
-            const isMatchShinkansen = c.shinkansenLines ? c.shinkansenLines.has(seg.lineId) : (seg.lineId === c.shinkansenLine);
-            if (isMatchShinkansen && c.shinkansenStations.has(n1) && c.shinkansenStations.has(n2)) {
-              isCorridorDuplicate = true;
-            } else if (c.conventionalLines.has(seg.lineId) && c.conventionalStations.has(n1) && c.conventionalStations.has(n2)) {
-              isCorridorDuplicate = true;
-            }
-          }
-        }
-      });
+        });
+      }
 
       seg.isDuplicate = (idCount > 1 || nameCount > 1 || isCorridorDuplicate);
       if (seg.isDuplicate) hasDuplicateEdges = true;
@@ -2877,7 +3518,8 @@
     const originId = stops[0];
     const isLoop = (allStationIds.length >= 2 && allStationIds[0] === allStationIds[allStationIds.length - 1]);
 
-    stationCountMap.forEach((count, id) => {
+    stationCountMap.forEach((rawCount, id) => {
+      const count = Math.max(0, rawCount - (exemptionResult.exemptedStationCountDecr.get(id) || 0));
       if (isLoop && id === originId) {
         if (count > 2) {
           duplicateStationIds.push(id);
@@ -2938,6 +3580,7 @@
 
       if (hasShinkansen && isSameLine && c.conventionalIntermediateStationIds) {
         c.conventionalIntermediateStationIds.forEach(stId => {
+          if (exemptionResult.exemptedCorridorStations.has(c.id + '::' + stId)) return;
           if (allStationIds.includes(stId)) {
             if (!duplicateStationIds.includes(stId)) {
               duplicateStationIds.push(stId);
@@ -3181,7 +3824,7 @@
 
     // 山手線内特定区間 (旅規第70条) の最短営業キロ適用
     // 発着駅が太線区間外にあり、区間内を通過する場合、太線区間内の営業キロを在来線最短経路で計算
-    let effectiveTotalKm = Math.round(totalDist * 10) / 10;
+    let effectiveTotalKm = Math.max(0, Math.round((totalDist - branchShortenKm) * 10) / 10);
     let isArticle70Applied = false;
     let article70ShortenKm = 0;
     const isInternalCheck = !!options._isInternalCheck;
@@ -3210,23 +3853,23 @@
             // 東京〜大宮, 上野〜大宮の赤羽境界補正
             if (akabaneSt) {
               if (sFrom === '大宮' && sTo === '東京') {
-                inZoneMoves.push({ fromId: akabaneSt.id, toId: seg.to, fromName: '赤羽', toName: '東京', km: 13.2 });
+                inZoneMoves.push({ fromId: akabaneSt.id, toId: seg.to, fromName: '赤羽', toName: '東京', km: 13.2, segIdx: s });
               } else if (sFrom === '東京' && sTo === '大宮') {
-                inZoneMoves.push({ fromId: seg.from, toId: akabaneSt.id, fromName: '東京', toName: '赤羽', km: 13.2 });
+                inZoneMoves.push({ fromId: seg.from, toId: akabaneSt.id, fromName: '東京', toName: '赤羽', km: 13.2, segIdx: s });
               } else if (sFrom === '大宮' && sTo === '上野') {
-                inZoneMoves.push({ fromId: akabaneSt.id, toId: seg.to, fromName: '赤羽', toName: '上野', km: 9.6 });
+                inZoneMoves.push({ fromId: akabaneSt.id, toId: seg.to, fromName: '赤羽', toName: '上野', km: 9.6, segIdx: s });
               } else if (sFrom === '上野' && sTo === '大宮') {
-                inZoneMoves.push({ fromId: seg.from, toId: akabaneSt.id, fromName: '上野', toName: '赤羽', km: 9.6 });
+                inZoneMoves.push({ fromId: seg.from, toId: akabaneSt.id, fromName: '上野', toName: '赤羽', km: 9.6, segIdx: s });
               } else if (RULE_70_STATION_NAMES.has(sFrom) && RULE_70_STATION_NAMES.has(sTo)) {
-                inZoneMoves.push({ fromId: seg.from, toId: seg.to, fromName: sFrom, toName: sTo, km: seg.dist });
+                inZoneMoves.push({ fromId: seg.from, toId: seg.to, fromName: sFrom, toName: sTo, km: seg.dist, segIdx: s });
               }
             } else if (RULE_70_STATION_NAMES.has(sFrom) && RULE_70_STATION_NAMES.has(sTo)) {
-              inZoneMoves.push({ fromId: seg.from, toId: seg.to, fromName: sFrom, toName: sTo, km: seg.dist });
+              inZoneMoves.push({ fromId: seg.from, toId: seg.to, fromName: sFrom, toName: sTo, km: seg.dist, segIdx: s });
             }
           } else {
             // 在来線セグメント: 両端が太線区間内の駅であるもの
             if (RULE_70_STATION_NAMES.has(sFrom) && RULE_70_STATION_NAMES.has(sTo)) {
-              inZoneMoves.push({ fromId: seg.from, toId: seg.to, fromName: sFrom, toName: sTo, km: seg.dist });
+              inZoneMoves.push({ fromId: seg.from, toId: seg.to, fromName: sFrom, toName: sTo, km: seg.dist, segIdx: s });
             }
           }
         }
@@ -3242,12 +3885,14 @@
               entryStName: move.fromName,
               exitStId: move.toId,
               exitStName: move.toName,
-              actualKm: move.km
+              actualKm: move.km,
+              segIdxSet: new Set([move.segIdx])
             };
           } else if (currentBlock.exitStId === move.fromId) {
             currentBlock.exitStId = move.toId;
             currentBlock.exitStName = move.toName;
             currentBlock.actualKm = Math.round((currentBlock.actualKm + move.km) * 10) / 10;
+            currentBlock.segIdxSet.add(move.segIdx);
           } else {
             blocks.push(currentBlock);
             currentBlock = {
@@ -3255,7 +3900,8 @@
               entryStName: move.fromName,
               exitStId: move.toId,
               exitStName: move.toName,
-              actualKm: move.km
+              actualKm: move.km,
+              segIdxSet: new Set([move.segIdx])
             };
           }
         }
@@ -3281,7 +3927,24 @@
             console.warn('Rule 70 dynamic shortest calculation failed for block:', e);
           }
 
-          const actualKm = Math.round(block.actualKm * 10) / 10;
+          // 二重控除防止: 既に分岐駅通過/折り返し特例で控除されたキロ数がこのブロック内にある場合は除外した上で第70条短縮差分を算出
+          let blockBranchShortenKm = 0;
+          for (const ex of branchExemptions) {
+            if (RULE_70_STATION_NAMES.has(ex.branchStation) && RULE_70_STATION_NAMES.has(ex.turnaroundStation)) {
+              let overlapsBlock = false;
+              for (let sIdx = ex.startSegIdx; sIdx <= ex.endSegIdx; sIdx++) {
+                if (block.segIdxSet.has(sIdx)) {
+                  overlapsBlock = true;
+                  break;
+                }
+              }
+              if (overlapsBlock) {
+                blockBranchShortenKm = Math.round((blockBranchShortenKm + (ex.shortenKm || 0)) * 10) / 10;
+              }
+            }
+          }
+
+          const actualKm = Math.max(0, Math.round((block.actualKm - blockBranchShortenKm) * 10) / 10);
           if (shortestKm > 0 && shortestKm < actualKm) {
             const diffKm = Math.round((actualKm - shortestKm) * 10) / 10;
             totalShortenKm = Math.round((totalShortenKm + diffKm) * 10) / 10;
@@ -3289,7 +3952,7 @@
         }
 
         if (totalShortenKm > 0) {
-          effectiveTotalKm = Math.round((totalDist - totalShortenKm) * 10) / 10;
+          effectiveTotalKm = Math.max(0, Math.round((totalDist - branchShortenKm - totalShortenKm) * 10) / 10);
           isArticle70Applied = true;
           article70ShortenKm = totalShortenKm;
         }
@@ -3341,6 +4004,9 @@
         graph: graph,
         article70Applied: isArticle70Applied,
         article70ShortenKm: article70ShortenKm,
+        hasBranchShortening: hasBranchShortening,
+        branchShortenKm: branchShortenKm,
+        branchExemptions: branchExemptions,
         success: true
       }, stations, cachedLines || [], options);
     }
@@ -3349,7 +4015,10 @@
     let finalMarsString = '';
     let finalMarsNamesList = [];
     try {
-      const ticketVia = buildMarsTicketViaString(lineRuns, fareRules, deptName, destName, stations, fullSegments, options);
+      const ticketVia = buildMarsTicketViaString(lineRuns, fareRules, deptName, destName, stations, fullSegments, {
+        ...options,
+        exemptedConvSegSet
+      });
       if (ticketVia && ticketVia.marsFormatString) {
         finalMarsString = ticketVia.marsFormatString;
         finalMarsNamesList = ticketVia.marsNamesList;
@@ -3469,6 +4138,9 @@
       isLoopRoute: isLoopRoute,
       article70Applied: isArticle70Applied,
       article70ShortenKm: article70ShortenKm,
+      hasBranchShortening: hasBranchShortening,
+      branchShortenKm: branchShortenKm,
+      branchExemptions: branchExemptions,
       fareRules: fareRules,
       parallelRuleBadges: parallelRuleBadges,
       sections: sections,

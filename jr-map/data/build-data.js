@@ -6201,8 +6201,8 @@
     "code": "JF",
     "description": "小倉から中津・別府・大分・延岡・宮崎を経て鹿児島に至る東九州縦貫幹線。",
     "stations": [
-      "st-kl40p",
       "kokura",
+      "st-kl40p",
       "st-cnjox",
       "st-fqgw",
       "st-ler3i0",
