@@ -58,9 +58,7 @@
     { fromId: 'shin-yokohama', toId: 'shinagawa', name: '新横浜〜品川' },
     { fromId: 'tokyo', toId: 'shin-yokohama', name: '東京〜新横浜' },
     { fromId: 'shin-yokohama', toId: 'tokyo', name: '新横浜〜東京' },
-    // 近畿圏 (大阪近郊)
-    { fromId: 'shin-osaka', toId: 'kyoto', name: '新大阪〜京都' },
-    { fromId: 'kyoto', toId: 'shin-osaka', name: '京都〜新大阪' },
+    // 近畿圏 (大阪近郊: 旅規第156条第2号ロにより山陽新幹線 新大阪〜西明石間のみ除外)
     { fromId: 'shin-osaka', toId: 'shin-kobe', name: '新大阪〜新神戸' },
     { fromId: 'shin-kobe', toId: 'shin-osaka', name: '新神戸〜新大阪' },
     // 福岡近郊 (山陽新幹線)
@@ -168,6 +166,8 @@
       branchExemptions.forEach(ex => {
         if (Array.isArray(ex.nonStopoverStationIds)) {
           ex.nonStopoverStationIds.forEach(id => nonStopoverSet.add(id));
+        } else if (ex.turnaroundStationId) {
+          nonStopoverSet.add(ex.turnaroundStationId);
         }
       });
       if (nonStopoverSet.size > 0) {
@@ -1286,8 +1286,6 @@
       }
       if (hasKansaiArea) {
         insertCandidatePatterns.push(
-          { fromId: 'shin-osaka', toId: 'kyoto', name: '新大阪〜京都', insertVias: ['shin-osaka', 'kyoto'] },
-          { fromId: 'kyoto', toId: 'shin-osaka', name: '京都〜新大阪', insertVias: ['kyoto', 'shin-osaka'] },
           { fromId: 'shin-osaka', toId: 'shin-kobe', name: '新大阪〜新神戸', insertVias: ['shin-osaka', 'shin-kobe'] },
           { fromId: 'shin-kobe', toId: 'shin-osaka', name: '新神戸〜新大阪', insertVias: ['shin-kobe', 'shin-osaka'] }
         );

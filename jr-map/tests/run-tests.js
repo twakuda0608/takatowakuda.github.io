@@ -325,6 +325,12 @@ function assertCase(tc, execOut) {
         }
       }
     }
+    if (Array.isArray(exp.appliedRuleIds)) {
+      const actualRuleIds = (fr.appliedRules || []).map(r => r.ruleId);
+      if (JSON.stringify(actualRuleIds) !== JSON.stringify(exp.appliedRuleIds)) {
+        mismatches.push(`appliedRuleIds: expected ${JSON.stringify(exp.appliedRuleIds)}, got ${JSON.stringify(actualRuleIds)}`);
+      }
+    }
     if (Array.isArray(exp.badgeLabelsIncludes)) {
       const labels = (res.parallelRuleBadges || []).map(b => b.label || '');
       for (const sub of exp.badgeLabelsIncludes) {

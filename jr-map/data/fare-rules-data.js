@@ -40,6 +40,7 @@
     'rikuuto-line',      // 陸羽東線
     'rikuusai-line',     // 陸羽西線
     'aterazawa-line',    // 左沢線
+    'kesennuma-line',    // 気仙沼線
 
     // JR東海
     'tokai-taita',       // 太多線
@@ -56,7 +57,6 @@
     'johana-line',       // 城端線
     'himi-line',         // 氷見線
     'takayama-west',     // 高山本線 (猪谷〜富山)
-    'oito-west',         // 大糸線 (南小谷〜糸魚川)
     'sakurai-line',      // 桜井線 (万葉まほろば線)
     'wakayama-line',     // 和歌山線
     'bantan-line',       // 播但線
@@ -110,12 +110,41 @@
     'kyushu-hitahikosan' // 日田彦山線
   ]);
 
+  // ミニ新幹線路線（UI・運転系統上は新幹線、旅客営業規則・運賃・近郊区間・経由印字上は在来線扱い）
+  const MINI_SHINKANSEN_LINE_IDS = new Set([
+    'shinkansen-yamagata', // 山形新幹線（奥羽本線 福島〜新庄）
+    'shinkansen-akita'     // 秋田新幹線（田沢湖線 盛岡〜大曲・奥羽本線 大曲〜秋田）
+  ]);
+
+  function isMiniShinkansenLine(lineId) {
+    return MINI_SHINKANSEN_LINE_IDS.has(lineId);
+  }
+
+  function isRuleShinkansenSegment(seg) {
+    if (!seg) return false;
+    const isShink = !!(seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-')));
+    return isShink && !MINI_SHINKANSEN_LINE_IDS.has(seg.lineId);
+  }
+
   /**
    * セグメント（通過区間）が地方交通線かどうか判定
-   * ※宗谷本線（名寄〜稚内）や筑豊本線（若松〜折尾、桂川〜原田）の区間判定を含む
+   * ※宗谷本線（名寄〜稚内）、筑豊本線（若松〜折尾、桂川〜原田）、秋田新幹線（盛岡〜大曲＝田沢湖線）の区間判定を含む
    */
   function isLocalLineSegment(lineId, fromId, toId, stations) {
     if (LOCAL_LINE_IDS.has(lineId)) return true;
+
+    // 秋田新幹線 (盛岡〜大曲は田沢湖線＝地方交通線、大曲〜秋田は奥羽本線＝幹線)
+    if (lineId === 'shinkansen-akita') {
+      const stFrom = stations[fromId];
+      const stTo = stations[toId];
+      const nFrom = stFrom ? stFrom.name : fromId;
+      const nTo = stTo ? stTo.name : toId;
+      const akitaTazawakoNames = new Set(['盛岡', '雫石', '田沢湖', '角館', '大曲']);
+      if (akitaTazawakoNames.has(nFrom) && akitaTazawakoNames.has(nTo)) {
+        return true; // 田沢湖線区間 (地方交通線)
+      }
+      return false; // 大曲〜秋田 (奥羽本線・幹線) 等
+    }
 
     // 宗谷本線 (名寄〜稚内は地方交通線、旭川〜名寄は幹線)
     if (lineId === 'hokkaido-soya') {
@@ -343,6 +372,31 @@
     '京終', '帯解', '櫟本', '天理', '長柄', '柳本', '巻向', '三輪', '桜井', '香久山', '畝傍', '金橋'
   ]);
 
+  // JR西日本 電車特定区間 対象在来線IDセット (新幹線除外用)
+  const WEST_DENSHA_TOKUTEI_LINES = new Set([
+    'tokaido-west', 'sanyo-main', 'sanyo-wadamisaki', 'osaka-loop', 'sakurajima-line',
+    'jr-tozai', 'katamachi-line', 'osaka-higashi', 'kansai-west', 'hanwa-line',
+    'kanku-line', 'nara-line', 'fukuchiyama-line', 'sanin-main', 'kosei-line',
+    'wakayama-line', 'sakurai-line'
+  ]);
+
+  // 旅規第70条特定区間 (東京付近太線区間) 駅セット (Single Source of Truth)
+  // 山手線全駅、赤羽線 (池袋〜赤羽)、東北本線 (東京〜赤羽・尾久含む)、中央本線 (神田〜代々木)、総武本線 (御茶ノ水〜錦糸町、東京〜錦糸町)
+  const RULE_70_STATION_NAMES = new Set([
+    // 山手線全駅
+    '東京', '有楽町', '新橋', '浜松町', '田町', '高輪ゲートウェイ', '品川', '大崎', '五反田', '目黒', '恵比寿',
+    '渋谷', '原宿', '代々木', '新宿', '新大久保', '高田馬場', '目白', '池袋', '大塚', '巣鴨', '駒込', '田端',
+    '西日暮里', '日暮里', '鶯谷', '上野', '御徒町', '秋葉原', '神田',
+    // 赤羽線 (埼京線)
+    '板橋', '十条', '赤羽',
+    // 東北本線 (京浜東北線・尾久支線含む)
+    '尾久', '上中里', '王子', '東十条',
+    // 中央本線 (神田〜代々木)
+    '御茶ノ水', '水道橋', '飯田橋', '市ケ谷', '市ヶ谷', '四ツ谷', '信濃町', '千駄ケ谷', '千駄ヶ谷',
+    // 総武本線 (御茶ノ水〜錦糸町、東京〜錦糸町)
+    '浅草橋', '両国', '錦糸町', '新日本橋', '馬喰町'
+  ]);
+
   // 4. 特定都区市内 (旅規第86条) & 東京山手線内 (旅規第87条) 定義
   const SPECIFIC_CITY_ZONES = {
     // A. 東京山手線内 (中心駅: 東京) - 片道101〜200kmで適用
@@ -500,6 +554,7 @@
     },
 
     // J. 福岡市内 (中心駅: 博多) - 片道201km以上で適用
+    // 旅規第86条第10号: 筑肥線（姪浜・下山門・今宿・九大学研都市・周船寺）は福岡市内から除外
     fukuoka: {
       id: 'fukuoka',
       displayName: '福岡市内',
@@ -509,8 +564,7 @@
       stationNames: new Set([
         '博多', '吉塚', '箱崎', '千早', '香椎', '九産大前', '福工大前',
         '竹下', '笹原', '南福岡',
-        '西戸崎', '海ノ中道', '雁ノ巣', '奈多', '和白', '香椎神宮', '舞松原', '土井',
-        '姪浜', '下山門', '今宿', '九大学研都市', '周船寺'
+        '西戸崎', '海ノ中道', '雁ノ巣', '奈多', '和白', '香椎神宮', '舞松原', '土井'
       ])
     },
 
@@ -544,17 +598,29 @@
     }
   };
 
-  // 5. 旅規第69条 (特定区間通過の最短営業キロ計算) 区間定義
+  // 5. 旅規第69条 (特定区間通過の最短営業キロ計算) 公式全9区間定義
   const ARTICLE_69_CORRIDORS = [
     {
-      id: 'art69::mihara-kaitaichi',
-      name: '三原〜海田市（呉線迂回）',
-      company: 'west',
-      endStationNames: ['三原', '海田市'],
-      detourLineIds: new Set(['kure-line']),
-      shortcutLineId: 'sanyo-main',
-      shortcutKm: 71.4,
-      detourKm: 87.0
+      id: 'art69::onuma-mori',
+      name: '大沼〜森（渡島砂原経由・大沼公園経由計算）',
+      company: 'hokkaido',
+      endStationNames: ['大沼', '森'],
+      detourLineIds: new Set(['hokkaido-hakodate-sawara']),
+      detourStationNames: new Set(['渡島砂原']),
+      shortcutLineId: 'hokkaido-hakodate',
+      shortcutKm: 22.5,
+      detourKm: 35.3
+    },
+    {
+      id: 'art69::nippori-akabane',
+      name: '日暮里〜赤羽（尾久経由・田端経由同一扱い）',
+      company: 'east',
+      endStationNames: ['日暮里', '赤羽'],
+      detourLineIds: new Set(['tohoku-main']),
+      detourStationNames: new Set(['尾久']),
+      shortcutLineId: 'tohoku-main',
+      shortcutKm: 7.4,
+      detourKm: 7.6
     },
     {
       id: 'art69::akabane-omiya',
@@ -568,47 +634,6 @@
       detourKm: 18.0
     },
     {
-      id: 'art69::iwakuni-kushigahama',
-      name: '岩国〜櫛ケ浜（山陽本線柳井迂回）',
-      company: 'west',
-      endStationNames: ['岩国', '櫛ケ浜'],
-      detourLineIds: new Set(['sanyo-main']),
-      detourStationNames: new Set(['柳井']),
-      shortcutLineId: 'gantoku-line',
-      shortcutKm: 43.7,
-      detourKm: 65.4
-    },
-    {
-      id: 'art69::shinosaka-amagasaki',
-      name: '新大阪〜尼崎（東西線・おおさか東線迂回）',
-      company: 'west',
-      endStationNames: ['新大阪', '尼崎'],
-      detourLineIds: new Set(['osaka-higashi', 'jr-tozai', 'katamachi-line']),
-      shortcutLineId: 'tokaido-west',
-      shortcutKm: 11.5, // 東海道本線経由（新大阪〜大阪3.8 + 大阪〜塚本3.8 + 塚本〜尼崎3.9）
-      detourKm: 17.8    // おおさか東線・東西線鴫野・北新地経由概算
-    },
-    {
-      id: 'art69::kashii-hakata',
-      name: '香椎〜博多（香椎線・篠栗線迂回）',
-      company: 'kyushu',
-      endStationNames: ['香椎', '博多'],
-      detourLineIds: new Set(['kyushu-kashii', 'kyushu-sasaguri']),
-      shortcutLineId: 'kyushu-kagoshima',
-      shortcutKm: 8.4,
-      detourKm: 14.9
-    },
-    {
-      id: 'art69::nippori-akabane',
-      name: '日暮里〜赤羽（尾久経由・田端経由同一扱い）',
-      company: 'east',
-      endStationNames: ['日暮里', '赤羽'],
-      detourLineIds: new Set(['tohoku-main', 'yamanote', 'keihin-tohoku']),
-      shortcutLineId: 'tohoku-main',
-      shortcutKm: 7.4,
-      detourKm: 7.6
-    },
-    {
       id: 'art69::shinagawa-tsurumi',
       name: '品川〜鶴見（品鶴線迂回）',
       company: 'east',
@@ -618,6 +643,61 @@
       shortcutLineId: 'tokaido',
       shortcutKm: 14.9,
       detourKm: 17.8
+    },
+    {
+      id: 'art69::tokyo-soga',
+      name: '東京〜蘇我（総武本線・外房線／京葉線特定区間）',
+      company: 'east',
+      endStationNames: ['東京', '蘇我'],
+      detourLineIds: new Set(['sobu-main', 'sotobo-line']),
+      detourStationNames: new Set(['千葉']),
+      shortcutLineId: 'keiyo',
+      shortcutKm: 43.0,
+      detourKm: 43.0,
+      applyWhenEqualKm: true
+    },
+    {
+      id: 'art69::yamashina-omishiotsu',
+      name: '山科〜近江塩津（米原経由・湖西線計算）',
+      company: 'west',
+      endStationNames: ['山科', '近江塩津'],
+      detourLineIds: new Set(['tokaido-west', 'hokuriku-main']),
+      detourStationNames: new Set(['米原']),
+      shortcutLineId: 'kosei-line',
+      shortcutKm: 74.1,
+      detourKm: 93.6
+    },
+    {
+      id: 'art69::osaka-tennoji',
+      name: '大阪〜天王寺（西九条経由・天満経由計算）',
+      company: 'west',
+      endStationNames: ['大阪', '天王寺'],
+      detourLineIds: new Set(['osaka-loop']),
+      detourStationNames: new Set(['西九条', '福島']),
+      shortcutLineId: 'osaka-loop',
+      shortcutKm: 10.7,
+      detourKm: 11.0
+    },
+    {
+      id: 'art69::mihara-kaitaichi',
+      name: '三原〜海田市（呉線迂回）',
+      company: 'west',
+      endStationNames: ['三原', '海田市'],
+      detourLineIds: new Set(['kure-line']),
+      shortcutLineId: 'sanyo-main',
+      shortcutKm: 64.6,
+      detourKm: 87.0
+    },
+    {
+      id: 'art69::iwakuni-kushigahama',
+      name: '岩国〜櫛ケ浜（山陽本線柳井迂回）',
+      company: 'west',
+      endStationNames: ['岩国', '櫛ヶ浜'],
+      detourLineIds: new Set(['sanyo-main']),
+      detourStationNames: new Set(['柳井']),
+      shortcutLineId: 'gantoku-line',
+      shortcutKm: 43.7,
+      detourKm: 65.4
     }
   ];
 
@@ -661,8 +741,8 @@
     { id: 'branch-pass::st-glnk9--hiroshima', type: 'branch-pass', branchStationId: 'st-glnk9', branchStationName: '海田市', turnaroundStationId: 'hiroshima', turnaroundStationName: '広島', intermediateStationIds: ['st-ewbe', 'st-dnaqw'], lineIds: ['sanyo-main'], oneWayKm: 6.8, company: 'west', isLocal: false, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-sanyo'], adjStationId: 'higashi-hiroshima', passedMainNeighborIds: ['st-c35x3k'] }] },
     { id: 'branch-pass::st-ikmr-1--hiroshima', type: 'branch-pass', branchStationId: 'st-ikmr-1', branchStationName: '横川', turnaroundStationId: 'hiroshima', turnaroundStationName: '広島', intermediateStationIds: ['st-fguyx'], lineIds: ['sanyo-main'], oneWayKm: 3.0, company: 'west', isLocal: false, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-sanyo'], adjStationId: 'shin-iwakuni', passedMainNeighborIds: ['st-kllle'] }] },
     { id: 'branch-pass::st-gp26--st-e3g7', type: 'branch-pass', branchStationId: 'st-gp26', branchStationName: '幡生', turnaroundStationId: 'st-e3g7', turnaroundStationName: '下関', intermediateStationIds: [], lineIds: ['sanyo-main'], oneWayKm: 3.5, company: 'west', isLocal: false, alsoSpecificTrainTurnaround: true },
-    { id: 'branch-pass::st-kl40p--kokura', type: 'branch-pass', branchStationId: 'st-kl40p', branchStationName: '西小倉', turnaroundStationId: 'kokura', turnaroundStationName: '小倉', intermediateStationIds: [], lineIds: ['kyushu-kagoshima', 'kyushu-nippo'], oneWayKm: 0.8, company: 'kyushu', isLocal: false, alsoSpecificTrainTurnaround: true },
-    { id: 'branch-pass::st-es1d--hakata', type: 'branch-pass', branchStationId: 'st-es1d', branchStationName: '吉塚', turnaroundStationId: 'hakata', turnaroundStationName: '博多', intermediateStationIds: [], lineIds: ['kyushu-kagoshima'], oneWayKm: 1.8, company: 'kyushu', isLocal: false },
+    { id: 'branch-pass::st-kl40p--kokura', type: 'branch-pass', branchStationId: 'st-kl40p', branchStationName: '西小倉', turnaroundStationId: 'kokura', turnaroundStationName: '小倉', intermediateStationIds: [], lineIds: ['kyushu-kagoshima', 'kyushu-nippo'], oneWayKm: 0.8, company: 'kyushu', isLocal: false, alsoSpecificTrainTurnaround: true, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-sanyo'], adjStationId: 'hakata', passedMainNeighborIds: ['st-yiawa2'], allowSeparateShinkansen: true, separateConvOnlyDeduction: true }] },
+    { id: 'branch-pass::st-es1d--hakata', type: 'branch-pass', branchStationId: 'st-es1d', branchStationName: '吉塚', turnaroundStationId: 'hakata', turnaroundStationName: '博多', intermediateStationIds: [], lineIds: ['kyushu-kagoshima'], oneWayKm: 1.8, company: 'kyushu', isLocal: false, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-sanyo'], adjStationId: 'kokura', passedMainNeighborIds: ['st-ljst'], allowSeparateShinkansen: true, separateConvOnlyDeduction: true }] },
     { id: 'branch-pass::st-buxvc--st-e9gw', type: 'branch-pass', branchStationId: 'st-buxvc', branchStationName: '久保田', turnaroundStationId: 'st-e9gw', turnaroundStationName: '佐賀', intermediateStationIds: ['st-pkaz'], lineIds: ['kyushu-nagasaki'], oneWayKm: 6.4, company: 'kyushu', isLocal: false },
     { id: 'branch-pass::st-fqgw--kokura', type: 'branch-pass', branchStationId: 'st-fqgw', branchStationName: '城野', turnaroundStationId: 'kokura', turnaroundStationName: '小倉', intermediateStationIds: ['st-kl40p', 'st-cnjox'], lineIds: ['kyushu-nippo'], oneWayKm: 6.1, company: 'kyushu', isLocal: false },
     { id: 'branch-pass::st-j1b8--nagasaki', type: 'branch-pass', branchStationId: 'st-j1b8', branchStationName: '浦上', turnaroundStationId: 'nagasaki', turnaroundStationName: '長崎', intermediateStationIds: [], lineIds: ['kyushu-nagasaki'], oneWayKm: 1.6, company: 'kyushu', isLocal: false, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-nishi-kyushu'], adjStationId: 'isahaya', passedMainNeighborIds: ['st-k8tb'] }] },
@@ -717,12 +797,17 @@
 
   // 公開オブジェクト
   const FareRulesData = {
+    MINI_SHINKANSEN_LINE_IDS,
+    isMiniShinkansenLine,
+    isRuleShinkansenSegment,
     LOCAL_LINE_IDS,
     isLocalLineSegment,
     LOCAL_UNDER_10KM_TABLES,
     WEST_DENSHA_TOKUTEI_TABLE,
     WEST_OSAKA_LOOP_TABLE,
     WEST_DENSHA_TOKUTEI_STATIONS,
+    WEST_DENSHA_TOKUTEI_LINES,
+    RULE_70_STATION_NAMES,
     HOKKAIDO_MAIN_FARE_TABLE,
     HOKKAIDO_ADDON_TABLE,
     SHIKOKU_MAIN_FARE_TABLE,

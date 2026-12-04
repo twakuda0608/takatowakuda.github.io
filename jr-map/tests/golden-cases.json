@@ -168,14 +168,14 @@
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 386.6,
-        "fareKm": 398.8,
+        "fareKm": 396.9,
         "adultFare": 6710,
         "isInterCompany": true,
         "displayDeptName": "東京都区内",
         "displayDestName": "名古屋市内",
         "marsString": "中央東・中央西"
       },
-      "note": "2026年3月改定 通算加算方式（JR東日本+JR東海：東京都区内〜名古屋市内 中央線経由 本州基準6600+東加算110=6710円）"
+      "note": "2026年3月改定 通算加算方式（JR東日本+JR東海：東京都区内〜名古屋市内 中央線経由 公式境界キロ東京〜西荻窪20.6km適用 fareKm=396.9 本州基準6600+東加算110=6710円）"
     },
     {
       "id": "active-inter-east-hokkaido",
@@ -253,10 +253,12 @@
       },
       "expected": {
         "isOneWayTrip": true,
-        "totalKm": 122.3,
+        "actualKm": 122.3,
+        "totalKm": 120.5,
+        "hasBranchShortening": true,
         "badgeLabelsIncludes": ["完全別線適用（新下関〜博多）"]
       },
-      "note": "山陽新幹線 新下関〜博多完全別線化（小倉〜博多新幹線＋後藤寺・日田彦山・日豊線一周）"
+      "note": "山陽新幹線 新下関〜博多完全別線化（小倉〜博多新幹線＋後藤寺・日田彦山・日豊線一周、P1-Bで吉塚〜博多基準規程43条の2の1.8km控除反映 122.3→120.5km）"
     },
     {
       "id": "active-para2-valid-dest",
@@ -491,6 +493,31 @@
       "command": "route",
       "input": {
         "dept": "東京",
+        "via": ["郡山（福島県）", "いわき"],
+        "dest": "錦糸町",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false,
+        "totalKm": 530.8,
+        "fareKm": 545,
+        "deptZoneApplied": true,
+        "destZoneApplied": true,
+        "displayDeptName": "東京都区内",
+        "displayDestName": "東京都区内",
+        "adultFare": 9350
+      },
+      "note": "同一ゾーン発着で一旦近郊区間外に出て戻る（IN→OUT→IN、200km超で双方東京都区内適用・小岩公式境界12.8km適用 fareKm=545）"
+    },
+    {
+      "id": "p0-suburban-beats-same-city-zone",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "東京",
         "via": ["八王子", "高崎", "小山", "友部", "我孫子"],
         "dest": "錦糸町",
         "useShinkansen": false,
@@ -498,15 +525,17 @@
       },
       "expected": {
         "isOneWayTrip": true,
+        "isSuburbanOnly": true,
         "totalKm": 391.7,
-        "fareKm": 401,
-        "deptZoneApplied": true,
-        "destZoneApplied": true,
-        "displayDeptName": "東京都区内",
-        "displayDestName": "東京都区内",
-        "adultFare": 7260
+        "fareKm": 4.8,
+        "adultFare": 200,
+        "deptZoneApplied": false,
+        "destZoneApplied": false,
+        "displayDeptName": "東京",
+        "displayDestName": "錦糸町",
+        "appliedRuleIds": ["B-03"]
       },
-      "note": "同一ゾーン発着で一旦外に出て戻る（IN→OUT→IN、200km超で双方東京都区内適用）"
+      "note": "P0：東京近郊区間内大回り(391.7km)では同一東京都区内特例より先に第157条第2項の最短経路(4.8km・200円)が優先適用"
     },
     {
       "id": "active-local-under-10km",
@@ -641,9 +670,9 @@
       "note": "分割購入DP（東京〜名古屋 3分割で6380円 -> 6230円）"
     },
     {
-      "id": "xfail-art70-art69-double-deduction",
+      "id": "active-art70-art69-no-double-deduction",
       "ruleId": "B-01",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": { "dept": "千葉", "via": ["尾久"], "dest": "大宮", "useShinkansen": false },
       "expected": {
@@ -653,27 +682,30 @@
         "fareKm": 66.1,
         "eastKm": 66.1
       },
-      "note": "既知バグ再現：第70条(0.2km)と第69条日暮里〜赤羽(0.2km)の二重控除（現状fareKm=65.9）"
+      "note": "P0解消：第70条(0.2km)と第69条日暮里〜赤羽(0.2km)の二重控除解消（fareKm=66.1）"
     },
     {
-      "id": "xfail-art69-lost-in-city-zone",
+      "id": "active-art69-preserved-in-city-zone",
       "ruleId": "B-01",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": { "dept": "東京", "via": ["呉"], "dest": "広島", "useShinkansen": true },
       "expected": {
         "isOneWayTrip": true,
         "actualKm": 916.6,
-        "fareKm": 901.0,
+        "fareKm": 894.2,
+        "trunkKm": 894.2,
+        "localKm": 0,
         "article69Applied": true,
-        "destZoneApplied": true
+        "destZoneApplied": true,
+        "appliedRuleIds": ["B-01", "C-01"]
       },
-      "note": "既知バグ再現：広島市内適用時に三原〜海田市第69条短縮15.6kmが消失（現状fareKm=916.6）"
+      "note": "P1-A解消：広島市内適用時に三原〜海田市第69条短縮22.4km（87.0→64.6km）を保持しfareKm=894.2（Stage 3順適用 B-01 -> C-01）"
     },
     {
-      "id": "xfail-art69-missing-onuma-mori",
+      "id": "active-art69-onuma-mori",
       "ruleId": "B-01",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": { "dept": "函館", "via": ["渡島砂原"], "dest": "森（北海道）", "useShinkansen": false },
       "expected": {
@@ -681,63 +713,67 @@
         "article69Applied": true,
         "appliedCorridorIds": ["art69::onuma-mori"]
       },
-      "note": "既知欠落再現：旅規第69条(1) 大沼〜森（砂原支線迂回時は大沼公園経由に短縮）"
+      "note": "P1-A解消：旅規第69条(1) 大沼〜森（砂原支線迂回時は大沼公園経由に短縮）"
     },
     {
-      "id": "xfail-art69-missing-tokyo-soga",
+      "id": "active-art69-tokyo-soga",
       "ruleId": "B-01",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": { "dept": "東京", "via": ["千葉"], "dest": "蘇我", "useShinkansen": false },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true
       },
-      "note": "既知欠落再現：旅規第69条(5) 東京〜蘇我（総武・外房線と京葉線の特定区間）"
+      "note": "P1-A解消：旅規第69条(5) 東京〜蘇我（総武・外房線経由時は京葉線の特定区間として途中下車特例を適用）"
     },
     {
-      "id": "xfail-art69-missing-yamashina-omishiotsu",
+      "id": "active-art69-yamashina-omishiotsu",
       "ruleId": "B-01",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": { "dept": "京都", "via": ["山科", "米原"], "dest": "敦賀", "useShinkansen": false },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true
       },
-      "note": "既知欠落再現：旅規第69条(6) 山科〜近江塩津（米原経由時は湖西線経由の短いキロで計算）"
+      "note": "P1-A解消：旅規第69条(6) 山科〜近江塩津（米原経由時は湖西線経由の短いキロで計算）"
     },
     {
-      "id": "xfail-art69-missing-osaka-tennoji",
+      "id": "active-art69-osaka-tennoji",
       "ruleId": "B-01",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
-      "input": { "dept": "大阪", "via": ["西九条"], "dest": "天王寺", "useShinkansen": false },
+      "input": { "dept": "大垣", "via": ["大阪", "西九条"], "dest": "天王寺", "useShinkansen": false },
       "expected": {
         "isOneWayTrip": true,
-        "article69Applied": true
+        "actualKm": 157.4,
+        "totalKm": 157.1,
+        "fareKm": 157.1,
+        "article69Applied": true,
+        "appliedCorridorIds": ["art69::osaka-tennoji"]
       },
-      "note": "既知欠落再現：旅規第69条(7) 大阪〜天王寺（西九条・福島経由11.0kmを天満経由10.7kmで計算）"
+      "note": "P1-A解消：旅規第69条(7) 大阪〜天王寺（近郊区間外からの通し乗車で西九条経由11.0kmを天満経由10.7kmへ短縮）"
     },
     {
-      "id": "xfail-art70-missing-oji",
+      "id": "active-art70-oji-suburban",
       "ruleId": "B-02",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": { "dept": "川口", "via": ["王子", "新宿"], "dest": "三鷹", "useShinkansen": false },
       "expected": {
         "isOneWayTrip": true,
         "actualKm": 32.5,
-        "article70Applied": true,
         "totalKm": 26.7,
-        "fareKm": 26.7
+        "fareKm": 26.7,
+        "isSuburbanOnly": true
       },
-      "note": "既知欠落再現：RULE_70_STATION_NAMESに上中里・王子・東十条が欠落し第70条不発動（現状totalKm=32.5）"
+      "note": "P1-A解消：RULE_70_STATION_NAMESに上中里・王子・東十条追加により実経路第70条短縮5.8kmを反映しtotalKm=26.7（近郊区間最短置換後も26.7km）"
     },
     {
-      "id": "xfail-suburban-beats-yamanote-and-student",
+      "id": "active-suburban-beats-yamanote-and-student",
       "ruleId": "B-03",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": {
         "dept": "品川",
@@ -753,17 +789,18 @@
         "deptZoneApplied": false,
         "destZoneApplied": false,
         "fareKm": 10.4,
-        "adultFare": 210,
-        "studentFare": 210,
+        "adultFare": 260,
+        "studentFare": 260,
         "isStudentEligible": false,
-        "stopoverAllowed": false
+        "stopoverAllowed": false,
+        "appliedRuleIds": ["B-03"]
       },
-      "note": "既知バグ再現：東京近郊区間大回り時に東京山手線内が誤適用され最短10.4km(210円)でなく176.8km(3190円・学割誤適用)になる"
+      "note": "P0解消：東京近郊区間大回り時に最短10.4km(11-15km帯260円)へ置換し山手線内・学割を不適用とする"
     },
     {
-      "id": "xfail-suburban-west-densha-local",
+      "id": "active-suburban-west-densha-local",
       "ruleId": "D-04",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": { "dept": "奈良", "via": ["桜井"], "dest": "王寺", "useShinkansen": false },
       "expected": {
@@ -772,12 +809,12 @@
         "fareKm": 15.4,
         "adultFare": 320
       },
-      "note": "既知バグ再現：大阪近郊区間最短（大和路線15.4km）に対し桜井線Local判定が残りC表320円でなく幹線330円になる"
+      "note": "P0解消：大阪近郊区間最短（大和路線15.4km）で桜井線Local判定を破棄しC表320円を正しく適用"
     },
     {
-      "id": "xfail-suburban-local-conversion-missing",
+      "id": "active-suburban-local-conversion-missing",
       "ruleId": "B-03",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": { "dept": "高麗川", "dest": "丹荘", "useShinkansen": false },
       "expected": {
@@ -787,16 +824,16 @@
         "fareKm": 54,
         "adultFare": 1040
       },
-      "note": "既知バグ再現：東京近郊区間内の地方交通線（八高線48.8km）でdirectShortestKmに1.1倍換算キロが適用されず48.8km(910円)になる"
+      "note": "P0解消：東京近郊区間内の地方交通線（八高線48.8km）に1.1倍換算キロ54km・1040円を適用"
     },
     {
-      "id": "xfail-osaka-suburban-maibara-shinosaka-shinkansen",
+      "id": "active-osaka-suburban-maibara-shinosaka-shinkansen",
       "ruleId": "B-04",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": {
         "dept": "米原",
-        "via": ["柘植", "奈良", "京都"],
+        "via": ["柘植", "京都"],
         "dest": "新大阪",
         "useShinkansen": true,
         "searchMode": "oneway",
@@ -805,15 +842,16 @@
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
+        "fareKm": 106.7,
         "stopoverAllowed": false,
         "validityDays": 1
       },
-      "note": "既知バグ再現：旅規第156条第2号ロ上、東海道新幹線 米原〜新大阪は大阪近郊区間に含まれる（新大阪〜西明石のみ除外）"
+      "note": "P1-A解消：旅規第156条第2号ロ準拠、東海道新幹線 米原〜新大阪は大阪近郊区間に含まれる（京都〜新大阪新幹線利用でも途中下車不可・最短106.7km）"
     },
     {
-      "id": "xfail-cheapest-osaka-no-kyoto-shinosaka-bypass",
+      "id": "active-cheapest-osaka-no-kyoto-shinosaka-bypass",
       "ruleId": "F-03",
-      "status": "expected_fail",
+      "status": "active",
       "command": "cheapest",
       "input": {
         "dept": "京都",
@@ -826,12 +864,12 @@
       "expected": {
         "noPlanHasTagIncludes": "京都〜新大阪"
       },
-      "note": "既知バグ再現：大阪近郊区間内の東海道新幹線 京都〜新大阪で近郊区間解除できると誤提案される（新大阪〜新神戸のみ有効）"
+      "note": "P1-A解消：大阪近郊区間内の東海道新幹線 京都〜新大阪では近郊区間解除提案を行わない（新大阪〜西明石のみ除外）"
     },
     {
-      "id": "xfail-border-to-center-susenji",
+      "id": "active-border-to-center-susenji",
       "ruleId": "C-04",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": {
         "dept": "鹿児島中央",
@@ -842,16 +880,16 @@
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 363.2,
-        "destZoneApplied": true,
-        "displayDestName": "福岡市内",
-        "fareKm": 351.8
+        "destZoneApplied": false,
+        "displayDestName": "周船寺",
+        "fareKm": 371
       },
-      "note": "既知不整合再現：BORDER_TO_CENTER_KILOSにfukuoka::周船寺が欠落し、findLegが唐津・鳥栖迂回(約100km+)を返してfareKm=506へ膨張"
+      "note": "P1-A解消：公式旅規第86条第10号準拠で筑肥線(姪浜〜周船寺)を福岡市内から除外し、単駅周船寺着（地方交通線換算371km）として計算"
     },
     {
-      "id": "xfail-turnaround-nippori-ueno",
+      "id": "active-turnaround-nippori-ueno",
       "ruleId": "A-06",
-      "status": "expected_fail",
+      "status": "active",
       "command": "route",
       "input": {
         "dept": "大宮（埼玉県）",
@@ -863,9 +901,806 @@
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
-        "actualKm": 36.1
+        "actualKm": 44.6,
+        "totalKm": 40.2,
+        "fareKm": 38.7,
+        "isSuburbanOnly": true
       },
-      "note": "既知バグ再現：旅規第160条の6 日暮里〜上野折り返し特例（futureStops制約により新宿経由55.5kmへ大迂回し特例不発動）"
+      "note": "P1-B解消：旅規第160条の6 日暮里〜上野折り返し特例（futureStops制約解消により大宮→日暮里→上野→日暮里→松戸44.6km→特例控除後40.2km・近郊最短38.7kmで成立）"
+    },
+    {
+      "id": "p0-zone-strip-local-hiroshima-kabe",
+      "ruleId": "C-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "古市橋", "useShinkansen": true },
+      "expected": {
+        "isOneWayTrip": true,
+        "deptZoneApplied": true,
+        "destZoneApplied": true,
+        "displayDeptName": "東京都区内",
+        "displayDestName": "広島市内",
+        "fareKm": 894.2,
+        "trunkKm": 894.2,
+        "localKm": 0,
+        "centralKm": 552.6,
+        "westKm": 341.6,
+        "adultFare": 11880
+      },
+      "note": "P0境界テスト：広島市内適用時に着駅側ゾーン内の地方交通線（可部線4.8km）も幹地別キロから除外し、中心駅基準894.2km・localKm=0になる"
+    },
+    {
+      "id": "p0-suburban-shortest-applies-yamanote",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "東京",
+        "via": ["横浜", "八王子", "高崎", "小山"],
+        "dest": "黒磯",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "actualKm": 343.8,
+        "totalKm": 340.6,
+        "fareKm": 163.3,
+        "trunkKm": 163.3,
+        "localKm": 0,
+        "eastKm": 163.3,
+        "deptZoneApplied": true,
+        "destZoneApplied": false,
+        "displayDeptName": "東京山手線内",
+        "adultFare": 3190,
+        "isStudentEligible": true,
+        "stopoverAllowed": false
+      },
+      "note": "P0境界テスト：東京近郊区間大回り(343.8km)でも最短経路(163.3km)へ置換し、200km超の東京都区内ではなく100km超の東京山手線内(163.3km・3190円・地方交通線除外)を適用"
+    },
+    {
+      "id": "p0-suburban-detour-yamanote-border",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "上野",
+        "via": ["品川", "大宮"],
+        "dest": "高崎",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "actualKm": 123.1,
+        "fareKm": 105,
+        "trunkKm": 105,
+        "localKm": 0,
+        "eastKm": 105,
+        "deptZoneApplied": true,
+        "displayDeptName": "東京山手線内",
+        "adultFare": 2090
+      },
+      "note": "P0境界テスト：上野→品川→大宮→高崎の大回りでも最短経路(上野→高崎101.4km)上で東京山手線内を評価し東京基準105.0kmになる"
+    },
+    {
+      "id": "p0-art69-art70-no-double-nonsuburban",
+      "ruleId": "B-02",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "千葉",
+        "via": ["尾久"],
+        "dest": "新白河",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false,
+        "actualKm": 221.4,
+        "totalKm": 221.2,
+        "fareKm": 221.2,
+        "eastKm": 221.2,
+        "article69Applied": true,
+        "article70Applied": false
+      },
+      "note": "P0境界テスト：近郊区間外(千葉→尾久→新白河)で第69条日暮里〜赤羽適用後、第70条が同一0.2kmを二重控除しないこと"
+    },
+    {
+      "id": "p1a-a02-ueno-omiya-uguisudani",
+      "ruleId": "A-02",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "鶯谷",
+        "via": ["上野"],
+        "dest": "仙台",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "上野", "to": "仙台" }]
+      },
+      "expected": {
+        "isOneWayTrip": false
+      },
+      "note": "P1-A：ueno-omiyaコリドーへ鶯谷・上中里・王子・東十条追加により鶯谷〜上野(在来)＋上野〜大宮(新幹線)の同一線折り返し重複を検知"
+    },
+    {
+      "id": "p1a-art69-not-shinosaka-amagasaki",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "岐阜",
+        "via": ["新大阪", "放出"],
+        "dest": "尼崎",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "article69Applied": false
+      },
+      "note": "P1-A非該当：第69条対象外の誤登録(新大阪〜尼崎)削除により東西線・おおさか東線迂回で第69条不適用"
+    },
+    {
+      "id": "p1a-art69-not-kashii-hakata",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "新下関",
+        "via": ["小倉", "香椎", "長者原"],
+        "dest": "博多",
+        "useShinkansen": true,
+        "searchMode": "oneway",
+        "shinkansenSegments": [{ "from": "新下関", "to": "小倉" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "article69Applied": false
+      },
+      "note": "P1-A非該当：第69条対象外の誤登録(香椎〜博多)削除により香椎線・篠栗線迂回で第69条不適用"
+    },
+    {
+      "id": "p1a-art69-tokyo-soga-keiyo-no-match",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "via": ["新木場"], "dest": "蘇我", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "article69Applied": false,
+        "fareKm": 43
+      },
+      "note": "P1-A境界：東京〜蘇我は京葉線経由時は最短側のため第69条迂回フラグは立たず43.0km"
+    },
+    {
+      "id": "p1a-suburban-tokyo-matsumoto-nagano-outside",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "松本", "dest": "長野", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false
+      },
+      "note": "P1-A：shinonoi-lineを塩尻〜松本に限定したことで松本〜長野は東京近郊区間外となる"
+    },
+    {
+      "id": "p1a-suburban-tokyo-shiojiri-matsumoto-inside",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "塩尻", "dest": "松本", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "東京近郊区間"
+      },
+      "note": "P1-A境界：篠ノ井線 塩尻〜松本間は引き続き東京近郊区間内"
+    },
+    {
+      "id": "p1a-suburban-osaka-kyoto-sonobe-inside",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "京都", "dest": "園部", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "大阪近郊区間"
+      },
+      "note": "P1-A：大阪近郊区間に山陰本線(京都〜園部)を追加"
+    },
+    {
+      "id": "p1a-suburban-osaka-akou-outside",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "播州赤穂", "dest": "東岡山", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false
+      },
+      "note": "P1-A境界：赤穂線を相生〜播州赤穂間に限定したため播州赤穂〜東岡山は大阪近郊区間外"
+    },
+    {
+      "id": "p1a-suburban-osaka-kansai-outside",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "柘植", "dest": "亀山", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false
+      },
+      "note": "P1-A境界：関西本線を柘植〜JR難波間に限定したため柘植〜亀山は大阪近郊区間外"
+    },
+    {
+      "id": "p1a-suburban-osaka-shinosaka-shinkobe-bypass",
+      "ruleId": "B-04",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "京都",
+        "via": ["新大阪", "西明石"],
+        "dest": "姫路",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "新大阪", "to": "西明石" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false,
+        "stopoverAllowed": true
+      },
+      "note": "P1-A：山陽新幹線 新大阪〜西明石間を含むため大阪近郊区間が解除され途中下車可"
+    },
+    {
+      "id": "p1a-suburban-osaka-kyoto-shinosaka-himeji",
+      "ruleId": "B-04",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "京都",
+        "via": ["新大阪"],
+        "dest": "姫路",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "京都", "to": "新大阪" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "stopoverAllowed": false,
+        "validityDays": 1
+      },
+      "note": "P1-A：東海道新幹線 京都〜新大阪は大阪近郊区間に含まれるため特例非解除・当日限り・途中下車不可"
+    },
+    {
+      "id": "p1a-suburban-osaka-nishiakashi-aioi-shinkansen",
+      "ruleId": "B-04",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "大阪",
+        "via": ["西明石"],
+        "dest": "相生",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "西明石", "to": "相生" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "stopoverAllowed": false,
+        "validityDays": 1
+      },
+      "note": "P1-A：山陽新幹線 西明石〜相生は大阪近郊区間に含まれるため100km超でも特例非解除・当日限り・途中下車不可"
+    },
+    {
+      "id": "p1a-c04-tokyo-shinkobe-official",
+      "ruleId": "C-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "新神戸", "useShinkansen": true },
+      "expected": {
+        "isOneWayTrip": true,
+        "deptZoneApplied": true,
+        "destZoneApplied": true,
+        "displayDeptName": "東京都区内",
+        "displayDestName": "神戸市内",
+        "fareKm": 589.5,
+        "centralKm": 552.6,
+        "westKm": 36.9,
+        "adultFare": 9460
+      },
+      "note": "P1-A：kobe::shin-kobeを0kmへ是正し東京〜新神戸が公式589.5km(9460円)になる"
+    },
+    {
+      "id": "p1a-local-kesennuma-kogota-toyosato",
+      "ruleId": "D-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "小牛田", "dest": "陸前豊里", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "localKm": 23.1,
+        "trunkKm": 0,
+        "fareKm": 26,
+        "adultFare": 530
+      },
+      "note": "P1-A：LOCAL_LINE_IDSへkesennuma-line追加により石巻線12.8km+気仙沼線10.3km=23.1kmを地方1.1倍換算(26km・530円)"
+    },
+    {
+      "id": "p1a-west-densha-sakurai-under-10km",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "奈良", "dest": "天理", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "fareKm": 9.6,
+        "adultFare": 190
+      },
+      "note": "P1-A：JR西日本電車特定区間内の地方交通線単独(桜井線9.6km)でも1.1倍せずC表(190円)を適用"
+    },
+    {
+      "id": "p1a-west-densha-wakayama-oji-takada",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "王寺", "dest": "高田（奈良県）", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "fareKm": 11.5,
+        "adultFare": 230
+      },
+      "note": "P1-A：JR西日本電車特定区間内の和歌山線(王寺〜高田11.5km)でも1.1倍せずC表11-15km帯(230円)を適用"
+    },
+    {
+      "id": "p1a-west-densha-oji-sakurai",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "王寺", "dest": "桜井（奈良県）", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "fareKm": 21.2,
+        "adultFare": 410
+      },
+      "note": "P1-A：JR西日本電車特定区間内の和歌山線11.5km＋桜井線9.7km=21.2kmで1.1倍せずC表21-25km帯(410円)を適用"
+    },
+    {
+      "id": "p1a-art69-osaka-tennoji-suburban",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "大阪", "via": ["西九条"], "dest": "天王寺", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "actualKm": 11,
+        "totalKm": 10.7,
+        "fareKm": 10.7
+      },
+      "note": "P1-A：大阪→西九条→天王寺(11.0km)は大阪近郊区間最短により天満経由10.7kmへ置換される"
+    },
+    {
+      "id": "p1a-art70-oji-nonsuburban",
+      "ruleId": "B-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "高久", "via": ["王子", "新宿"], "dest": "長野", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false,
+        "actualKm": 458,
+        "totalKm": 452.2,
+        "fareKm": 452.2,
+        "article70Applied": true,
+        "article70ShortenKm": 5.8
+      },
+      "note": "P1-A：近郊区間外(高久→王子→新宿→長野)でRULE_70_STATION_NAMES王子追加により第70条短縮5.8kmをStage3 Step4で適用"
+    },
+    {
+      "id": "p1b-a05-bypass-nishi-kokura",
+      "ruleId": "A-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "博多",
+        "via": ["小倉（福岡県）"],
+        "dest": "大分",
+        "useShinkansen": true,
+        "searchMode": "oneway",
+        "shinkansenSegments": [{ "from": "博多", "to": "小倉（福岡県）" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "actualKm": 171.2,
+        "totalKm": 170.4,
+        "fareKm": 170.4,
+        "appliedRuleIds": ["A-05"]
+      },
+      "note": "P1-B：基準規程第43条の2準拠、山陽新幹線博多〜小倉通過乗継で在来線西小倉〜小倉0.8kmのみ除外（新幹線別線維持）"
+    },
+    {
+      "id": "p1b-a05-bypass-yoshizuka",
+      "ruleId": "A-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "小倉（福岡県）",
+        "via": ["博多"],
+        "dest": "直方",
+        "useShinkansen": true,
+        "searchMode": "oneway",
+        "shinkansenSegments": [{ "from": "小倉（福岡県）", "to": "博多" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "actualKm": 85.7,
+        "totalKm": 83.9,
+        "fareKm": 83.9,
+        "marsString": "新幹線・博多・篠栗線・筑豊",
+        "appliedRuleIds": ["A-05"]
+      },
+      "note": "P1-B：基準規程第43条の2準拠、山陽新幹線小倉〜博多通過乗継で在来線吉塚〜博多1.8km除外＆マルス経由から鹿児島線省略"
+    },
+    {
+      "id": "p1b-a06-turnaround-nippori-ueno-lr-order",
+      "ruleId": "A-06",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "大宮（埼玉県）",
+        "via": ["日暮里", "上野"],
+        "dest": "松戸",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "actualKm": 44.6,
+        "totalKm": 40.2,
+        "fareKm": 38.7,
+        "isSuburbanOnly": true
+      },
+      "note": "P1-B：旅規第160条の6 日暮里〜上野折り返し特例（L,R順 via [日暮里, 上野] でも大迂回せず44.6km→特例控除後40.2km・近郊区間最短38.7km）"
+    },
+    {
+      "id": "p1b-a06-turnaround-senzaki-rule-id",
+      "ruleId": "A-06",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "東萩",
+        "via": ["仙崎"],
+        "dest": "厚狭",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "actualKm": 79.1,
+        "totalKm": 74.7,
+        "fareKm": 80,
+        "adultFare": 1340,
+        "appliedRuleIds": ["A-06"]
+      },
+      "note": "P1-B：旅規第160条の6 長門市〜仙崎折り返し特例でappliedRules.ruleIdがA-05ではなくA-06として記録されること"
+    },
+    {
+      "id": "p1b-a06-hakata-oita-rule-id",
+      "ruleId": "A-06",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "博多",
+        "via": ["小倉（福岡県）"],
+        "dest": "大分",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "totalKm": 198.5,
+        "appliedRuleIds": ["A-06"]
+      },
+      "note": "P1-B：特定列車折り返し特例（西小倉〜小倉）適用時にappliedRules.ruleIdがA-06となること"
+    },
+    {
+      "id": "p1b-e02-stopover-blocked-in-turnaround",
+      "ruleId": "E-02",
+      "status": "active",
+      "command": "cheapest",
+      "input": {
+        "dept": "東京",
+        "visits": ["名古屋"],
+        "dest": "多治見",
+        "returnToStart": false,
+        "preferStopover": true,
+        "useShinkansen": true
+      },
+      "expected": {
+        "topPlanTicketCount": 2
+      },
+      "note": "P1-B：旅規第160条の4（金山〜名古屋）の折り返し先駅名古屋を途中下車希望地に指定時、通し1枚(6600円)を途中下車不可として除外し2枚構成を選定"
+    },
+    {
+      "id": "p1b-a08-akita-shinkansen-local-and-mars",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "盛岡",
+        "dest": "秋田",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "盛岡", "to": "秋田" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 127.3,
+        "trunkKm": 51.7,
+        "localKm": 75.6,
+        "fareKm": 135,
+        "adultFare": 2420,
+        "eastKm": 127.3,
+        "marsString": "田沢湖線・奥羽"
+      },
+      "note": "P1-B：秋田新幹線 盛岡〜大曲(75.6km)を地方交通線・田沢湖線、大曲〜秋田(51.7km)を幹線・奥羽として計算＆経由印字（135km帯2420円）"
+    },
+    {
+      "id": "p1b-a08-tokyo-akita-mars-and-local",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "東京",
+        "dest": "秋田",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "東京", "to": "秋田" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "trunkKm": 587,
+        "localKm": 75.6,
+        "fareKm": 671,
+        "marsString": "新幹線・盛岡・田沢湖線・奥羽"
+      },
+      "note": "P1-B：東京〜秋田（東北＋秋田新幹線直通）で盛岡〜大曲75.6km地方換算＆マルス表記「新幹線・盛岡・田沢湖線・奥羽」"
+    },
+    {
+      "id": "p1b-a08-akita-morioka-tazawako-only",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "盛岡",
+        "dest": "田沢湖",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "盛岡", "to": "田沢湖" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "trunkKm": 0,
+        "localKm": 40.1,
+        "fareKm": 45,
+        "adultFare": 810,
+        "marsString": "田沢湖線"
+      },
+      "note": "P1-B：秋田新幹線 盛岡〜田沢湖は田沢湖線地方交通線(40.1km→45km換算810円)・マルス「田沢湖線」"
+    },
+    {
+      "id": "p1b-a08-akita-omagari-ou-only",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "大曲（秋田県）",
+        "dest": "秋田",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "大曲（秋田県）", "to": "秋田" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "trunkKm": 51.7,
+        "localKm": 0,
+        "fareKm": 51.7,
+        "adultFare": 1040,
+        "marsString": "奥羽"
+      },
+      "note": "P1-B：秋田新幹線 大曲〜秋田は奥羽本線幹線(51.7km・1040円)・マルス「奥羽」"
+    },
+    {
+      "id": "p1b-a08-yamagata-sendai-suburban-and-mars",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "福島（福島県）",
+        "dest": "山形",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "福島（福島県）", "to": "山形" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "仙台近郊区間",
+        "stopoverAllowed": false,
+        "validityDays": 1,
+        "trunkKm": 87.1,
+        "localKm": 0,
+        "fareKm": 87.1,
+        "marsString": "奥羽"
+      },
+      "note": "P1-B：山形新幹線 福島〜山形は在来線(奥羽本線)扱いのため仙台近郊区間完結＆マルス「奥羽」"
+    },
+    {
+      "id": "p1b-a08-sendai-yamagata-via-fukushima-shortest",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "仙台",
+        "via": ["福島（福島県）"],
+        "dest": "山形",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "福島（福島県）", "to": "山形" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "仙台近郊区間",
+        "actualKm": 166.1,
+        "fareKm": 69,
+        "adultFare": 1230
+      },
+      "note": "P1-B：仙台→福島(東北本線)→山形(山形新幹線)も仙台近郊区間完結となり仙山線最短62.8km(地方換算69km・1230円)へ置換"
+    },
+    {
+      "id": "p1b-a08-tokyo-yamagata-mars",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "東京",
+        "dest": "山形",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "東京", "to": "山形" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false,
+        "trunkKm": 359.9,
+        "localKm": 0,
+        "marsString": "新幹線・(北)福島・奥羽"
+      },
+      "note": "P1-B：東京〜山形（東北＋山形新幹線直通）でマルス表記「新幹線・(北)福島・奥羽」（同名駅福島はE-06ルールで(北)福島）"
+    },
+    {
+      "id": "p1b-a08-yamagata-conv-overlap",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "福島（福島県）",
+        "via": ["米沢"],
+        "dest": "福島（福島県）",
+        "useShinkansen": true,
+        "searchMode": "shortest",
+        "shinkansenSegments": [{ "from": "福島（福島県）", "to": "米沢" }]
+      },
+      "expected": {
+        "isOneWayTrip": false
+      },
+      "note": "P1-B：山形新幹線と奥羽本線の同一区間往復は物理同一線路重複（isOneWayTrip: false）"
+    },
+    {
+      "id": "p1b-a08-akita-conv-overlap",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "盛岡",
+        "via": ["大曲（秋田県）"],
+        "dest": "盛岡",
+        "useShinkansen": true,
+        "searchMode": "shortest",
+        "shinkansenSegments": [{ "from": "盛岡", "to": "大曲（秋田県）" }]
+      },
+      "expected": {
+        "isOneWayTrip": false
+      },
+      "note": "P1-B：秋田新幹線と田沢湖線の同一区間往復は物理同一線路重複（isOneWayTrip: false）"
+    },
+    {
+      "id": "p1b-a03-nagoya-maibara-minoakasaka",
+      "ruleId": "A-03",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "名古屋",
+        "via": ["米原"],
+        "dest": "美濃赤坂",
+        "useShinkansen": true,
+        "searchMode": "oneway",
+        "shinkansenSegments": [{ "from": "名古屋", "to": "米原" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "marsString": "新幹線・米原・東海道"
+      },
+      "note": "P1-B：名古屋〜米原条件付別線の大垣で美濃赤坂線接続時（cLinesからtokai-minoakasaka整理後）に別線接続成立"
+    },
+    {
+      "id": "p1b-a02-nishikyushu-nagayo-separate",
+      "ruleId": "A-02",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "諫早",
+        "via": ["長崎"],
+        "dest": "長与",
+        "useShinkansen": true,
+        "searchMode": "oneway",
+        "shinkansenSegments": [{ "from": "諫早", "to": "長崎" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "actualKm": 31,
+        "totalKm": 27.8,
+        "fareKm": 27.8,
+        "marsString": "新幹線・長崎・長崎線"
+      },
+      "note": "P1-B：西九州新幹線(諫早〜長崎)と長崎本線長与支線は公式第16条の2上別線扱いであり、浦上〜長崎分岐特例と併用成立"
+    },
+    {
+      "id": "p1b-a08-akita-kakunodate-fare-diff",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "盛岡",
+        "dest": "角館",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "盛岡", "to": "角館" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "trunkKm": 0,
+        "localKm": 58.8,
+        "fareKm": 65,
+        "adultFare": 1230,
+        "marsString": "田沢湖線"
+      },
+      "note": "P1-B：秋田新幹線 盛岡〜角館(58.8km)で田沢湖線地方交通線1.1倍換算(65km)適用により幹線60km帯1040円→65km帯1230円へ正確に昇格"
+    },
+    {
+      "id": "p1b-a08-akita-omagari-akita-conv-overlap",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "大曲（秋田県）",
+        "via": ["秋田"],
+        "dest": "大曲（秋田県）",
+        "useShinkansen": true,
+        "searchMode": "shortest",
+        "shinkansenSegments": [{ "from": "大曲（秋田県）", "to": "秋田" }]
+      },
+      "expected": {
+        "isOneWayTrip": false
+      },
+      "note": "P1-B：秋田新幹線(大曲〜秋田)と奥羽本線の往復は中間共通駅ゼロでも物理同一線路重複(isOneWayTrip: false)"
     }
   ]
 }
