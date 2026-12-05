@@ -103,12 +103,12 @@
 <li>落下予測の影（ゴースト）、7-bag公平乱数、ロックディレイ（遊び時間）、ホールド＆NEXT表示、SRS壁キック、T-Spin判定を完全攻略！</li>
 </ul>
 <h2 class="sub-heading-2">【全12回の学習ロードマップ】</h2>
-<div class="table-responsive"><table class="curriculum-table"><thead><tr><th>部</th><th>回</th><th>テーマ</th><th>身につくこと・ゴール</th><th>完全実行ファイル</th></tr></thead><tbody><tr><td><strong>第1部<br/>基本<br/>完成</strong></td><td>第1回</td><td>tkinterとお絵かき</td><td>ウィンドウ作成、Canvas、単色ブロック描画、画面座標</td><td><code>lesson1_canvas.py</code></td></tr><tr><td></td><td>第2回</td><td>マス目とミノの定義</td><td>四角形から10×20方眼紙へ！盤面リスト・ミノ7種・完成コード</td><td><code>lesson2_grid_blocks.py</code></td></tr><tr><td></td><td>第3回</td><td>移動・落下・ループ</td><td>root.after()自動落下、←/→移動、↓ソフト、↑ハード</td><td><code>lesson3_movement.py</code></td></tr><tr><td></td><td>第4回</td><td>当たり判定 can_place</td><td>壁・床・ブロックとの衝突判定（動かす前のお試し一歩）</td><td><code>lesson4_collision.py</code></td></tr><tr><td></td><td>第5回</td><td>回転の仕組み（数学）</td><td>転置と反転の2ステップ魔法、A/Dキー回転、めり込み防止</td><td><code>lesson5_rotation.py</code></td></tr><tr><td></td><td>第6回</td><td>★基本落ちものパズル完成！</td><td>盤面固定、ライン消去、ゲームオーバー【ここで完全遊べる！】</td><td><code>lesson6_basic_tetris.py</code></td></tr><tr><td><strong>第2部<br/>プロ<br/>進化</strong></td><td>第7回</td><td>ゴーストブロック（影）</td><td>落下予想位置をグレーの影でリアルタイム表示！</td><td><code>lesson7_ghost.py</code></td></tr><tr><td></td><td>第8回</td><td>7-bagシステム</td><td>7種類が袋から均等に出る「7種1巡」の公平な仕組み</td><td><code>lesson8_bag.py</code></td></tr><tr><td></td><td>第9回</td><td>ロックディレイ</td><td>底に着いても約0.5秒間操作できる遊び時間</td><td><code>lesson9_lock_delay.py</code></td></tr><tr><td></td><td>第10回</td><td>ホールド＆NEXT表示</td><td>Spaceキーでキープ・交換（1手1回制限）、NEXT枠表示</td><td><code>lesson10_hold_next.py</code></td></tr><tr><td></td><td>第11回</td><td>SRS回転「壁キック」</td><td>狭い隙間や壁際でもスッと回る壁キックテーブル</td><td><code>lesson11_srs.py</code></td></tr><tr><td></td><td>第12回</td><td>T-Spin判定＆究極完成</td><td>3コーナー判定によるTスピン演出、究極完全版</td><td><code>lesson12_complete.py</code></td></tr></tbody></table></div>
+<div class="table-responsive"><table class="curriculum-table"><thead><tr><th>部</th><th>回</th><th>テーマ</th><th>身につくこと・ゴール</th><th>完全実行ファイル</th></tr></thead><tbody><tr><td><strong>第1部<br/>基本<br/>完成</strong></td><td>第1回</td><td>tkinterとお絵かき</td><td>ウィンドウ作成、Canvas、単色ブロック描画、画面座標</td><td><code>lesson1_canvas.py</code></td></tr><tr><td></td><td>第2回</td><td>マス目とミノの定義</td><td>四角形から10×20方眼紙へ！盤面リスト・ミノ7種・完成コード</td><td><code>lesson2_grid_blocks.py</code></td></tr><tr><td></td><td>第3回</td><td>移動・落下・ループ</td><td>root.after()自動落下、A/D移動、Sソフト、W移動</td><td><code>lesson3_movement.py</code></td></tr><tr><td></td><td>第4回</td><td>当たり判定 can_place</td><td>壁・床・ブロックとの衝突判定（offset_x, offset_y）</td><td><code>lesson4_collision.py</code></td></tr><tr><td></td><td>第5回</td><td>回転の仕組み（forループ）</td><td>2重forループでの90度回転、Q/Eキー回転、めり込み防止</td><td><code>lesson5_rotation.py</code></td></tr><tr><td></td><td>第6回</td><td>★基本落ちものパズル完成！</td><td>盤面固定、ライン消去（forループ）、ゲームオーバー【ここで完全遊べる！】</td><td><code>lesson6_basic_tetris.py</code></td></tr><tr><td><strong>第2部<br/>プロ<br/>進化</strong></td><td>第7回</td><td>ゴーストブロック（影）</td><td>落下予想位置をグレーの影でリアルタイム表示！</td><td><code>lesson7_ghost.py</code></td></tr><tr><td></td><td>第8回</td><td>7-bagシステム</td><td>7種類が袋から均等に出る「7種1巡」の公平な仕組み</td><td><code>lesson8_bag.py</code></td></tr><tr><td></td><td>第9回</td><td>ロックディレイ</td><td>底に着いても約0.5秒間操作できる遊び時間</td><td><code>lesson9_lock_delay.py</code></td></tr><tr><td></td><td>第10回</td><td>ホールド＆NEXT表示</td><td>Spaceキーでキープ・交換（1手1回制限）、NEXT枠表示</td><td><code>lesson10_hold_next.py</code></td></tr><tr><td></td><td>第11回</td><td>SRS回転「壁キック」</td><td>狭い隙間や壁際でもスッと回る壁キックテーブル</td><td><code>lesson11_srs.py</code></td></tr><tr><td></td><td>第12回</td><td>T-Spin判定＆究極完成</td><td>3コーナー判定によるTスピン演出、究極完全版</td><td><code>lesson12_complete.py</code></td></tr></tbody></table></div>
 
 <div class="callout callout-keys">
   <div class="callout-header"><span class="callout-icon">🎮</span><span class="callout-tag">落ちものパズル標準 統一操作キー一覧</span></div>
   <div class="keys-grid">
-    <div class="key-item"><kbd class="key-badge">← / →</kbd><span class="key-desc">左右移動</span></div><div class="key-item"><kbd class="key-badge">↓</kbd><span class="key-desc">ソフトドロップ（下に1マス進む）</span></div><div class="key-item"><kbd class="key-badge">↑</kbd><span class="key-desc">ハードドロップ（一瞬で底まで急降下して即固定！）</span></div><div class="key-item"><kbd class="key-badge">A</kbd><span class="key-desc">左回転（反時計回り）</span></div><div class="key-item"><kbd class="key-badge">D</kbd><span class="key-desc">右回転（時計回り）</span></div><div class="key-item"><kbd class="key-badge">Space</kbd><span class="key-desc">ホールド（手持ちを一時キープ・交換、第10回〜）</span></div><div class="key-item"><kbd class="key-badge">P</kbd><span class="key-desc">ポーズ（一時停止）</span></div><div class="key-item"><kbd class="key-badge">R</kbd><span class="key-desc">リスタート（やり直し）</span></div>
+    <div class="key-item"><kbd class="key-badge">A / D</kbd><span class="key-desc">左右移動</span></div><div class="key-item"><kbd class="key-badge">S</kbd><span class="key-desc">ソフトドロップ（下に1マス進む）</span></div><div class="key-item"><kbd class="key-badge">W</kbd><span class="key-desc">上移動（第4〜5回） / ハードドロップ（第6回〜）</span></div><div class="key-item"><kbd class="key-badge">Q</kbd><span class="key-desc">左回転（反時計回り）</span></div><div class="key-item"><kbd class="key-badge">E</kbd><span class="key-desc">右回転（時計回り）</span></div><div class="key-item"><kbd class="key-badge">Space</kbd><span class="key-desc">ホールド（手持ちを一時キープ・交換、第10回〜）</span></div><div class="key-item"><kbd class="key-badge">R</kbd><span class="key-desc">リスタート（やり直し、第6回〜）</span></div>
   </div>
 </div>
 
@@ -1354,12 +1354,12 @@ root.mainloop()</code></pre>
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">def can_place(shape, offset_x, offset_y):
-    for r in range(len(shape)):
-        for c in range(len(shape[r])):
-            if shape[r][c] == 1:
-                fx = offset_x + c # 盤面のX = ミノのX + c
-                fy = offset_y + r # 盤面のY = ミノのY + r
+  <pre class="line-numbers"><code class="language-python">def can_place(offset_x, offset_y):
+    for r in range(len(current_shape)):
+        for c in range(len(current_shape[r])):
+            if current_shape[r][c] == 1:
+                fx = x + c + offset_x  # 盤面のX = 今のX + c + 移動量
+                fy = y + r + offset_y  # 盤面のY = 今のY + r + 移動量
 
                 # ① 左右の壁チェック
                 if fx &lt; 0 or fx &gt;= COLUMNS:
@@ -1368,9 +1368,9 @@ root.mainloop()</code></pre>
                 if fy &gt;= ROWS:
                     return False
                 # ③ すでに置かれたブロックチェック
-                if fy &gt;= 0 and field[fy][fx] is not None:
+                if fy &gt;= 0 and field[fy][fx] != None:
                     return False
-    return True # 全ブロック安全なら置ける！</code></pre>
+    return True  # 全ブロック安全なら置ける！</code></pre>
 </div>
 
 <div class="callout callout-point"><div class="callout-header"><span class="callout-icon">💡</span><span class="callout-tag">短絡評価で IndexError を防ぐ知恵</span></div><div class="callout-body"><br>先に <code>fx < 0 or fx >= COLUMNS</code> で弾いているため、<code>field[fy][fx]</code> に範囲外の数字が入ってクラッシュすることが絶対にありません！</div></div>
@@ -1381,10 +1381,9 @@ root.mainloop()</code></pre>
   <div class="callout-header"><span class="callout-icon">💡</span><span class="callout-tag">第3回完成形からの変更・追加ポイント</span></div>
   <div class="callout-body">
     <ul class="diff-list">
-      <li><span class="diff-badge add">追加</span> <code>field</code>：当たり判定テスト用の障害物ブロック（赤色4マス）を配置</li>
-      <li><span class="diff-badge add">追加</span> <code>can_place(shape, tx, ty)</code>：壁・床・置かれたブロックと衝突しないか事前に試す当たり判定関数</li>
-      <li><span class="diff-badge mod">変更</span> <code>auto_drop()</code>：<code>can_place</code> で下方向の安全を確認してから落下</li>
-      <li><span class="diff-badge mod">変更</span> <code>on_key(e)</code>：←/→/↓/↑ の全移動操作を <code>can_place</code> で安全ガード</li>
+      <li><span class="diff-badge add">追加</span> <code>field</code>：当たり判定テスト用の障害物ブロック（<code>&quot;red&quot;</code>）を配置</li>
+      <li><span class="diff-badge add">追加</span> <code>can_place(offset_x, offset_y)</code>：今の位置から少しずらした先が安全か試す当たり判定関数</li>
+      <li><span class="diff-badge mod">変更</span> <code>on_key(e)</code>：A/D/S/W の全移動操作を <code>can_place</code> で安全ガード</li>
     </ul>
   </div>
 </div>
@@ -1396,110 +1395,108 @@ root.mainloop()</code></pre>
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">import tkinter as tk
-import random
-
-root = tk.Tk()
-root.title(&quot;第4回：当たり判定 can_place()&quot;)
+  <pre class="line-numbers"><code class="language-python">from tkinter import *
 
 CELL_SIZE = 20
-COLUMNS, ROWS = 10, 20
-CANVAS_WIDTH = CELL_SIZE * COLUMNS
-CANVAS_HEIGHT = CELL_SIZE * ROWS
+ROWS = 20
+COLUMNS = 10
+WIDTH = COLUMNS * CELL_SIZE
+HEIGHT = ROWS * CELL_SIZE
 
-canvas = tk.Canvas(root, width=CANVAS_WIDTH, height=CANVAS_HEIGHT, bg=&quot;#12121c&quot;)
+field = []
+for i in range(ROWS):
+    field.append([None] * COLUMNS)
+
+# ★【今回追加】実験用の障害物ブロック（赤色）をあらかじめ配置！
+field[0][8] = &quot;red&quot;
+field[13][7] = &quot;red&quot;
+
+root = Tk()
+root.title(&quot;第4回：当たり判定 can_place()&quot;)
+
+canvas = Canvas(root, width=WIDTH, height=HEIGHT)
 canvas.pack()
 
-# 盤面リスト
-field = [[None for _ in range(COLUMNS)] for _ in range(ROWS)]
-# ★【今回追加】実験用の障害物ブロック（赤色）をあらかじめ配置！
-field[19][3] = field[19][4] = field[19][5] = field[18][4] = &quot;#ff6b6b&quot;
-
-# 7種類のミノと色（第2回から完全継承！）
 SHAPES = {
     &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
-    &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
-    &quot;O&quot;: [[1, 1], [1, 1]],
+    &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
     &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
     &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
-    &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
-    &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]]
+    &quot;O&quot;: [[1, 1], [1, 1]],
+    &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
 }
 COLORS = {
-    &quot;I&quot;: &quot;#00d2d3&quot;, &quot;O&quot;: &quot;#feca57&quot;, &quot;T&quot;: &quot;#a55eea&quot;,
-    &quot;S&quot;: &quot;#1dd1a1&quot;, &quot;Z&quot;: &quot;#ff6b6b&quot;, &quot;J&quot;: &quot;#54a0ff&quot;, &quot;L&quot;: &quot;#ff9f43&quot;
+    &quot;T&quot;: &quot;purple&quot;, &quot;S&quot;: &quot;green&quot;, &quot;Z&quot;: &quot;red&quot;,
+    &quot;J&quot;: &quot;blue&quot;, &quot;L&quot;: &quot;orange&quot;, &quot;O&quot;: &quot;yellow&quot;, &quot;I&quot;: &quot;cyan&quot;,
 }
 
-current_type = &quot;T&quot;
-current_shape = SHAPES[current_type]
-current_x, current_y = 3, 0
+mino = &quot;I&quot;
+current_shape = SHAPES[mino]
+x = 3
+y = 5
 
-def can_place(shape, tx, ty):  # ★【今回追加】超重要：動かす前のお試し安全確認！
-    for r in range(len(shape)):
-        for c in range(len(shape[r])):
-            if shape[r][c]:
-                x, y = tx + c, ty + r
-                if x &lt; 0 or x &gt;= COLUMNS or y &gt;= ROWS:
-                    return False  # ★左右の壁・床アウト！
-                if y &gt;= 0 and field[y][x]:
-                    return False  # ★既設ブロック衝突！
-    return True  # ★すべてクリアなら安全！
+def can_place(offset_x, offset_y):  # ★【今回追加】動かす前のお試し安全確認！
+    for r in range(len(current_shape)):
+        for c in range(len(current_shape[r])):
+            if current_shape[r][c] == 1:
+                fx = x + c + offset_x
+                fy = y + r + offset_y
+                if fx &lt; 0 or fx &gt;= COLUMNS:
+                    return False
+                elif fy &gt;= ROWS:
+                    return False
+                elif fy &gt;= 0 and field[fy][fx] != None:
+                    return False
+    return True
 
 def draw():
     canvas.delete(&quot;all&quot;)
-    for x in range(0, CANVAS_WIDTH, CELL_SIZE):
-        canvas.create_line(x, 0, x, CANVAS_HEIGHT, fill=&quot;#232334&quot;)
-    for y in range(0, CANVAS_HEIGHT, CELL_SIZE):
-        canvas.create_line(0, y, CANVAS_WIDTH, y, fill=&quot;#232334&quot;)
 
-    # 障害物ブロック（赤）を描画
-    for y in range(ROWS):
-        for x in range(COLUMNS):
-            if field[y][x]:
-                px = x * CELL_SIZE
-                py = y * CELL_SIZE
-                canvas.create_rectangle(
-                    px, py, px + CELL_SIZE, py + CELL_SIZE,
-                    fill=field[y][x], outline=&quot;#232334&quot;
-                )
+    # グリッド線
+    for i in range(COLUMNS + 1):
+        canvas.create_line(CELL_SIZE * i, 0, CELL_SIZE * i, HEIGHT, fill=&quot;black&quot;, width=2)
+    for i in range(ROWS + 1):
+        canvas.create_line(0, CELL_SIZE * i, WIDTH, CELL_SIZE * i, fill=&quot;black&quot;, width=2)
 
+    # 操作中のミノ
     for r in range(len(current_shape)):
         for c in range(len(current_shape[r])):
-            if current_shape[r][c]:
-                px = (current_x + c) * CELL_SIZE
-                py = (current_y + r) * CELL_SIZE
+            if current_shape[r][c] == 1:
                 canvas.create_rectangle(
-                    px, py, px + CELL_SIZE, py + CELL_SIZE,
-                    fill=COLORS[current_type], outline=&quot;#232334&quot;
+                    (c + x) * CELL_SIZE, (r + y) * CELL_SIZE,
+                    (c + x + 1) * CELL_SIZE, (r + y + 1) * CELL_SIZE,
+                    fill=COLORS[mino]
                 )
 
-    canvas.create_text(CANVAS_WIDTH // 2, 20, text=&quot;赤ブロックや壁に当たるとピタッと止まるよ！&quot;, fill=&quot;#ffffff&quot;, font=(&quot;Arial&quot;, 8))
-
-def auto_drop():
-    global current_y
-    if can_place(current_shape, current_x, current_y + 1):  # ★【今回追加】安全なら下へ進める
-        current_y += 1
-    else:
-        current_y = 0  # 底や障害物に着いたら天井に戻す（実験ループ）
-    draw()
-    root.after(500, auto_drop)
+    # 盤面のブロック
+    for i in range(ROWS):
+        for j in range(COLUMNS):
+            if field[i][j] != None:
+                canvas.create_rectangle(
+                    j * CELL_SIZE, i * CELL_SIZE,
+                    (j + 1) * CELL_SIZE, (i + 1) * CELL_SIZE,
+                    fill=field[i][j]
+                )
 
 def on_key(e):
-    global current_x, current_y
-    if e.keysym == &quot;Left&quot; and can_place(current_shape, current_x - 1, current_y):  # ★【今回追加】安全なら移動！
-        current_x -= 1
-    elif e.keysym == &quot;Right&quot; and can_place(current_shape, current_x + 1, current_y): # ★【今回追加】安全なら移動！
-        current_x += 1
-    elif e.keysym == &quot;Down&quot; and can_place(current_shape, current_x, current_y + 1): # ★【今回追加】安全なら移動！
-        current_y += 1
-    elif e.keysym == &quot;Up&quot;:  # ★【今回追加】障害物や床に当たるまで一気に落とす！
-        while can_place(current_shape, current_x, current_y + 1):
-            current_y += 1
+    global x, y
+    if e.keysym == &quot;a&quot;:
+        if can_place(-1, 0):
+            x = x - 1
+    elif e.keysym == &quot;d&quot;:
+        if can_place(1, 0):
+            x = x + 1
+    elif e.keysym == &quot;s&quot;:
+        if can_place(0, 1):
+            y = y + 1
+    elif e.keysym == &quot;w&quot;:
+        if can_place(0, -1):
+            y = y - 1
     draw()
 
 root.bind(&quot;&lt;Key&gt;&quot;, on_key)
 draw()
-auto_drop()
 root.mainloop()</code></pre>
 </div>
 
@@ -1520,7 +1517,7 @@ root.mainloop()</code></pre>
   </div>
   <h2 class="lesson-title">くるっと回そう！回転の仕組み</h2>
 
-<div class="lesson-goal"><span class="goal-tag">GOAL</span><div class="goal-text">2次元配列の回転アルゴリズムを理解し、A/Dキーで回転させる</div></div>
+<div class="lesson-goal"><span class="goal-tag">GOAL</span><div class="goal-text">2重 <code>for</code> ループによる2次元配列の回転を理解し、Q/Eキーで回転させる</div></div>
 <h3 class="sub-heading-3">1. コンピュータの中で「回す」とはどういうこと？</h3>
 
 <div class="diagram-box">
@@ -1573,7 +1570,7 @@ root.mainloop()</code></pre>
       <rect x="60" y="30" width="30" height="30" fill="#a55eea"/>
       <rect x="30" y="60" width="30" height="30" fill="#a55eea"/>
     </g>
-    <text x="50" y="175" fill="#fef08a" font-size="11">Pythonなら <code>[list(row) for row in zip(*shape[::-1])]</code> のたった1行で回せます！</text>
+    <text x="50" y="175" fill="#fef08a" font-size="11">2重の <code>for</code> ループで <code>new[c][n - 1 - r] = current_shape[r][c]</code> と書くだけで右回転できます！</text>
   </svg>
 </div>
 
@@ -1632,7 +1629,7 @@ root.mainloop()</code></pre>
       <rect x="60" y="30" width="30" height="30" fill="#a55eea"/>
       <rect x="30" y="60" width="30" height="30" fill="#a55eea"/>
     </g>
-    <text x="50" y="175" fill="#fef08a" font-size="11">Pythonなら <code>[list(row) for row in zip(*shape[::-1])]</code> のたった1行で回せます！</text>
+    <text x="50" y="175" fill="#fef08a" font-size="11">2重の <code>for</code> ループで <code>new[c][n - 1 - r] = current_shape[r][c]</code> と書くだけで右回転できます！</text>
   </svg>
 </div>
 
@@ -1642,7 +1639,7 @@ root.mainloop()</code></pre>
 <li><strong>ステップ② 反転（Reverse）</strong>: 各行を左右鏡のようにパタンとひっくり返す！</li>
 <li>➔ すると、元の形がピッタリ<strong>時計回りに90度右回転した形</strong>へと早変わりします！</li>
 </ul>
-<h3 class="sub-heading-3">3. 回転コードの実装とA/Dキーの作り分け</h3>
+<h3 class="sub-heading-3">3. 回転コードの実装とQ/Eキーの作り分け</h3>
 
 <div class="code-container">
   <div class="code-header">
@@ -1651,35 +1648,43 @@ root.mainloop()</code></pre>
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">def rot_r(s): # 右回転：転置して左右反転（時計回り）
-    return [list(x) for x in zip(*s[::-1])]
+  <pre class="line-numbers"><code class="language-python">def rotate_right():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[c][n - 1 - r] = current_shape[r][c]
+    if can_place(0, 0, new):  # 回した先が壁やブロックにぶつからなければ確定！
+        current_shape = new
 
-def rot_l(s): # 左回転：転置して上下反転（反時計回り）
-    return [list(x) for x in zip(*s)][::-1]
-
-# キー操作の分岐（on_key 内）
-elif e.keysym in (&quot;d&quot;, &quot;D&quot;): # Dキー：右回転
-    ns = rot_r(current_shape)
-    if can_place(ns, current_x, current_y):
-        current_shape = ns
-elif e.keysym in (&quot;a&quot;, &quot;A&quot;): # Aキー：左回転
-    ns = rot_l(current_shape)
-    if can_place(ns, current_x, current_y):
-        current_shape = ns</code></pre>
+def rotate_left():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[n - 1 - c][r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new</code></pre>
 </div>
 
-<div class="callout callout-info"><div class="callout-header"><span class="callout-icon">📘</span><span class="callout-tag">ワンポイント解説</span></div><div class="callout-body"><br><code>shape[::-1]</code> で上下反転し、<code>zip(*...)</code> で転置することで、たった1行で右回転できます！</div></div>
+<div class="callout callout-info"><div class="callout-header"><span class="callout-icon">📘</span><span class="callout-tag">ワンポイント解説</span></div><div class="callout-body"><br><code>can_place(offset_x, offset_y, shape=None)</code> のように3つ目の引数 <code>shape</code> を省略可能にしておくと、移動のときは <code>can_place(-1, 0)</code>、回転テストのときは <code>can_place(0, 0, new)</code> と同じ関数でチェックできます！</div></div>
 <h3 class="sub-heading-3">4. 【完成形コード】lesson5_rotation.py</h3>
-<p class="content-p">第4回のコードに、「rot_r / rot_l（回転関数）」と「Aキー（左回転）/ Dキー（右回転）」を追加した完全コードです。これまでの盤面や当たり判定がそのまま活きており、障害物や壁にめり込まない安全な回転が実現します！</p>
+<p class="content-p">第4回のコードに、「<code>rotate_right()</code> / <code>rotate_left()</code>（2重 <code>for</code> ループ回転関数）」と「Qキー（左回転）/ Eキー（右回転）」を追加した完全コードです。これまでの盤面や当たり判定がそのまま活きており、障害物や壁にめり込まない安全な回転が実現します！</p>
 
 <div class="callout callout-diff">
   <div class="callout-header"><span class="callout-icon">💡</span><span class="callout-tag">第4回完成形からの変更・追加ポイント</span></div>
   <div class="callout-body">
     <ul class="diff-list">
-      <li><span class="diff-badge mod">変更</span> <code>current_type = &quot;L&quot;</code>：回転の変化が最もわかりやすいLミノで実験</li>
-      <li><span class="diff-badge add">追加</span> <code>rot_r(s)</code>：時計回り90度回転（転置 ＋ 左右反転）</li>
-      <li><span class="diff-badge add">追加</span> <code>rot_l(s)</code>：反時計回り90度回転（転置 ＋ 上下反転）</li>
-      <li><span class="diff-badge add">追加</span> <code>on_key(e)</code> に Dキー（右回転）と Aキー（左回転）の安全回転処理を追加</li>
+      <li><span class="diff-badge mod">変更</span> <code>can_place(offset_x, offset_y, shape=None)</code>：回転後の形 <code>new</code> も同じ関数でチェックできるように拡張</li>
+      <li><span class="diff-badge add">追加</span> <code>rotate_right()</code>：2重 <code>for</code> ループで時計回り90度回転（<code>new[c][n - 1 - r] = current_shape[r][c]</code>）</li>
+      <li><span class="diff-badge add">追加</span> <code>rotate_left()</code>：2重 <code>for</code> ループで反時計回り90度回転（<code>new[n - 1 - c][r] = current_shape[r][c]</code>）</li>
+      <li><span class="diff-badge add">追加</span> <code>on_key(e)</code> に Eキー（右回転）と Qキー（左回転）を追加</li>
     </ul>
   </div>
 </div>
@@ -1691,128 +1696,138 @@ elif e.keysym in (&quot;a&quot;, &quot;A&quot;): # Aキー：左回転
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">import tkinter as tk
-import random
-
-root = tk.Tk()
-root.title(&quot;第5回：基本回転（A:左 / D:右）&quot;)
+  <pre class="line-numbers"><code class="language-python">from tkinter import *
 
 CELL_SIZE = 20
-COLUMNS, ROWS = 10, 20
-CANVAS_WIDTH = CELL_SIZE * COLUMNS
-CANVAS_HEIGHT = CELL_SIZE * ROWS
+ROWS = 20
+COLUMNS = 10
+WIDTH = COLUMNS * CELL_SIZE
+HEIGHT = ROWS * CELL_SIZE
 
-canvas = tk.Canvas(root, width=CANVAS_WIDTH, height=CANVAS_HEIGHT, bg=&quot;#12121c&quot;)
+field = []
+for i in range(ROWS):
+    field.append([None] * COLUMNS)
+
+field[0][8] = &quot;red&quot;
+field[13][7] = &quot;red&quot;
+
+root = Tk()
+root.title(&quot;第5回：基本回転（Q:左 / E:右）&quot;)
+
+canvas = Canvas(root, width=WIDTH, height=HEIGHT)
 canvas.pack()
 
-# 盤面リスト（実験用の障害物ブロックを配置）
-field = [[None for _ in range(COLUMNS)] for _ in range(ROWS)]
-field[19][3] = field[19][4] = field[19][5] = field[18][4] = &quot;#ff6b6b&quot;
-
-# 7種類のミノと色（第2回から完全継承！）
 SHAPES = {
     &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
-    &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
-    &quot;O&quot;: [[1, 1], [1, 1]],
+    &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
     &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
     &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
-    &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
-    &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]]
+    &quot;O&quot;: [[1, 1], [1, 1]],
+    &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
 }
 COLORS = {
-    &quot;I&quot;: &quot;#00d2d3&quot;, &quot;O&quot;: &quot;#feca57&quot;, &quot;T&quot;: &quot;#a55eea&quot;,
-    &quot;S&quot;: &quot;#1dd1a1&quot;, &quot;Z&quot;: &quot;#ff6b6b&quot;, &quot;J&quot;: &quot;#54a0ff&quot;, &quot;L&quot;: &quot;#ff9f43&quot;
+    &quot;T&quot;: &quot;purple&quot;, &quot;S&quot;: &quot;green&quot;, &quot;Z&quot;: &quot;red&quot;,
+    &quot;J&quot;: &quot;blue&quot;, &quot;L&quot;: &quot;orange&quot;, &quot;O&quot;: &quot;yellow&quot;, &quot;I&quot;: &quot;cyan&quot;,
 }
 
-current_type = &quot;L&quot;  # ★回転の変化が一番わかりやすいLミノで実験！
-current_shape = SHAPES[current_type]
-current_x, current_y = 3, 5
+mino = &quot;I&quot;
+current_shape = SHAPES[mino]
+x = 3
+y = 5
 
-def can_place(shape, tx, ty):
+def can_place(offset_x, offset_y, shape=None):  # ★shapeを省略可能に！
+    if shape is None:
+        shape = current_shape
     for r in range(len(shape)):
         for c in range(len(shape[r])):
-            if shape[r][c]:
-                x, y = tx + c, ty + r
-                if x &lt; 0 or x &gt;= COLUMNS or y &gt;= ROWS:
+            if shape[r][c] == 1:
+                fx = x + c + offset_x
+                fy = y + r + offset_y
+                if fx &lt; 0 or fx &gt;= COLUMNS:
                     return False
-                if y &gt;= 0 and field[y][x]:
+                elif fy &gt;= ROWS:
+                    return False
+                elif fy &gt;= 0 and field[fy][fx] != None:
                     return False
     return True
 
-def rot_r(s):  # ★【今回追加】右回転：転置して左右反転
-    return [list(x) for x in zip(*s[::-1])]
+def rotate_right():  # ★【今回追加】forループで右回転
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[c][n - 1 - r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
 
-def rot_l(s):  # ★【今回追加】左回転：転置して上下反転
-    return [list(x) for x in zip(*s)][::-1]
+def rotate_left():  # ★【今回追加】forループで左回転
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[n - 1 - c][r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
 
 def draw():
     canvas.delete(&quot;all&quot;)
-    for x in range(0, CANVAS_WIDTH, CELL_SIZE):
-        canvas.create_line(x, 0, x, CANVAS_HEIGHT, fill=&quot;#232334&quot;)
-    for y in range(0, CANVAS_HEIGHT, CELL_SIZE):
-        canvas.create_line(0, y, CANVAS_WIDTH, y, fill=&quot;#232334&quot;)
 
-    # 障害物ブロック（赤）を描画
-    for y in range(ROWS):
-        for x in range(COLUMNS):
-            if field[y][x]:
-                px = x * CELL_SIZE
-                py = y * CELL_SIZE
-                canvas.create_rectangle(
-                    px, py, px + CELL_SIZE, py + CELL_SIZE,
-                    fill=field[y][x], outline=&quot;#232334&quot;
-                )
+    for i in range(COLUMNS + 1):
+        canvas.create_line(CELL_SIZE * i, 0, CELL_SIZE * i, HEIGHT, fill=&quot;black&quot;, width=2)
+    for i in range(ROWS + 1):
+        canvas.create_line(0, CELL_SIZE * i, WIDTH, CELL_SIZE * i, fill=&quot;black&quot;, width=2)
 
     for r in range(len(current_shape)):
         for c in range(len(current_shape[r])):
-            if current_shape[r][c]:
-                px = (current_x + c) * CELL_SIZE
-                py = (current_y + r) * CELL_SIZE
+            if current_shape[r][c] == 1:
                 canvas.create_rectangle(
-                    px, py, px + CELL_SIZE, py + CELL_SIZE,
-                    fill=COLORS[current_type], outline=&quot;#232334&quot;
+                    (c + x) * CELL_SIZE, (r + y) * CELL_SIZE,
+                    (c + x + 1) * CELL_SIZE, (r + y + 1) * CELL_SIZE,
+                    fill=COLORS[mino]
                 )
 
-    canvas.create_text(CANVAS_WIDTH // 2, 20, text=&quot;【A】左回転   【D】右回転&quot;, fill=&quot;#ffffff&quot;, font=(&quot;Arial&quot;, 10, &quot;bold&quot;))
-    canvas.create_text(CANVAS_WIDTH // 2, 40, text=&quot;←/→: 移動  ↓: ソフト  ↑: ハード&quot;, fill=&quot;#a4b0be&quot;, font=(&quot;Arial&quot;, 8))
-
-def auto_drop():
-    global current_y
-    if can_place(current_shape, current_x, current_y + 1):
-        current_y += 1
-    else:
-        current_y = 0  # 底に着いたら天井に戻す（実験ループ）
-    draw()
-    root.after(500, auto_drop)
+    for i in range(ROWS):
+        for j in range(COLUMNS):
+            if field[i][j] != None:
+                canvas.create_rectangle(
+                    j * CELL_SIZE, i * CELL_SIZE,
+                    (j + 1) * CELL_SIZE, (i + 1) * CELL_SIZE,
+                    fill=field[i][j]
+                )
 
 def on_key(e):
-    global current_x, current_y, current_shape
-    if e.keysym == &quot;Left&quot; and can_place(current_shape, current_x - 1, current_y):
-        current_x -= 1
-    elif e.keysym == &quot;Right&quot; and can_place(current_shape, current_x + 1, current_y):
-        current_x += 1
-    elif e.keysym == &quot;Down&quot; and can_place(current_shape, current_x, current_y + 1):
-        current_y += 1
-    elif e.keysym == &quot;Up&quot;:
-        while can_place(current_shape, current_x, current_y + 1):
-            current_y += 1
-    elif e.keysym in (&quot;d&quot;, &quot;D&quot;):  # ★【今回追加】Dキーで右回転！
-        ns = rot_r(current_shape)
-        if can_place(ns, current_x, current_y):  # 安全なら回転確定
-            current_shape = ns
-    elif e.keysym in (&quot;a&quot;, &quot;A&quot;):  # ★【今回追加】Aキーで左回転！
-        ns = rot_l(current_shape)
-        if can_place(ns, current_x, current_y):  # 安全なら回転確定
-            current_shape = ns
+    global x, y, mino, current_shape
+    if e.keysym == &quot;a&quot;:
+        if can_place(-1, 0):
+            x = x - 1
+    elif e.keysym == &quot;d&quot;:
+        if can_place(1, 0):
+            x = x + 1
+    elif e.keysym == &quot;s&quot;:
+        if can_place(0, 1):
+            y = y + 1
+    elif e.keysym == &quot;w&quot;:
+        if can_place(0, -1):
+            y = y - 1
+    elif e.keysym == &quot;e&quot;:  # ★【今回追加】右回転
+        rotate_right()
+    elif e.keysym == &quot;q&quot;:  # ★【今回追加】左回転
+        rotate_left()
     draw()
 
 root.bind(&quot;&lt;Key&gt;&quot;, on_key)
 draw()
-auto_drop()
 root.mainloop()</code></pre>
 </div>
 
-<div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><br>① <strong>Dキー</strong>で時計回り（右回転）、<strong>Aキー</strong>で反時計回り（左回転）します！<br>② 壁際やブロックの隙間で回そうとしても、ぶつかる場合は回転がキャンセルされ安全に防がれます！</div></div>
+<div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><br>① <strong>Eキー</strong>で時計回り（右回転）、<strong>Qキー</strong>で反時計回り（左回転）します！<br>② 壁際やブロックの隙間で回そうとしても、ぶつかる場合は回転がキャンセルされ安全に防がれます！</div></div>
 <hr class="section-divider">
 
   <div class="lesson-pagination">
@@ -1841,22 +1856,22 @@ root.mainloop()</code></pre>
       <!-- 落下中実体 -->
       <rect x="0" y="0" width="140" height="110" fill="#1a1a2b" stroke="#a55eea" rx="6"/>
       <text x="12" y="24" fill="#c4b5fd" font-size="11" font-weight="bold">操作中のTミノ</text>
-      <text x="12" y="50" fill="#cbd5e1" font-size="10">current_x, current_y</text>
+      <text x="12" y="50" fill="#cbd5e1" font-size="10">x, y</text>
       <text x="12" y="70" fill="#94a3b8" font-size="9.5">床に着地して停止！</text>
     </g>
 
     <g transform="translate(200, 65)">
       <line x1="0" y1="10" x2="80" y2="10" stroke="#f59e0b" stroke-width="3"/>
       <polygon points="80,5 92,10 80,15" fill="#f59e0b"/>
-      <text x="15" y="-5" fill="#f59e0b" font-size="10">lock_piece()</text>
+      <text x="15" y="-5" fill="#f59e0b" font-size="10">lock_block()</text>
     </g>
 
     <g transform="translate(310, 25)">
       <rect x="0" y="0" width="330" height="110" fill="#1e293b" stroke="#10b981" rx="6"/>
       <text x="15" y="24" fill="#34d399" font-size="11.5" font-weight="bold">盤面リスト field[20][10] に色を書き込み！</text>
-      <text x="15" y="52" fill="#fde047" font-size="11" font-family="Consolas">field[fy][fx] = COLORS[current_type]</text>
+      <text x="15" y="52" fill="#fde047" font-size="11" font-family="Consolas">field[fy][fx] = COLORS[mino]</text>
       <text x="15" y="76" fill="#cbd5e1" font-size="10">• これによりミノは「動く実体」から「盤面の固定ブロック」に変化！</text>
-      <text x="15" y="94" fill="#cbd5e1" font-size="10">• 次の新しいミノ（spawn_new_piece）を呼ぶ準備が整う！</text>
+      <text x="15" y="94" fill="#cbd5e1" font-size="10">• 次の新しいミノ（spawn_block）を呼ぶ準備が整う！</text>
     </g>
   </svg>
 </div>
@@ -1869,19 +1884,17 @@ root.mainloop()</code></pre>
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">def lock_piece():
-    global current_shape, current_x, current_y, current_type
-    color = COLORS[current_type]
+  <pre class="line-numbers"><code class="language-python">def lock_block():
     for r in range(len(current_shape)):
         for c in range(len(current_shape[r])):
             if current_shape[r][c] == 1:
-                fx = current_x + c
-                fy = current_y + r
+                fx = x + c
+                fy = y + r
                 if 0 &lt;= fy &lt; ROWS and 0 &lt;= fx &lt; COLUMNS:
-                    field[fy][fx] = color  # 盤面に色を焼き付ける！
+                    field[fy][fx] = COLORS[mino]  # 盤面に色を焼き付ける！
 
-    clear_lines()     # 揃った行があれば消去！
-    spawn_block()     # 次の新しいミノを出す！</code></pre>
+    clear_lines()   # 揃った行があれば消去！
+    spawn_block()   # 次の新しいミノを出す！</code></pre>
 </div>
 
 <h3 class="sub-heading-3">2. 超気持ちいい「ライン消去」ところてん処理</h3>
@@ -1898,7 +1911,7 @@ root.mainloop()</code></pre>
     <div class="flow-step-card step-amber">
       <div class="flow-step-num">STEP 2</div>
       <div class="flow-step-title">未完成の行だけ残す</div>
-      <div class="flow-step-desc">内包表記で <code>None</code> を含む行だけを抽出（揃った行が消滅！）</div>
+      <div class="flow-step-desc"><code>for</code> ループで <code>None</code> を含む行だけを抽出（揃った行が消滅！）</div>
     </div>
     <div class="flow-arrow">➔</div>
     <div class="flow-step-card step-green">
@@ -1919,13 +1932,18 @@ root.mainloop()</code></pre>
   </div>
   <pre class="line-numbers"><code class="language-python">def clear_lines():
     global field
+    new_field = []
+    lines = 0
     # 1. 空マス(None)が1つでもある「未完成行」だけ残す！
-    new_field = [row for row in field if None in row]
-    lines_cleared = ROWS - len(new_field)
+    for row in field:
+        if None in row:
+            new_field.append(row)
+        else:
+            lines = lines + 1
 
     # 2. 消えた行数分、一番上に新しい空行 [None]*COLUMNS を押し込む（ところてん！）
-    for _ in range(lines_cleared):
-        new_field.insert(0, [None for _ in range(COLUMNS)])
+    for i in range(lines):
+        new_field.insert(0, [None] * COLUMNS)
 
     field = new_field</code></pre>
 </div>
@@ -1941,7 +1959,7 @@ root.mainloop()</code></pre>
       <rect x="0" y="0" width="220" height="90" fill="#1a1a2b" stroke="#ef4444" rx="6"/>
       <text x="15" y="25" fill="#f87171" font-size="12" font-weight="bold">天井到達チェック</text>
       <text x="15" y="50" fill="#cbd5e1" font-size="10.5">新しいミノを (x=3, y=0) に出現させた瞬間、</text>
-      <text x="15" y="70" fill="#fca5a5" font-size="11" font-weight="bold">not can_place(shape, 3, 0)</text>
+      <text x="15" y="70" fill="#fca5a5" font-size="11" font-weight="bold">not can_place(0, 0)</text>
     </g>
 
     <g transform="translate(280, 55)">
@@ -1968,14 +1986,14 @@ root.mainloop()</code></pre>
     </div>
   </div>
   <pre class="line-numbers"><code class="language-python">def spawn_block():
-    global current_shape, current_type, current_x, current_y, is_game_over
-    current_type = random.choice(list(SHAPES.keys()))
-    current_shape = SHAPES[current_type]
-    current_x = (COLUMNS - len(current_shape[0])) // 2
-    current_y = 0
+    global mino, current_shape, x, y, is_game_over
+    mino = random.choice(list(SHAPES.keys()))
+    current_shape = SHAPES[mino]
+    x = (COLUMNS - len(current_shape[0])) // 2
+    y = 0
 
     # 出現した瞬間にもう置けない ➔ 天井到達（ゲームオーバー！）
-    if not can_place(current_shape, current_x, current_y):
+    if not can_place(0, 0):
         is_game_over = True</code></pre>
 </div>
 
@@ -2003,114 +2021,198 @@ root.mainloop()</code></pre>
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">import tkinter as tk
+  <pre class="line-numbers"><code class="language-python">from tkinter import *
 import random
 
-root = tk.Tk()
+CELL_SIZE = 20
+ROWS = 20
+COLUMNS = 10
+WIDTH = COLUMNS * CELL_SIZE
+HEIGHT = ROWS * CELL_SIZE
+
+field = []
+for i in range(ROWS):
+    field.append([None] * COLUMNS)
+
+root = Tk()
 root.title(&quot;第6回：祝・基本落ちものパズル完成版！&quot;)
 
-CELL_SIZE = 20
-COLUMNS, ROWS = 10, 20
-CANVAS_WIDTH, CANVAS_HEIGHT = CELL_SIZE * COLUMNS, CELL_SIZE * ROWS
-
-canvas = tk.Canvas(root, width=CANVAS_WIDTH, height=CANVAS_HEIGHT, bg=&quot;#12121c&quot;)
+canvas = Canvas(root, width=WIDTH, height=HEIGHT)
 canvas.pack()
 
 SHAPES = {
-    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]], &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
-    &quot;O&quot;: [[1, 1], [1, 1]], &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
-    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]], &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]], &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]]
+    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+    &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
+    &quot;O&quot;: [[1, 1], [1, 1]],
+    &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
 }
-COLORS = {&quot;I&quot;: &quot;#00d2d3&quot;, &quot;O&quot;: &quot;#feca57&quot;, &quot;T&quot;: &quot;#a55eea&quot;, &quot;S&quot;: &quot;#1dd1a1&quot;, &quot;Z&quot;: &quot;#ff6b6b&quot;, &quot;J&quot;: &quot;#54a0ff&quot;, &quot;L&quot;: &quot;#ff9f43&quot;}
+COLORS = {
+    &quot;T&quot;: &quot;purple&quot;, &quot;S&quot;: &quot;green&quot;, &quot;Z&quot;: &quot;red&quot;,
+    &quot;J&quot;: &quot;blue&quot;, &quot;L&quot;: &quot;orange&quot;, &quot;O&quot;: &quot;yellow&quot;, &quot;I&quot;: &quot;cyan&quot;,
+}
 
-field = [[None for _ in range(COLUMNS)] for _ in range(ROWS)]
-is_game_over = False # ★【今回追加】ゲームオーバー管理フラグ
-current_type = &quot;T&quot;
-current_shape = SHAPES[current_type]
-current_x, current_y = 3, 0
+is_game_over = False
+mino = &quot;T&quot;
+current_shape = SHAPES[mino]
+x = 3
+y = 0
 
-def can_place(shape, tx, ty):
+def can_place(offset_x, offset_y, shape=None):
+    if shape is None:
+        shape = current_shape
     for r in range(len(shape)):
         for c in range(len(shape[r])):
-            if shape[r][c]:
-                x, y = tx + c, ty + r
-                if x &lt; 0 or x &gt;= COLUMNS or y &gt;= ROWS: return False
-                if y &gt;= 0 and field[y][x]: return False
+            if shape[r][c] == 1:
+                fx = x + c + offset_x
+                fy = y + r + offset_y
+                if fx &lt; 0 or fx &gt;= COLUMNS:
+                    return False
+                elif fy &gt;= ROWS:
+                    return False
+                elif fy &gt;= 0 and field[fy][fx] != None:
+                    return False
     return True
 
-def spawn_block(): # ★【今回追加】新しいミノを上部に出現させる
-    global current_type, current_shape, current_x, current_y, is_game_over
-    current_type = random.choice(list(SHAPES.keys()))
-    current_shape = SHAPES[current_type]
-    current_x, current_y = (COLUMNS - len(current_shape[0])) // 2, 0
-    if not can_place(current_shape, current_x, current_y): is_game_over = True # ★即置けなければゲームオーバー！
+def spawn_block():  # ★【今回追加】新しいミノを上部に出現させる
+    global mino, current_shape, x, y, is_game_over
+    mino = random.choice(list(SHAPES.keys()))
+    current_shape = SHAPES[mino]
+    x = (COLUMNS - len(current_shape[0])) // 2
+    y = 0
+    if not can_place(0, 0):
+        is_game_over = True
 
-def lock_block(): # ★【今回追加】着地したミノを盤面に固定してライン消去へ
+def lock_block():  # ★【今回追加】着地したミノを盤面に固定してライン消去へ
     for r in range(len(current_shape)):
         for c in range(len(current_shape[r])):
-            if current_shape[r][c] and 0 &lt;= current_y + r &lt; ROWS and 0 &lt;= current_x + c &lt; COLUMNS:
-                field[current_y + r][current_x + c] = COLORS[current_type]
-    clear_lines(); spawn_block()
+            if current_shape[r][c] == 1:
+                fx = x + c
+                fy = y + r
+                if 0 &lt;= fy &lt; ROWS and 0 &lt;= fx &lt; COLUMNS:
+                    field[fy][fx] = COLORS[mino]
+    clear_lines()
+    spawn_block()
 
-def clear_lines(): # ★【今回追加】そろった行を消して上の行を落とす（ところてん処理）
+def clear_lines():  # ★【今回追加】forループでそろった行を消す（ところてん処理）
     global field
-    new_f = [row for row in field if None in row] # 満杯でない行だけ残す
-    lines = ROWS - len(new_f)
-    field = [[None for _ in range(COLUMNS)] for _ in range(lines)] + new_f # 消えた分だけ上に空行追加
+    new_field = []
+    lines = 0
+    for row in field:
+        if None in row:
+            new_field.append(row)
+        else:
+            lines = lines + 1
+    for i in range(lines):
+        new_field.insert(0, [None] * COLUMNS)
+    field = new_field
 
-def rot_r(s): return [list(x) for x in zip(*s[::-1])]
-def rot_l(s): return [list(x) for x in zip(*s)][::-1]
+def rotate_right():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[c][n - 1 - r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
+
+def rotate_left():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[n - 1 - c][r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
 
 def auto_drop():
-    global current_y
+    global y
     if not is_game_over:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1
-        else: lock_block() # ★【今回追加】下に進めなくなったら固定！
+        if can_place(0, 1):
+            y = y + 1
+        else:
+            lock_block()  # ★【今回追加】下に進めなくなったら固定！
         draw()
-    root.after(500, auto_drop)
+    root.after(750, auto_drop)
 
 def draw():
     canvas.delete(&quot;all&quot;)
-    for x in range(0, CANVAS_WIDTH, CELL_SIZE): canvas.create_line(x, 0, x, CANVAS_HEIGHT, fill=&quot;#232334&quot;)
-    for y in range(0, CANVAS_HEIGHT, CELL_SIZE): canvas.create_line(0, y, CANVAS_WIDTH, y, fill=&quot;#232334&quot;)
-    for y in range(ROWS):
-        for x in range(COLUMNS):
-            if field[y][x]: canvas.create_rectangle(x*CELL_SIZE, y*CELL_SIZE, (x+1)*CELL_SIZE, (y+1)*CELL_SIZE, fill=field[y][x], outline=&quot;#232334&quot;)
+
+    for i in range(COLUMNS + 1):
+        canvas.create_line(CELL_SIZE * i, 0, CELL_SIZE * i, HEIGHT, fill=&quot;black&quot;, width=2)
+    for i in range(ROWS + 1):
+        canvas.create_line(0, CELL_SIZE * i, WIDTH, CELL_SIZE * i, fill=&quot;black&quot;, width=2)
+
+    for i in range(ROWS):
+        for j in range(COLUMNS):
+            if field[i][j] != None:
+                canvas.create_rectangle(
+                    j * CELL_SIZE, i * CELL_SIZE,
+                    (j + 1) * CELL_SIZE, (i + 1) * CELL_SIZE,
+                    fill=field[i][j]
+                )
+
     if not is_game_over:
         for r in range(len(current_shape)):
             for c in range(len(current_shape[r])):
-                if current_shape[r][c]:
-                    px, py = (current_x+c)*CELL_SIZE, (current_y+r)*CELL_SIZE
-                    canvas.create_rectangle(px, py, px+CELL_SIZE, py+CELL_SIZE, fill=COLORS[current_type], outline=&quot;#232334&quot;)
-    else: # ★【今回追加】ゲームオーバー表示
-        canvas.create_rectangle(20, 160, 180, 240, fill=&quot;#000&quot;, outline=&quot;#ff6b6b&quot;, width=2)
-        canvas.create_text(100, 190, text=&quot;GAME OVER&quot;, fill=&quot;#ff6b6b&quot;, font=(&quot;Arial&quot;, 16, &quot;bold&quot;))
-        canvas.create_text(100, 220, text=&quot;Press &#x27;R&#x27; to Retry&quot;, fill=&quot;#fff&quot;, font=(&quot;Arial&quot;, 9))
+                if current_shape[r][c] == 1:
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + y + 1) * CELL_SIZE,
+                        fill=COLORS[mino]
+                    )
+    else:  # ★【今回追加】ゲームオーバー表示
+        canvas.create_rectangle(20, 160, 180, 240, fill=&quot;black&quot;, outline=&quot;red&quot;, width=2)
+        canvas.create_text(100, 190, text=&quot;GAME OVER&quot;, fill=&quot;red&quot;, font=(&quot;Arial&quot;, 16, &quot;bold&quot;))
+        canvas.create_text(100, 220, text=&quot;Press 'r' to Retry&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9))
 
 def on_key(e):
-    global current_x, current_y, current_shape, field, is_game_over
-    if e.keysym in (&quot;r&quot;, &quot;R&quot;) and is_game_over: # ★【今回追加】リスタート機能
-        field = [[None for _ in range(COLUMNS)] for _ in range(ROWS)]
-        is_game_over = False; spawn_block(); draw(); return
-    if is_game_over: return
-    if e.keysym == &quot;Left&quot; and can_place(current_shape, current_x - 1, current_y): current_x -= 1
-    elif e.keysym == &quot;Right&quot; and can_place(current_shape, current_x + 1, current_y): current_x += 1
-    elif e.keysym == &quot;Down&quot;:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1
-        else: lock_block()
-    elif e.keysym == &quot;Up&quot;: # ハードドロップ
-        while can_place(current_shape, current_x, current_y + 1): current_y += 1
+    global x, y, field, is_game_over
+    if e.keysym == &quot;r&quot; and is_game_over:  # ★【今回追加】リスタート機能
+        field = []
+        for i in range(ROWS):
+            field.append([None] * COLUMNS)
+        is_game_over = False
+        spawn_block()
+        draw()
+        return
+
+    if is_game_over:
+        return
+
+    if e.keysym == &quot;a&quot;:
+        if can_place(-1, 0):
+            x = x - 1
+    elif e.keysym == &quot;d&quot;:
+        if can_place(1, 0):
+            x = x + 1
+    elif e.keysym == &quot;s&quot;:
+        if can_place(0, 1):
+            y = y + 1
+        else:
+            lock_block()
+    elif e.keysym == &quot;w&quot;:  # ハードドロップ
+        while can_place(0, 1):
+            y = y + 1
         lock_block()
-    elif e.keysym in (&quot;d&quot;, &quot;D&quot;):
-        ns = rot_r(current_shape)
-        if can_place(ns, current_x, current_y): current_shape = ns
-    elif e.keysym in (&quot;a&quot;, &quot;A&quot;):
-        ns = rot_l(current_shape)
-        if can_place(ns, current_x, current_y): current_shape = ns
+    elif e.keysym == &quot;e&quot;:
+        rotate_right()
+    elif e.keysym == &quot;q&quot;:
+        rotate_left()
     draw()
 
 root.bind(&quot;&lt;Key&gt;&quot;, on_key)
-spawn_block(); draw(); auto_drop()
+spawn_block()
+draw()
+auto_drop()
 root.mainloop()</code></pre>
 </div>
 
@@ -2142,7 +2244,7 @@ root.mainloop()</code></pre>
     <g transform="translate(40, 25)">
       <!-- 操作中実体 -->
       <rect x="0" y="0" width="60" height="20" fill="#a55eea" rx="3"/>
-      <text x="75" y="15" fill="#c4b5fd" font-size="11" font-weight="bold">現在位置 (current_x, current_y)</text>
+      <text x="75" y="15" fill="#c4b5fd" font-size="11" font-weight="bold">現在位置 (x, y)</text>
 
       <!-- 降下点線 -->
       <line x1="30" y1="25" x2="30" y2="75" stroke="#64748b" stroke-width="2" stroke-dasharray="4,4"/>
@@ -2150,7 +2252,7 @@ root.mainloop()</code></pre>
 
       <!-- ゴースト枠 -->
       <rect x="0" y="80" width="60" height="20" fill="#1e1e2e" stroke="#94a3b8" stroke-width="2" rx="3"/>
-      <text x="75" y="95" fill="#94a3b8" font-size="11" font-weight="bold">ゴースト位置 (current_x, ghost_y) 【グレーの枠線】</text>
+      <text x="75" y="95" fill="#94a3b8" font-size="11" font-weight="bold">ゴースト位置 (x, ghost_y) 【グレーの枠線】</text>
 
       <!-- 床 -->
       <rect x="-10" y="105" width="220" height="12" fill="#334155" rx="2"/>
@@ -2230,123 +2332,212 @@ root.mainloop()</code></pre>
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">import tkinter as tk
+  <pre class="line-numbers"><code class="language-python">from tkinter import *
 import random
 
-root = tk.Tk()
+CELL_SIZE = 20
+ROWS = 20
+COLUMNS = 10
+WIDTH = COLUMNS * CELL_SIZE
+HEIGHT = ROWS * CELL_SIZE
+
+field = []
+for i in range(ROWS):
+    field.append([None] * COLUMNS)
+
+root = Tk()
 root.title(&quot;第7回：ゴーストブロック（影）の表示&quot;)
 
-CELL_SIZE = 20
-COLUMNS, ROWS = 10, 20
-CANVAS_WIDTH, CANVAS_HEIGHT = CELL_SIZE * COLUMNS, CELL_SIZE * ROWS
-
-canvas = tk.Canvas(root, width=CANVAS_WIDTH, height=CANVAS_HEIGHT, bg=&quot;#12121c&quot;)
+canvas = Canvas(root, width=WIDTH, height=HEIGHT)
 canvas.pack()
 
 SHAPES = {
-    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]], &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
-    &quot;O&quot;: [[1, 1], [1, 1]], &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
-    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]], &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]], &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]]
+    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+    &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
+    &quot;O&quot;: [[1, 1], [1, 1]],
+    &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
 }
-COLORS = {&quot;I&quot;: &quot;#00d2d3&quot;, &quot;O&quot;: &quot;#feca57&quot;, &quot;T&quot;: &quot;#a55eea&quot;, &quot;S&quot;: &quot;#1dd1a1&quot;, &quot;Z&quot;: &quot;#ff6b6b&quot;, &quot;J&quot;: &quot;#54a0ff&quot;, &quot;L&quot;: &quot;#ff9f43&quot;}
+COLORS = {
+    &quot;T&quot;: &quot;purple&quot;, &quot;S&quot;: &quot;green&quot;, &quot;Z&quot;: &quot;red&quot;,
+    &quot;J&quot;: &quot;blue&quot;, &quot;L&quot;: &quot;orange&quot;, &quot;O&quot;: &quot;yellow&quot;, &quot;I&quot;: &quot;cyan&quot;,
+}
 
-field = [[None for _ in range(COLUMNS)] for _ in range(ROWS)]
 is_game_over = False
-current_type = &quot;T&quot;
-current_shape = SHAPES[current_type]
-current_x, current_y = 3, 0
+mino = &quot;T&quot;
+current_shape = SHAPES[mino]
+x = 3
+y = 0
 
-def can_place(shape, tx, ty):
+def can_place(offset_x, offset_y, shape=None):
+    if shape is None:
+        shape = current_shape
     for r in range(len(shape)):
         for c in range(len(shape[r])):
-            if shape[r][c]:
-                x, y = tx + c, ty + r
-                if x &lt; 0 or x &gt;= COLUMNS or y &gt;= ROWS: return False
-                if y &gt;= 0 and field[y][x]: return False
+            if shape[r][c] == 1:
+                fx = x + c + offset_x
+                fy = y + r + offset_y
+                if fx &lt; 0 or fx &gt;= COLUMNS:
+                    return False
+                elif fy &gt;= ROWS:
+                    return False
+                elif fy &gt;= 0 and field[fy][fx] != None:
+                    return False
     return True
 
-def get_ghost_y(): # ★【今回追加】落下予想位置（ゴーストY座標）を計算！
-    gy = current_y
-    while can_place(current_shape, current_x, gy + 1): gy += 1
-    return gy
+def get_ghost_y():  # ★【今回追加】落下予想位置（ゴーストY座標）を計算！
+    offset = 0
+    while can_place(0, offset + 1):
+        offset = offset + 1
+    return y + offset
 
 def spawn_block():
-    global current_type, current_shape, current_x, current_y, is_game_over
-    current_type = random.choice(list(SHAPES.keys()))
-    current_shape = SHAPES[current_type]
-    current_x, current_y = (COLUMNS - len(current_shape[0])) // 2, 0
-    if not can_place(current_shape, current_x, current_y): is_game_over = True
+    global mino, current_shape, x, y, is_game_over
+    mino = random.choice(list(SHAPES.keys()))
+    current_shape = SHAPES[mino]
+    x = (COLUMNS - len(current_shape[0])) // 2
+    y = 0
+    if not can_place(0, 0):
+        is_game_over = True
 
 def lock_block():
     for r in range(len(current_shape)):
         for c in range(len(current_shape[r])):
-            if current_shape[r][c] and 0 &lt;= current_y + r &lt; ROWS and 0 &lt;= current_x + c &lt; COLUMNS:
-                field[current_y + r][current_x + c] = COLORS[current_type]
-    clear_lines(); spawn_block()
+            if current_shape[r][c] == 1:
+                fx = x + c
+                fy = y + r
+                if 0 &lt;= fy &lt; ROWS and 0 &lt;= fx &lt; COLUMNS:
+                    field[fy][fx] = COLORS[mino]
+    clear_lines()
+    spawn_block()
 
 def clear_lines():
     global field
-    new_f = [row for row in field if None in row]
-    lines = ROWS - len(new_f)
-    field = [[None for _ in range(COLUMNS)] for _ in range(lines)] + new_f
+    new_field = []
+    lines = 0
+    for row in field:
+        if None in row:
+            new_field.append(row)
+        else:
+            lines = lines + 1
+    for i in range(lines):
+        new_field.insert(0, [None] * COLUMNS)
+    field = new_field
 
-def rot_r(s): return [list(x) for x in zip(*s[::-1])]
-def rot_l(s): return [list(x) for x in zip(*s)][::-1]
+def rotate_right():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[c][n - 1 - r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
+
+def rotate_left():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[n - 1 - c][r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
 
 def auto_drop():
-    global current_y
+    global y
     if not is_game_over:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1
-        else: lock_block()
+        if can_place(0, 1):
+            y = y + 1
+        else:
+            lock_block()
         draw()
-    root.after(500, auto_drop)
+    root.after(750, auto_drop)
 
 def draw():
     canvas.delete(&quot;all&quot;)
-    for x in range(0, CANVAS_WIDTH, CELL_SIZE): canvas.create_line(x, 0, x, CANVAS_HEIGHT, fill=&quot;#232334&quot;)
-    for y in range(0, CANVAS_HEIGHT, CELL_SIZE): canvas.create_line(0, y, CANVAS_WIDTH, y, fill=&quot;#232334&quot;)
-    for y in range(ROWS):
-        for x in range(COLUMNS):
-            if field[y][x]: canvas.create_rectangle(x*CELL_SIZE, y*CELL_SIZE, (x+1)*CELL_SIZE, (y+1)*CELL_SIZE, fill=field[y][x], outline=&quot;#232334&quot;)
+    for i in range(COLUMNS + 1):
+        canvas.create_line(CELL_SIZE * i, 0, CELL_SIZE * i, HEIGHT, fill=&quot;black&quot;, width=2)
+    for i in range(ROWS + 1):
+        canvas.create_line(0, CELL_SIZE * i, WIDTH, CELL_SIZE * i, fill=&quot;black&quot;, width=2)
+
+    for i in range(ROWS):
+        for j in range(COLUMNS):
+            if field[i][j] != None:
+                canvas.create_rectangle(
+                    j * CELL_SIZE, i * CELL_SIZE,
+                    (j + 1) * CELL_SIZE, (i + 1) * CELL_SIZE,
+                    fill=field[i][j]
+                )
+
     if not is_game_over:
-        # ★【今回追加】ゴーストブロック（薄いグレーの枠線）を描画！
+        # ★【今回追加】ゴーストブロック（グレーの枠線）を先に描く！
         ghost_y = get_ghost_y()
         for r in range(len(current_shape)):
             for c in range(len(current_shape[r])):
-                if current_shape[r][c]:
-                    px, py = (current_x+c)*CELL_SIZE, (ghost_y+r)*CELL_SIZE
-                    canvas.create_rectangle(px, py, px+CELL_SIZE, py+CELL_SIZE, outline=&quot;#747d8c&quot;, width=2)
-                    # 落下中ブロック（実体カラー）
-                    px_r, py_r = (current_x+c)*CELL_SIZE, (current_y+r)*CELL_SIZE
-                    canvas.create_rectangle(px_r, py_r, px_r+CELL_SIZE, py_r+CELL_SIZE, fill=COLORS[current_type], outline=&quot;#232334&quot;)
+                if current_shape[r][c] == 1:
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + ghost_y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + ghost_y + 1) * CELL_SIZE,
+                        outline=&quot;gray&quot;, width=2
+                    )
+                    # 落下中ブロック（実体カラー）を上から重ねる！
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + y + 1) * CELL_SIZE,
+                        fill=COLORS[mino]
+                    )
     else:
-        canvas.create_rectangle(20, 160, 180, 240, fill=&quot;#000&quot;, outline=&quot;#ff6b6b&quot;, width=2)
-        canvas.create_text(100, 190, text=&quot;GAME OVER&quot;, fill=&quot;#ff6b6b&quot;, font=(&quot;Arial&quot;, 16, &quot;bold&quot;))
+        canvas.create_rectangle(20, 160, 180, 240, fill=&quot;black&quot;, outline=&quot;red&quot;, width=2)
+        canvas.create_text(100, 190, text=&quot;GAME OVER&quot;, fill=&quot;red&quot;, font=(&quot;Arial&quot;, 16, &quot;bold&quot;))
+        canvas.create_text(100, 220, text=&quot;Press 'r' to Retry&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9))
 
 def on_key(e):
-    global current_x, current_y, current_shape, is_game_over
-    if is_game_over: return
-    if e.keysym == &quot;Left&quot; and can_place(current_shape, current_x - 1, current_y): current_x -= 1
-    elif e.keysym == &quot;Right&quot; and can_place(current_shape, current_x + 1, current_y): current_x += 1
-    elif e.keysym == &quot;Down&quot;:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1
-        else: lock_block()
-    elif e.keysym == &quot;Up&quot;: # ★【今回追加】ゴースト位置へ一瞬で急降下！
-        current_y = get_ghost_y(); lock_block()
-    elif e.keysym in (&quot;d&quot;, &quot;D&quot;):
-        ns = rot_r(current_shape)
-        if can_place(ns, current_x, current_y): current_shape = ns
-    elif e.keysym in (&quot;a&quot;, &quot;A&quot;):
-        ns = rot_l(current_shape)
-        if can_place(ns, current_x, current_y): current_shape = ns
+    global x, y, field, is_game_over
+    if e.keysym == &quot;r&quot; and is_game_over:
+        field = []
+        for i in range(ROWS):
+            field.append([None] * COLUMNS)
+        is_game_over = False
+        spawn_block()
+        draw()
+        return
+    if is_game_over:
+        return
+    if e.keysym == &quot;a&quot;:
+        if can_place(-1, 0):
+            x = x - 1
+    elif e.keysym == &quot;d&quot;:
+        if can_place(1, 0):
+            x = x + 1
+    elif e.keysym == &quot;s&quot;:
+        if can_place(0, 1):
+            y = y + 1
+        else:
+            lock_block()
+    elif e.keysym == &quot;w&quot;:  # ★【今回追加】ゴースト位置へ一瞬で急降下！
+        y = get_ghost_y()
+        lock_block()
+    elif e.keysym == &quot;e&quot;:
+        rotate_right()
+    elif e.keysym == &quot;q&quot;:
+        rotate_left()
     draw()
 
 root.bind(&quot;&lt;Key&gt;&quot;, on_key)
-spawn_block(); draw(); auto_drop()
+spawn_block()
+draw()
+auto_drop()
 root.mainloop()</code></pre>
 </div>
 
-<div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><br>① 操作中のミノの真下に、着地地点を示す暗い影（ゴースト）がリアルタイム表示されます！<br>② <strong>↑（ハードドロップ）</strong>を押すと、ゴーストの場所に一瞬でカチッと着地・固定されます！</div></div>
+<div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><br>① 操作中のミノの真下に、着地地点を示すグレーの影（ゴースト）がリアルタイム表示されます！<br>② <strong>W（ハードドロップ）</strong>を押すと、ゴーストの場所に一瞬でカチッと着地・固定されます！</div></div>
 <hr class="section-divider">
 
   <div class="lesson-pagination">
@@ -2432,122 +2623,215 @@ root.mainloop()</code></pre>
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">import tkinter as tk
+  <pre class="line-numbers"><code class="language-python">from tkinter import *
 import random
 
-root = tk.Tk()
+CELL_SIZE = 20
+ROWS = 20
+COLUMNS = 10
+WIDTH = COLUMNS * CELL_SIZE
+HEIGHT = ROWS * CELL_SIZE
+
+field = []
+for i in range(ROWS):
+    field.append([None] * COLUMNS)
+
+root = Tk()
 root.title(&quot;第8回：7-bag 公平乱数システム&quot;)
 
-CELL_SIZE = 20
-COLUMNS, ROWS = 10, 20
-CANVAS_WIDTH, CANVAS_HEIGHT = CELL_SIZE * COLUMNS, CELL_SIZE * ROWS
-
-canvas = tk.Canvas(root, width=CANVAS_WIDTH, height=CANVAS_HEIGHT, bg=&quot;#12121c&quot;)
+canvas = Canvas(root, width=WIDTH, height=HEIGHT)
 canvas.pack()
 
 SHAPES = {
-    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]], &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
-    &quot;O&quot;: [[1, 1], [1, 1]], &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
-    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]], &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]], &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]]
+    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+    &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
+    &quot;O&quot;: [[1, 1], [1, 1]],
+    &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
 }
-COLORS = {&quot;I&quot;: &quot;#00d2d3&quot;, &quot;O&quot;: &quot;#feca57&quot;, &quot;T&quot;: &quot;#a55eea&quot;, &quot;S&quot;: &quot;#1dd1a1&quot;, &quot;Z&quot;: &quot;#ff6b6b&quot;, &quot;J&quot;: &quot;#54a0ff&quot;, &quot;L&quot;: &quot;#ff9f43&quot;}
+COLORS = {
+    &quot;T&quot;: &quot;purple&quot;, &quot;S&quot;: &quot;green&quot;, &quot;Z&quot;: &quot;red&quot;,
+    &quot;J&quot;: &quot;blue&quot;, &quot;L&quot;: &quot;orange&quot;, &quot;O&quot;: &quot;yellow&quot;, &quot;I&quot;: &quot;cyan&quot;,
+}
 
-field = [[None for _ in range(COLUMNS)] for _ in range(ROWS)]
 is_game_over = False
+bag = []  # ★【今回追加】7個入りの紙袋
 
-bag = [] # ★【今回追加】7個入りの紙袋
-
-def get_next_piece(): # ★【今回追加】袋が空になったら7種補充してシャッフル！
+def get_next_piece():  # ★【今回追加】袋が空になったら7種補充してシャッフル！
     global bag
-    if not bag:
+    if len(bag) == 0:
         bag = list(SHAPES.keys())
         random.shuffle(bag)
     return bag.pop(0)
 
-current_type = get_next_piece() # ★【今回追加】袋から最初のミノを取り出す
-current_shape = SHAPES[current_type]
-current_x, current_y = 3, 0
+mino = get_next_piece()
+current_shape = SHAPES[mino]
+x = (COLUMNS - len(current_shape[0])) // 2
+y = 0
 
-def can_place(shape, tx, ty):
+def can_place(offset_x, offset_y, shape=None):
+    if shape is None:
+        shape = current_shape
     for r in range(len(shape)):
         for c in range(len(shape[r])):
-            if shape[r][c]:
-                x, y = tx + c, ty + r
-                if x &lt; 0 or x &gt;= COLUMNS or y &gt;= ROWS: return False
-                if y &gt;= 0 and field[y][x]: return False
+            if shape[r][c] == 1:
+                fx = x + c + offset_x
+                fy = y + r + offset_y
+                if fx &lt; 0 or fx &gt;= COLUMNS:
+                    return False
+                elif fy &gt;= ROWS:
+                    return False
+                elif fy &gt;= 0 and field[fy][fx] != None:
+                    return False
     return True
 
 def get_ghost_y():
-    gy = current_y
-    while can_place(current_shape, current_x, gy + 1): gy += 1
-    return gy
+    offset = 0
+    while can_place(0, offset + 1):
+        offset = offset + 1
+    return y + offset
 
 def spawn_block():
-    global current_type, current_shape, current_x, current_y, is_game_over
-    current_type = get_next_piece() # ★【今回追加】7-bagから引く！偏りが完全にゼロ！
-    current_shape = SHAPES[current_type]
-    current_x, current_y = (COLUMNS - len(current_shape[0])) // 2, 0
-    if not can_place(current_shape, current_x, current_y): is_game_over = True
+    global mino, current_shape, x, y, is_game_over
+    mino = get_next_piece()  # ★【今回追加】7-bagから引く！
+    current_shape = SHAPES[mino]
+    x = (COLUMNS - len(current_shape[0])) // 2
+    y = 0
+    if not can_place(0, 0):
+        is_game_over = True
 
 def lock_block():
     for r in range(len(current_shape)):
         for c in range(len(current_shape[r])):
-            if current_shape[r][c] and 0 &lt;= current_y + r &lt; ROWS and 0 &lt;= current_x + c &lt; COLUMNS:
-                field[current_y + r][current_x + c] = COLORS[current_type]
-    clear_lines(); spawn_block()
+            if current_shape[r][c] == 1:
+                fx = x + c
+                fy = y + r
+                if 0 &lt;= fy &lt; ROWS and 0 &lt;= fx &lt; COLUMNS:
+                    field[fy][fx] = COLORS[mino]
+    clear_lines()
+    spawn_block()
 
 def clear_lines():
     global field
-    new_f = [row for row in field if None in row]
-    lines = ROWS - len(new_f)
-    field = [[None for _ in range(COLUMNS)] for _ in range(lines)] + new_f
+    new_field = []
+    lines = 0
+    for row in field:
+        if None in row:
+            new_field.append(row)
+        else:
+            lines = lines + 1
+    for i in range(lines):
+        new_field.insert(0, [None] * COLUMNS)
+    field = new_field
 
-def rot_r(s): return [list(x) for x in zip(*s[::-1])]
-def rot_l(s): return [list(x) for x in zip(*s)][::-1]
+def rotate_right():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[c][n - 1 - r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
+
+def rotate_left():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[n - 1 - c][r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
 
 def auto_drop():
-    global current_y
+    global y
     if not is_game_over:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1
-        else: lock_block()
+        if can_place(0, 1):
+            y = y + 1
+        else:
+            lock_block()
         draw()
-    root.after(500, auto_drop)
+    root.after(750, auto_drop)
 
 def draw():
     canvas.delete(&quot;all&quot;)
-    for x in range(0, CANVAS_WIDTH, CELL_SIZE): canvas.create_line(x, 0, x, CANVAS_HEIGHT, fill=&quot;#232334&quot;)
-    for y in range(0, CANVAS_HEIGHT, CELL_SIZE): canvas.create_line(0, y, CANVAS_WIDTH, y, fill=&quot;#232334&quot;)
-    for y in range(ROWS):
-        for x in range(COLUMNS):
-            if field[y][x]: canvas.create_rectangle(x*CELL_SIZE, y*CELL_SIZE, (x+1)*CELL_SIZE, (y+1)*CELL_SIZE, fill=field[y][x], outline=&quot;#232334&quot;)
+    for i in range(COLUMNS + 1):
+        canvas.create_line(CELL_SIZE * i, 0, CELL_SIZE * i, HEIGHT, fill=&quot;black&quot;, width=2)
+    for i in range(ROWS + 1):
+        canvas.create_line(0, CELL_SIZE * i, WIDTH, CELL_SIZE * i, fill=&quot;black&quot;, width=2)
+
+    for i in range(ROWS):
+        for j in range(COLUMNS):
+            if field[i][j] != None:
+                canvas.create_rectangle(
+                    j * CELL_SIZE, i * CELL_SIZE,
+                    (j + 1) * CELL_SIZE, (i + 1) * CELL_SIZE,
+                    fill=field[i][j]
+                )
+
     if not is_game_over:
-        gy = get_ghost_y()
+        ghost_y = get_ghost_y()
         for r in range(len(current_shape)):
             for c in range(len(current_shape[r])):
-                if current_shape[r][c]:
-                    canvas.create_rectangle((current_x+c)*CELL_SIZE, (gy+r)*CELL_SIZE, (current_x+c+1)*CELL_SIZE, (gy+r+1)*CELL_SIZE, outline=&quot;#747d8c&quot;, width=2)
-                    canvas.create_rectangle((current_x+c)*CELL_SIZE, (current_y+r)*CELL_SIZE, (current_x+c+1)*CELL_SIZE, (current_y+r+1)*CELL_SIZE, fill=COLORS[current_type], outline=&quot;#232334&quot;)
-        canvas.create_text(CANVAS_WIDTH // 2, 20, text=f&quot;袋の残り: {len(bag)}個 (7種1巡)&quot;, fill=&quot;#ffffff&quot;, font=(&quot;Arial&quot;, 8))
+                if current_shape[r][c] == 1:
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + ghost_y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + ghost_y + 1) * CELL_SIZE,
+                        outline=&quot;gray&quot;, width=2
+                    )
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + y + 1) * CELL_SIZE,
+                        fill=COLORS[mino]
+                    )
+        canvas.create_text(WIDTH // 2, 12, text=&quot;袋の残り: &quot; + str(len(bag)) + &quot;個 (7種1巡)&quot;, fill=&quot;black&quot;, font=(&quot;Arial&quot;, 8))
+    else:
+        canvas.create_rectangle(20, 160, 180, 240, fill=&quot;black&quot;, outline=&quot;red&quot;, width=2)
+        canvas.create_text(100, 190, text=&quot;GAME OVER&quot;, fill=&quot;red&quot;, font=(&quot;Arial&quot;, 16, &quot;bold&quot;))
+        canvas.create_text(100, 220, text=&quot;Press 'r' to Retry&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9))
 
 def on_key(e):
-    global current_x, current_y, current_shape, is_game_over
-    if is_game_over: return
-    if e.keysym == &quot;Left&quot; and can_place(current_shape, current_x - 1, current_y): current_x -= 1
-    elif e.keysym == &quot;Right&quot; and can_place(current_shape, current_x + 1, current_y): current_x += 1
-    elif e.keysym == &quot;Down&quot;:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1
-        else: lock_block()
-    elif e.keysym == &quot;Up&quot;: current_y = get_ghost_y(); lock_block()
-    elif e.keysym in (&quot;d&quot;, &quot;D&quot;):
-        ns = rot_r(current_shape)
-        if can_place(ns, current_x, current_y): current_shape = ns
-    elif e.keysym in (&quot;a&quot;, &quot;A&quot;):
-        ns = rot_l(current_shape)
-        if can_place(ns, current_x, current_y): current_shape = ns
+    global x, y, field, is_game_over
+    if e.keysym == &quot;r&quot; and is_game_over:
+        field = []
+        for i in range(ROWS):
+            field.append([None] * COLUMNS)
+        is_game_over = False
+        spawn_block()
+        draw()
+        return
+    if is_game_over:
+        return
+    if e.keysym == &quot;a&quot;:
+        if can_place(-1, 0):
+            x = x - 1
+    elif e.keysym == &quot;d&quot;:
+        if can_place(1, 0):
+            x = x + 1
+    elif e.keysym == &quot;s&quot;:
+        if can_place(0, 1):
+            y = y + 1
+        else:
+            lock_block()
+    elif e.keysym == &quot;w&quot;:
+        y = get_ghost_y()
+        lock_block()
+    elif e.keysym == &quot;e&quot;:
+        rotate_right()
+    elif e.keysym == &quot;q&quot;:
+        rotate_left()
     draw()
 
 root.bind(&quot;&lt;Key&gt;&quot;, on_key)
-draw(); auto_drop()
+draw()
+auto_drop()
 root.mainloop()</code></pre>
 </div>
 
@@ -2597,7 +2881,7 @@ root.mainloop()</code></pre>
     <text x="580" y="95" text-anchor="middle" fill="#cbd5e1" font-size="9.5">時間切れで盤面固定！</text>
     <text x="580" y="110" text-anchor="middle" fill="#94a3b8" font-size="9">（次のミノ出現）</text>
   </svg>
-  <div class="diagram-caption">★ 例外：↑キー（ハードドロップ）を押した時はロックディレイを待たずに即座に固定されます！</div>
+  <div class="diagram-caption">★ 例外：Wキー（ハードドロップ）を押した時はロックディレイを待たずに即座に固定されます！</div>
 </div>
 
 <p class="content-p">底に着いた瞬間に即固定されると、横への滑り込み（スライド）や回転入れが一切できず操作不能になります。</p>
@@ -2629,7 +2913,7 @@ root.mainloop()</code></pre>
     <text x="580" y="95" text-anchor="middle" fill="#cbd5e1" font-size="9.5">時間切れで盤面固定！</text>
     <text x="580" y="110" text-anchor="middle" fill="#94a3b8" font-size="9">（次のミノ出現）</text>
   </svg>
-  <div class="diagram-caption">★ 例外：↑キー（ハードドロップ）を押した時はロックディレイを待たずに即座に固定されます！</div>
+  <div class="diagram-caption">★ 例外：Wキー（ハードドロップ）を押した時はロックディレイを待たずに即座に固定されます！</div>
 </div>
 
 <div class="callout callout-info"><div class="callout-header"><span class="callout-icon">📘</span><span class="callout-tag">ワンポイント解説</span></div><div class="callout-body"><br>接地中に左右移動や回転を行うと、固定タイマーがキャンセルされて最初から測り直されます！狭い隙間へ滑り込めます。</div></div>
@@ -2656,136 +2940,246 @@ root.mainloop()</code></pre>
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">import tkinter as tk
+  <pre class="line-numbers"><code class="language-python">from tkinter import *
 import random
 
-root = tk.Tk()
+CELL_SIZE = 20
+ROWS = 20
+COLUMNS = 10
+WIDTH = COLUMNS * CELL_SIZE
+HEIGHT = ROWS * CELL_SIZE
+
+field = []
+for i in range(ROWS):
+    field.append([None] * COLUMNS)
+
+root = Tk()
 root.title(&quot;第9回：ロックディレイ（遊び時間）&quot;)
 
-CELL_SIZE = 20
-COLUMNS, ROWS = 10, 20
-CANVAS_WIDTH, CANVAS_HEIGHT = CELL_SIZE * COLUMNS, CELL_SIZE * ROWS
-
-canvas = tk.Canvas(root, width=CANVAS_WIDTH, height=CANVAS_HEIGHT, bg=&quot;#12121c&quot;)
+canvas = Canvas(root, width=WIDTH, height=HEIGHT)
 canvas.pack()
 
 LOCK_DELAY = 500  # ★【今回追加】接地後の遊び時間（0.5秒）
 lock_timer = None # ★【今回追加】タイマーID
 
 SHAPES = {
-    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]], &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
-    &quot;O&quot;: [[1, 1], [1, 1]], &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
-    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]], &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]], &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]]
+    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+    &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
+    &quot;O&quot;: [[1, 1], [1, 1]],
+    &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
 }
-COLORS = {&quot;I&quot;: &quot;#00d2d3&quot;, &quot;O&quot;: &quot;#feca57&quot;, &quot;T&quot;: &quot;#a55eea&quot;, &quot;S&quot;: &quot;#1dd1a1&quot;, &quot;Z&quot;: &quot;#ff6b6b&quot;, &quot;J&quot;: &quot;#54a0ff&quot;, &quot;L&quot;: &quot;#ff9f43&quot;}
+COLORS = {
+    &quot;T&quot;: &quot;purple&quot;, &quot;S&quot;: &quot;green&quot;, &quot;Z&quot;: &quot;red&quot;,
+    &quot;J&quot;: &quot;blue&quot;, &quot;L&quot;: &quot;orange&quot;, &quot;O&quot;: &quot;yellow&quot;, &quot;I&quot;: &quot;cyan&quot;,
+}
 
-field = [[None for _ in range(COLUMNS)] for _ in range(ROWS)]
-is_game_over = False; bag = []
+is_game_over = False
+bag = []
 
 def get_next_piece():
     global bag
-    if not bag: bag = list(SHAPES.keys()); random.shuffle(bag)
+    if len(bag) == 0:
+        bag = list(SHAPES.keys())
+        random.shuffle(bag)
     return bag.pop(0)
 
-current_type = get_next_piece()
-current_shape = SHAPES[current_type]
-current_x, current_y = 3, 0
+mino = get_next_piece()
+current_shape = SHAPES[mino]
+x = (COLUMNS - len(current_shape[0])) // 2
+y = 0
 
-def can_place(shape, tx, ty):
+def can_place(offset_x, offset_y, shape=None):
+    if shape is None:
+        shape = current_shape
     for r in range(len(shape)):
         for c in range(len(shape[r])):
-            if shape[r][c]:
-                x, y = tx + c, ty + r
-                if x &lt; 0 or x &gt;= COLUMNS or y &gt;= ROWS: return False
-                if y &gt;= 0 and field[y][x]: return False
+            if shape[r][c] == 1:
+                fx = x + c + offset_x
+                fy = y + r + offset_y
+                if fx &lt; 0 or fx &gt;= COLUMNS:
+                    return False
+                elif fy &gt;= ROWS:
+                    return False
+                elif fy &gt;= 0 and field[fy][fx] != None:
+                    return False
     return True
 
 def get_ghost_y():
-    gy = current_y
-    while can_place(current_shape, current_x, gy + 1): gy += 1
-    return gy
+    offset = 0
+    while can_place(0, offset + 1):
+        offset = offset + 1
+    return y + offset
 
-def reset_lock_delay(): # ★【今回追加】操作したときにロックディレイタイマーをリセット！
+def reset_lock_delay():  # ★【今回追加】操作したときにロックディレイタイマーをリセット！
     global lock_timer
-    if lock_timer: root.after_cancel(lock_timer); lock_timer = None
-    if not can_place(current_shape, current_x, current_y + 1): # 接地中なら0.5秒の固定タイマースタート！
+    if lock_timer is not None:
+        root.after_cancel(lock_timer)
+        lock_timer = None
+    if not can_place(0, 1):  # 接地中なら0.5秒の固定タイマースタート！
         lock_timer = root.after(LOCK_DELAY, lock_block)
 
 def spawn_block():
-    global current_type, current_shape, current_x, current_y, is_game_over, lock_timer
-    if lock_timer: root.after_cancel(lock_timer); lock_timer = None
-    current_type = get_next_piece()
-    current_shape = SHAPES[current_type]
-    current_x, current_y = (COLUMNS - len(current_shape[0])) // 2, 0
-    if not can_place(current_shape, current_x, current_y): is_game_over = True
+    global mino, current_shape, x, y, is_game_over, lock_timer
+    if lock_timer is not None:
+        root.after_cancel(lock_timer)
+        lock_timer = None
+    mino = get_next_piece()
+    current_shape = SHAPES[mino]
+    x = (COLUMNS - len(current_shape[0])) // 2
+    y = 0
+    if not can_place(0, 0):
+        is_game_over = True
 
 def lock_block():
     global lock_timer
     lock_timer = None
     for r in range(len(current_shape)):
         for c in range(len(current_shape[r])):
-            if current_shape[r][c] and 0 &lt;= current_y + r &lt; ROWS and 0 &lt;= current_x + c &lt; COLUMNS:
-                field[current_y + r][current_x + c] = COLORS[current_type]
-    clear_lines(); spawn_block(); draw()
+            if current_shape[r][c] == 1:
+                fx = x + c
+                fy = y + r
+                if 0 &lt;= fy &lt; ROWS and 0 &lt;= fx &lt; COLUMNS:
+                    field[fy][fx] = COLORS[mino]
+    clear_lines()
+    spawn_block()
+    draw()
 
 def clear_lines():
     global field
-    new_f = [row for row in field if None in row]
-    lines = ROWS - len(new_f)
-    field = [[None for _ in range(COLUMNS)] for _ in range(lines)] + new_f
+    new_field = []
+    lines = 0
+    for row in field:
+        if None in row:
+            new_field.append(row)
+        else:
+            lines = lines + 1
+    for i in range(lines):
+        new_field.insert(0, [None] * COLUMNS)
+    field = new_field
 
-def rot_r(s): return [list(x) for x in zip(*s[::-1])]
-def rot_l(s): return [list(x) for x in zip(*s)][::-1]
+def rotate_right():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[c][n - 1 - r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
+        return True
+    return False
+
+def rotate_left():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[n - 1 - c][r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
+        return True
+    return False
 
 def auto_drop():
-    global current_y
+    global y, lock_timer
     if not is_game_over:
-        if can_place(current_shape, current_x, current_y + 1):
-            current_y += 1
-            if lock_timer: root.after_cancel(lock_timer); lock_timer = None
+        if can_place(0, 1):
+            y = y + 1
+            if lock_timer is not None:
+                root.after_cancel(lock_timer)
+                lock_timer = None
         else:
-            if lock_timer is None: reset_lock_delay() # ★【今回追加】接地した瞬間遊び時間スタート！
+            if lock_timer is None:  # ★【今回追加】接地した瞬間に遊び時間スタート！
+                reset_lock_delay()
         draw()
-    root.after(500, auto_drop)
+    root.after(750, auto_drop)
 
 def draw():
     canvas.delete(&quot;all&quot;)
-    for x in range(0, CANVAS_WIDTH, CELL_SIZE): canvas.create_line(x, 0, x, CANVAS_HEIGHT, fill=&quot;#232334&quot;)
-    for y in range(0, CANVAS_HEIGHT, CELL_SIZE): canvas.create_line(0, y, CANVAS_WIDTH, y, fill=&quot;#232334&quot;)
-    for y in range(ROWS):
-        for x in range(COLUMNS):
-            if field[y][x]: canvas.create_rectangle(x*CELL_SIZE, y*CELL_SIZE, (x+1)*CELL_SIZE, (y+1)*CELL_SIZE, fill=field[y][x], outline=&quot;#232334&quot;)
+    for i in range(COLUMNS + 1):
+        canvas.create_line(CELL_SIZE * i, 0, CELL_SIZE * i, HEIGHT, fill=&quot;black&quot;, width=2)
+    for i in range(ROWS + 1):
+        canvas.create_line(0, CELL_SIZE * i, WIDTH, CELL_SIZE * i, fill=&quot;black&quot;, width=2)
+
+    for i in range(ROWS):
+        for j in range(COLUMNS):
+            if field[i][j] != None:
+                canvas.create_rectangle(
+                    j * CELL_SIZE, i * CELL_SIZE,
+                    (j + 1) * CELL_SIZE, (i + 1) * CELL_SIZE,
+                    fill=field[i][j]
+                )
+
     if not is_game_over:
-        gy = get_ghost_y()
+        ghost_y = get_ghost_y()
         for r in range(len(current_shape)):
             for c in range(len(current_shape[r])):
-                if current_shape[r][c]:
-                    canvas.create_rectangle((current_x+c)*CELL_SIZE, (gy+r)*CELL_SIZE, (current_x+c+1)*CELL_SIZE, (gy+r+1)*CELL_SIZE, outline=&quot;#747d8c&quot;, width=2)
-                    canvas.create_rectangle((current_x+c)*CELL_SIZE, (current_y+r)*CELL_SIZE, (current_x+c+1)*CELL_SIZE, (current_y+r+1)*CELL_SIZE, fill=COLORS[current_type], outline=&quot;#232334&quot;)
-        status = &quot;接地中！遊び時間猶予中...&quot; if lock_timer else &quot;落下中&quot;
-        canvas.create_text(CANVAS_WIDTH // 2, 20, text=status, fill=&quot;#00d2d3&quot; if lock_timer else &quot;#ffffff&quot;, font=(&quot;Arial&quot;, 8))
+                if current_shape[r][c] == 1:
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + ghost_y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + ghost_y + 1) * CELL_SIZE,
+                        outline=&quot;gray&quot;, width=2
+                    )
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + y + 1) * CELL_SIZE,
+                        fill=COLORS[mino]
+                    )
+        if lock_timer is not None:
+            canvas.create_text(WIDTH // 2, 12, text=&quot;接地中！遊び時間猶予中...&quot;, fill=&quot;blue&quot;, font=(&quot;Arial&quot;, 8))
+    else:
+        canvas.create_rectangle(20, 160, 180, 240, fill=&quot;black&quot;, outline=&quot;red&quot;, width=2)
+        canvas.create_text(100, 190, text=&quot;GAME OVER&quot;, fill=&quot;red&quot;, font=(&quot;Arial&quot;, 16, &quot;bold&quot;))
+        canvas.create_text(100, 220, text=&quot;Press 'r' to Retry&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9))
 
 def on_key(e):
-    global current_x, current_y, current_shape, is_game_over
-    if is_game_over: return
-    if e.keysym == &quot;Left&quot; and can_place(current_shape, current_x - 1, current_y):
-        current_x -= 1; reset_lock_delay() # ★【今回追加】動かしたら猶予リセット！
-    elif e.keysym == &quot;Right&quot; and can_place(current_shape, current_x + 1, current_y):
-        current_x += 1; reset_lock_delay() # ★【今回追加】動かしたら猶予リセット！
-    elif e.keysym == &quot;Down&quot;:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1; reset_lock_delay()
-        else: reset_lock_delay()
-    elif e.keysym == &quot;Up&quot;: current_y = get_ghost_y(); lock_block() # ハードドロップは即固定！
-    elif e.keysym in (&quot;d&quot;, &quot;D&quot;):
-        ns = rot_r(current_shape)
-        if can_place(ns, current_x, current_y): current_shape = ns; reset_lock_delay() # ★【今回追加】
-    elif e.keysym in (&quot;a&quot;, &quot;A&quot;):
-        ns = rot_l(current_shape)
-        if can_place(ns, current_x, current_y): current_shape = ns; reset_lock_delay() # ★【今回追加】
+    global x, y, field, is_game_over
+    if e.keysym == &quot;r&quot; and is_game_over:
+        field = []
+        for i in range(ROWS):
+            field.append([None] * COLUMNS)
+        is_game_over = False
+        spawn_block()
+        draw()
+        return
+    if is_game_over:
+        return
+    if e.keysym == &quot;a&quot;:
+        if can_place(-1, 0):
+            x = x - 1
+            reset_lock_delay()  # ★【今回追加】動かしたら猶予リセット！
+    elif e.keysym == &quot;d&quot;:
+        if can_place(1, 0):
+            x = x + 1
+            reset_lock_delay()
+    elif e.keysym == &quot;s&quot;:
+        if can_place(0, 1):
+            y = y + 1
+            reset_lock_delay()
+        else:
+            reset_lock_delay()
+    elif e.keysym == &quot;w&quot;:
+        y = get_ghost_y()
+        lock_block()  # ハードドロップは即固定！
+    elif e.keysym == &quot;e&quot;:
+        if rotate_right():
+            reset_lock_delay()
+    elif e.keysym == &quot;q&quot;:
+        if rotate_left():
+            reset_lock_delay()
     draw()
 
 root.bind(&quot;&lt;Key&gt;&quot;, on_key)
-draw(); auto_drop()
+draw()
+auto_drop()
 root.mainloop()</code></pre>
 </div>
 
@@ -2921,7 +3315,7 @@ root.mainloop()</code></pre>
   <div class="callout-body">
     <ul class="diff-list">
       <li><span class="diff-badge add">追加</span> <code>side_canvas</code>：メイン盤面の右側に幅120pxのサイドパネルを配置</li>
-      <li><span class="diff-badge add">追加</span> <code>hold_type</code>, <code>can_hold</code>：ホールド中のミノ記録と1手1回制限フラグ</li>
+      <li><span class="diff-badge add">追加</span> <code>hold_mino</code>, <code>can_hold</code>：ホールド中のミノ記録と1手1回制限フラグ</li>
       <li><span class="diff-badge add">追加</span> <code>next_queue</code> と <code>pop_piece()</code>：常に3手先までミノを予約するNEXTキューシステム</li>
       <li><span class="diff-badge add">追加</span> <code>hold()</code>：Spaceキーで現在のミノをキープ＆スワップ交換</li>
       <li><span class="diff-badge add">追加</span> <code>draw_sub()</code>：サイドパネルに縮小ミニテトリミノを描画</li>
@@ -2937,156 +3331,269 @@ root.mainloop()</code></pre>
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">import tkinter as tk
+  <pre class="line-numbers"><code class="language-python">from tkinter import *
 import random
 
-root = tk.Tk()
-root.title(&quot;第10回：ホールド＆NEXT表示&quot;)
-
 CELL_SIZE = 20
-COLUMNS, ROWS = 10, 20
-MAIN_W, MAIN_H = CELL_SIZE * COLUMNS, CELL_SIZE * ROWS
+ROWS = 20
+COLUMNS = 10
+WIDTH = COLUMNS * CELL_SIZE
+HEIGHT = ROWS * CELL_SIZE
 SIDE_W = 120
 
-frame = tk.Frame(root, bg=&quot;#12121c&quot;); frame.pack()
-canvas = tk.Canvas(frame, width=MAIN_W, height=MAIN_H, bg=&quot;#12121c&quot;); canvas.pack(side=tk.LEFT)
-side_canvas = tk.Canvas(frame, width=SIDE_W, height=MAIN_H, bg=&quot;#1a1a28&quot;); side_canvas.pack(side=tk.LEFT) # ★【今回追加】サイド枠
+field = []
+for i in range(ROWS):
+    field.append([None] * COLUMNS)
+
+root = Tk()
+root.title(&quot;第10回：ホールド＆NEXT表示&quot;)
+
+frame = Frame(root)
+frame.pack()
+canvas = Canvas(frame, width=WIDTH, height=HEIGHT)
+canvas.pack(side=LEFT)
+side_canvas = Canvas(frame, width=SIDE_W, height=HEIGHT, bg=&quot;#1a1a28&quot;)  # ★【今回追加】サイド枠
+side_canvas.pack(side=LEFT)
 
 SHAPES = {
-    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]], &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
-    &quot;O&quot;: [[1, 1], [1, 1]], &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
-    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]], &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]], &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]]
+    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+    &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
+    &quot;O&quot;: [[1, 1], [1, 1]],
+    &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
 }
-COLORS = {&quot;I&quot;: &quot;#00d2d3&quot;, &quot;O&quot;: &quot;#feca57&quot;, &quot;T&quot;: &quot;#a55eea&quot;, &quot;S&quot;: &quot;#1dd1a1&quot;, &quot;Z&quot;: &quot;#ff6b6b&quot;, &quot;J&quot;: &quot;#54a0ff&quot;, &quot;L&quot;: &quot;#ff9f43&quot;}
+COLORS = {
+    &quot;T&quot;: &quot;purple&quot;, &quot;S&quot;: &quot;green&quot;, &quot;Z&quot;: &quot;red&quot;,
+    &quot;J&quot;: &quot;blue&quot;, &quot;L&quot;: &quot;orange&quot;, &quot;O&quot;: &quot;yellow&quot;, &quot;I&quot;: &quot;cyan&quot;,
+}
 
-field = [[None for _ in range(COLUMNS)] for _ in range(ROWS)]
-is_game_over = False; bag = []
-hold_type = None # ★【今回追加】ホールド中のミノ
-can_hold = True  # ★【今回追加】1手1回制限フラグ
-next_queue = []  # ★【今回追加】NEXTキュー
+is_game_over = False
+bag = []
+hold_mino = None   # ★【今回追加】ホールド中のミノ
+can_hold = True    # ★【今回追加】1手1回制限フラグ
+next_queue = []    # ★【今回追加】NEXTキュー
 
 def refill_bag():
-    b = list(SHAPES.keys()); random.shuffle(b); bag.extend(b)
+    b = list(SHAPES.keys())
+    random.shuffle(b)
+    bag.extend(b)
 
-def pop_piece(): # ★【今回追加】NEXTキューから取り出し、常に3つ先まで補充
+def pop_piece():  # ★【今回追加】NEXTキューから取り出し、常に3つ先まで補充
     global next_queue
     while len(next_queue) &lt; 4:
-        if not bag: refill_bag()
+        if len(bag) == 0:
+            refill_bag()
         next_queue.append(bag.pop(0))
     return next_queue.pop(0)
 
-current_type = pop_piece()
-current_shape = SHAPES[current_type]
-current_x, current_y = 3, 0
+mino = pop_piece()
+current_shape = SHAPES[mino]
+x = (COLUMNS - len(current_shape[0])) // 2
+y = 0
 
-def can_place(shape, tx, ty):
+def can_place(offset_x, offset_y, shape=None):
+    if shape is None:
+        shape = current_shape
     for r in range(len(shape)):
         for c in range(len(shape[r])):
-            if shape[r][c]:
-                x, y = tx + c, ty + r
-                if x &lt; 0 or x &gt;= COLUMNS or y &gt;= ROWS: return False
-                if y &gt;= 0 and field[y][x]: return False
+            if shape[r][c] == 1:
+                fx = x + c + offset_x
+                fy = y + r + offset_y
+                if fx &lt; 0 or fx &gt;= COLUMNS:
+                    return False
+                elif fy &gt;= ROWS:
+                    return False
+                elif fy &gt;= 0 and field[fy][fx] != None:
+                    return False
     return True
 
 def get_ghost_y():
-    gy = current_y
-    while can_place(current_shape, current_x, gy + 1): gy += 1
-    return gy
+    offset = 0
+    while can_place(0, offset + 1):
+        offset = offset + 1
+    return y + offset
 
-def hold(): # ★【今回追加】Spaceキーでミノをキープ・交換！
-    global hold_type, can_hold, current_type, current_shape, current_x, current_y
-    if not can_hold or is_game_over: return
-    can_hold = False # 固定まで再ホールド禁止！
-    if hold_type is None:
-        hold_type = current_type; spawn_block()
+def hold():  # ★【今回追加】Spaceキーでミノをキープ・交換！
+    global hold_mino, can_hold, mino, current_shape, x, y
+    if not can_hold or is_game_over:
+        return
+    can_hold = False  # 固定まで再ホールド禁止！
+    if hold_mino is None:
+        hold_mino = mino
+        spawn_block()
     else:
-        current_type, hold_type = hold_type, current_type # 1行でスワップ交換！
-        current_shape = SHAPES[current_type]
-        current_x, current_y = (COLUMNS - len(current_shape[0])) // 2, 0
+        mino, hold_mino = hold_mino, mino  # スワップ交換！
+        current_shape = SHAPES[mino]
+        x = (COLUMNS - len(current_shape[0])) // 2
+        y = 0
     draw()
 
 def spawn_block():
-    global current_type, current_shape, current_x, current_y, is_game_over, can_hold
-    can_hold = True # ★【今回追加】新ミノが出たらホールド権復活！
-    current_type = pop_piece()
-    current_shape = SHAPES[current_type]
-    current_x, current_y = (COLUMNS - len(current_shape[0])) // 2, 0
-    if not can_place(current_shape, current_x, current_y): is_game_over = True
+    global mino, current_shape, x, y, is_game_over, can_hold
+    can_hold = True  # ★【今回追加】新ミノが出たらホールド権復活！
+    mino = pop_piece()
+    current_shape = SHAPES[mino]
+    x = (COLUMNS - len(current_shape[0])) // 2
+    y = 0
+    if not can_place(0, 0):
+        is_game_over = True
 
 def lock_block():
     for r in range(len(current_shape)):
         for c in range(len(current_shape[r])):
-            if current_shape[r][c] and 0 &lt;= current_y + r &lt; ROWS and 0 &lt;= current_x + c &lt; COLUMNS:
-                field[current_y + r][current_x + c] = COLORS[current_type]
-    clear_lines(); spawn_block(); draw()
+            if current_shape[r][c] == 1:
+                fx = x + c
+                fy = y + r
+                if 0 &lt;= fy &lt; ROWS and 0 &lt;= fx &lt; COLUMNS:
+                    field[fy][fx] = COLORS[mino]
+    clear_lines()
+    spawn_block()
+    draw()
 
 def clear_lines():
     global field
-    new_f = [row for row in field if None in row]
-    lines = ROWS - len(new_f)
-    field = [[None for _ in range(COLUMNS)] for _ in range(lines)] + new_f
+    new_field = []
+    lines = 0
+    for row in field:
+        if None in row:
+            new_field.append(row)
+        else:
+            lines = lines + 1
+    for i in range(lines):
+        new_field.insert(0, [None] * COLUMNS)
+    field = new_field
 
-def rot_r(s): return [list(x) for x in zip(*s[::-1])]
-def rot_l(s): return [list(x) for x in zip(*s)][::-1]
+def rotate_right():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[c][n - 1 - r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
+
+def rotate_left():
+    global current_shape
+    n = len(current_shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            new[n - 1 - c][r] = current_shape[r][c]
+    if can_place(0, 0, new):
+        current_shape = new
 
 def auto_drop():
-    global current_y
+    global y
     if not is_game_over:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1
-        else: lock_block()
+        if can_place(0, 1):
+            y = y + 1
+        else:
+            lock_block()
         draw()
-    root.after(500, auto_drop)
+    root.after(750, auto_drop)
 
-def draw_sub(cv, p, cx, cy): # ★【今回追加】サイド枠描画用
-    if not p: return
+def draw_sub(cv, p, cx, cy):  # ★【今回追加】サイド枠描画用
+    if p is None:
+        return
     shape = SHAPES[p]
     for r in range(len(shape)):
         for c in range(len(shape[r])):
-            if shape[r][c]:
-                px, py = cx + (c - len(shape[r])/2)*16, cy + (r - len(shape)/2)*16
-                cv.create_rectangle(px, py, px+16, py+16, fill=COLORS[p], outline=&quot;#12121c&quot;)
+            if shape[r][c] == 1:
+                px = cx + (c - len(shape[r]) / 2) * 16
+                py = cy + (r - len(shape) / 2) * 16
+                cv.create_rectangle(px, py, px + 16, py + 16, fill=COLORS[p])
 
 def draw():
-    canvas.delete(&quot;all&quot;); side_canvas.delete(&quot;all&quot;)
-    for x in range(0, MAIN_W, CELL_SIZE): canvas.create_line(x, 0, x, MAIN_H, fill=&quot;#232334&quot;)
-    for y in range(0, MAIN_H, CELL_SIZE): canvas.create_line(0, y, MAIN_W, y, fill=&quot;#232334&quot;)
-    for y in range(ROWS):
-        for x in range(COLUMNS):
-            if field[y][x]: canvas.create_rectangle(x*CELL_SIZE, y*CELL_SIZE, (x+1)*CELL_SIZE, (y+1)*CELL_SIZE, fill=field[y][x], outline=&quot;#232334&quot;)
+    canvas.delete(&quot;all&quot;)
+    side_canvas.delete(&quot;all&quot;)
+    for i in range(COLUMNS + 1):
+        canvas.create_line(CELL_SIZE * i, 0, CELL_SIZE * i, HEIGHT, fill=&quot;black&quot;, width=2)
+    for i in range(ROWS + 1):
+        canvas.create_line(0, CELL_SIZE * i, WIDTH, CELL_SIZE * i, fill=&quot;black&quot;, width=2)
+
+    for i in range(ROWS):
+        for j in range(COLUMNS):
+            if field[i][j] != None:
+                canvas.create_rectangle(
+                    j * CELL_SIZE, i * CELL_SIZE,
+                    (j + 1) * CELL_SIZE, (i + 1) * CELL_SIZE,
+                    fill=field[i][j]
+                )
+
     if not is_game_over:
-        gy = get_ghost_y()
+        ghost_y = get_ghost_y()
         for r in range(len(current_shape)):
             for c in range(len(current_shape[r])):
-                if current_shape[r][c]:
-                    canvas.create_rectangle((current_x+c)*CELL_SIZE, (gy+r)*CELL_SIZE, (current_x+c+1)*CELL_SIZE, (gy+r+1)*CELL_SIZE, outline=&quot;#747d8c&quot;, width=2)
-                    canvas.create_rectangle((current_x+c)*CELL_SIZE, (current_y+r)*CELL_SIZE, (current_x+c+1)*CELL_SIZE, (current_y+r+1)*CELL_SIZE, fill=COLORS[current_type], outline=&quot;#232334&quot;)
+                if current_shape[r][c] == 1:
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + ghost_y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + ghost_y + 1) * CELL_SIZE,
+                        outline=&quot;gray&quot;, width=2
+                    )
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + y + 1) * CELL_SIZE,
+                        fill=COLORS[mino]
+                    )
+    else:
+        canvas.create_rectangle(20, 160, 180, 240, fill=&quot;black&quot;, outline=&quot;red&quot;, width=2)
+        canvas.create_text(100, 190, text=&quot;GAME OVER&quot;, fill=&quot;red&quot;, font=(&quot;Arial&quot;, 16, &quot;bold&quot;))
+        canvas.create_text(100, 220, text=&quot;Press 'r' to Retry&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9))
 
     # ★【今回追加】サイドパネル描画（HOLD &amp; NEXT）
-    side_canvas.create_text(SIDE_W//2, 20, text=&quot;HOLD [Space]&quot;, fill=&quot;#fff&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
-    draw_sub(side_canvas, hold_type, SIDE_W//2, 60)
-    side_canvas.create_text(SIDE_W//2, 120, text=&quot;NEXT&quot;, fill=&quot;#fff&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
-    for i in range(min(3, len(next_queue))): draw_sub(side_canvas, next_queue[i], SIDE_W//2, 165 + i*65)
+    side_canvas.create_text(SIDE_W // 2, 20, text=&quot;HOLD [Space]&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
+    draw_sub(side_canvas, hold_mino, SIDE_W // 2, 60)
+    side_canvas.create_text(SIDE_W // 2, 120, text=&quot;NEXT&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
+    for i in range(min(3, len(next_queue))):
+        draw_sub(side_canvas, next_queue[i], SIDE_W // 2, 165 + i * 65)
 
 def on_key(e):
-    global current_x, current_y, current_shape, is_game_over
-    if is_game_over: return
-    if e.keysym == &quot;space&quot;: hold() # ★【今回追加】Spaceキーでホールド！
-    elif e.keysym == &quot;Left&quot; and can_place(current_shape, current_x - 1, current_y): current_x -= 1
-    elif e.keysym == &quot;Right&quot; and can_place(current_shape, current_x + 1, current_y): current_x += 1
-    elif e.keysym == &quot;Down&quot;:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1
-        else: lock_block()
-    elif e.keysym == &quot;Up&quot;: current_y = get_ghost_y(); lock_block()
-    elif e.keysym in (&quot;d&quot;, &quot;D&quot;):
-        ns = rot_r(current_shape)
-        if can_place(ns, current_x, current_y): current_shape = ns
-    elif e.keysym in (&quot;a&quot;, &quot;A&quot;):
-        ns = rot_l(current_shape)
-        if can_place(ns, current_x, current_y): current_shape = ns
+    global x, y, field, is_game_over, hold_mino, next_queue, bag
+    if e.keysym == &quot;r&quot; and is_game_over:
+        field = []
+        for i in range(ROWS):
+            field.append([None] * COLUMNS)
+        bag = []
+        next_queue = []
+        hold_mino = None
+        is_game_over = False
+        spawn_block()
+        draw()
+        return
+    if is_game_over:
+        return
+    if e.keysym == &quot;space&quot;:
+        hold()  # ★【今回追加】Spaceキーでホールド！
+    elif e.keysym == &quot;a&quot;:
+        if can_place(-1, 0):
+            x = x - 1
+    elif e.keysym == &quot;d&quot;:
+        if can_place(1, 0):
+            x = x + 1
+    elif e.keysym == &quot;s&quot;:
+        if can_place(0, 1):
+            y = y + 1
+        else:
+            lock_block()
+    elif e.keysym == &quot;w&quot;:
+        y = get_ghost_y()
+        lock_block()
+    elif e.keysym == &quot;e&quot;:
+        rotate_right()
+    elif e.keysym == &quot;q&quot;:
+        rotate_left()
     draw()
 
 root.bind(&quot;&lt;Key&gt;&quot;, on_key)
-draw(); auto_drop()
+draw()
+auto_drop()
 root.mainloop()</code></pre>
 </div>
 
@@ -3207,7 +3714,7 @@ root.mainloop()</code></pre>
       <li><span class="diff-badge add">追加</span> <code>SRS_KICKS</code>：スーパーローテーションシステム（SRS）のオフセット座標テーブル</li>
       <li><span class="diff-badge add">追加</span> <code>rotation = 0</code>：現在の向き状態（0:上, 1:右, 2:下, 3:左）を追跡</li>
       <li><span class="diff-badge add">追加</span> <code>try_srs_rotate(is_right)</code>：衝突時に5箇所のズレ位置をお試し判定してスッと回す壁キック回転関数</li>
-      <li><span class="diff-badge mod">変更</span> <code>on_key(e)</code> の Dキー・Aキーを <code>try_srs_rotate(True)</code> / <code>try_srs_rotate(False)</code> に置き換え</li>
+      <li><span class="diff-badge mod">変更</span> <code>on_key(e)</code> の Eキー・Qキーを <code>try_srs_rotate(True)</code> / <code>try_srs_rotate(False)</code> に置き換え</li>
       <li><span class="diff-badge mod">変更</span> <code>hold()</code> と <code>spawn_block()</code> で新ミノ出現時に <code>rotation = 0</code> にリセット</li>
     </ul>
   </div>
@@ -3220,20 +3727,29 @@ root.mainloop()</code></pre>
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">import tkinter as tk
+  <pre class="line-numbers"><code class="language-python">from tkinter import *
 import random
 
-root = tk.Tk()
-root.title(&quot;第11回：SRS準拠 壁キック回転&quot;)
-
 CELL_SIZE = 20
-COLUMNS, ROWS = 10, 20
-MAIN_W, MAIN_H = CELL_SIZE * COLUMNS, CELL_SIZE * ROWS
+ROWS = 20
+COLUMNS = 10
+WIDTH = COLUMNS * CELL_SIZE
+HEIGHT = ROWS * CELL_SIZE
 SIDE_W = 120
 
-frame = tk.Frame(root, bg=&quot;#12121c&quot;); frame.pack()
-canvas = tk.Canvas(frame, width=MAIN_W, height=MAIN_H, bg=&quot;#12121c&quot;); canvas.pack(side=tk.LEFT)
-side_canvas = tk.Canvas(frame, width=SIDE_W, height=MAIN_H, bg=&quot;#1a1a28&quot;); side_canvas.pack(side=tk.LEFT)
+field = []
+for i in range(ROWS):
+    field.append([None] * COLUMNS)
+
+root = Tk()
+root.title(&quot;第11回：SRS準拠 壁キック回転&quot;)
+
+frame = Frame(root)
+frame.pack()
+canvas = Canvas(frame, width=WIDTH, height=HEIGHT)
+canvas.pack(side=LEFT)
+side_canvas = Canvas(frame, width=SIDE_W, height=HEIGHT, bg=&quot;#1a1a28&quot;)
+side_canvas.pack(side=LEFT)
 
 # ★【今回追加】SRS壁キックオフセットテーブル（JLSTZ用）
 SRS_KICKS = {
@@ -3248,155 +3764,259 @@ SRS_KICKS = {
 }
 
 SHAPES = {
-    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]], &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
-    &quot;O&quot;: [[1, 1], [1, 1]], &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
-    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]], &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]], &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]]
+    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+    &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
+    &quot;O&quot;: [[1, 1], [1, 1]],
+    &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
 }
-COLORS = {&quot;I&quot;: &quot;#00d2d3&quot;, &quot;O&quot;: &quot;#feca57&quot;, &quot;T&quot;: &quot;#a55eea&quot;, &quot;S&quot;: &quot;#1dd1a1&quot;, &quot;Z&quot;: &quot;#ff6b6b&quot;, &quot;J&quot;: &quot;#54a0ff&quot;, &quot;L&quot;: &quot;#ff9f43&quot;}
+COLORS = {
+    &quot;T&quot;: &quot;purple&quot;, &quot;S&quot;: &quot;green&quot;, &quot;Z&quot;: &quot;red&quot;,
+    &quot;J&quot;: &quot;blue&quot;, &quot;L&quot;: &quot;orange&quot;, &quot;O&quot;: &quot;yellow&quot;, &quot;I&quot;: &quot;cyan&quot;,
+}
 
-field = [[None for _ in range(COLUMNS)] for _ in range(ROWS)]
-is_game_over = False; bag = []; hold_type = None; can_hold = True; next_queue = []
+is_game_over = False
+bag = []
+hold_mino = None
+can_hold = True
+next_queue = []
 rotation = 0  # ★【今回追加】回転状態：0:上, 1:右, 2:下, 3:左
 
 def refill_bag():
-    b = list(SHAPES.keys()); random.shuffle(b); bag.extend(b)
+    b = list(SHAPES.keys())
+    random.shuffle(b)
+    bag.extend(b)
 
 def pop_piece():
     global next_queue
     while len(next_queue) &lt; 4:
-        if not bag: refill_bag()
+        if len(bag) == 0:
+            refill_bag()
         next_queue.append(bag.pop(0))
     return next_queue.pop(0)
 
-current_type = pop_piece()
-current_shape = SHAPES[current_type]
-current_x, current_y = 3, 0
+mino = pop_piece()
+current_shape = SHAPES[mino]
+x = (COLUMNS - len(current_shape[0])) // 2
+y = 0
 
-def can_place(shape, tx, ty):
+def can_place(offset_x, offset_y, shape=None):
+    if shape is None:
+        shape = current_shape
     for r in range(len(shape)):
         for c in range(len(shape[r])):
-            if shape[r][c]:
-                x, y = tx + c, ty + r
-                if x &lt; 0 or x &gt;= COLUMNS or y &gt;= ROWS: return False
-                if y &gt;= 0 and field[y][x]: return False
+            if shape[r][c] == 1:
+                fx = x + c + offset_x
+                fy = y + r + offset_y
+                if fx &lt; 0 or fx &gt;= COLUMNS:
+                    return False
+                elif fy &gt;= ROWS:
+                    return False
+                elif fy &gt;= 0 and field[fy][fx] != None:
+                    return False
     return True
 
 def get_ghost_y():
-    gy = current_y
-    while can_place(current_shape, current_x, gy + 1): gy += 1
-    return gy
+    offset = 0
+    while can_place(0, offset + 1):
+        offset = offset + 1
+    return y + offset
 
-def rot_r(s): return [list(x) for x in zip(*s[::-1])]
-def rot_l(s): return [list(x) for x in zip(*s)][::-1]
+def make_rotated(shape, is_right):  # ★forループで回転後の形を作る
+    n = len(shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            if is_right:
+                new[c][n - 1 - r] = shape[r][c]
+            else:
+                new[n - 1 - c][r] = shape[r][c]
+    return new
 
-def try_srs_rotate(is_right): # ★【今回追加】標準仕様：SRS壁キック5段階テスト！
-    global current_shape, rotation, current_x, current_y
-    if current_type == &quot;O&quot;: return  # Oミノは回転不要
-    new_rot = (rotation + 1) % 4 if is_right else (rotation - 1) % 4
-    new_shape = rot_r(current_shape) if is_right else rot_l(current_shape)
+def try_srs_rotate(is_right):  # ★【今回追加】SRS壁キック5段階テスト！
+    global current_shape, rotation, x, y
+    if mino == &quot;O&quot;:
+        return False  # Oミノは回転不要
+    if is_right:
+        new_rot = (rotation + 1) % 4
+    else:
+        new_rot = (rotation - 1) % 4
+    new_shape = make_rotated(current_shape, is_right)
 
     test_offsets = SRS_KICKS.get((rotation, new_rot), [(0, 0)])
-    for ox, oy in test_offsets: # ★5つの候補位置を順にお試し！
-        if can_place(new_shape, current_x + ox, current_y - oy):
+    for ox, oy in test_offsets:  # ★5つの候補位置を順にお試し！
+        if can_place(ox, -oy, new_shape):
             current_shape = new_shape
-            current_x += ox
-            current_y -= oy
+            x = x + ox
+            y = y - oy
             rotation = new_rot
             return True
     return False
 
 def hold():
-    global hold_type, can_hold, current_type, current_shape, current_x, current_y, rotation
-    if not can_hold or is_game_over: return
+    global hold_mino, can_hold, mino, current_shape, x, y, rotation
+    if not can_hold or is_game_over:
+        return
     can_hold = False
     rotation = 0
-    if hold_type is None:
-        hold_type = current_type; spawn_block()
+    if hold_mino is None:
+        hold_mino = mino
+        spawn_block()
     else:
-        current_type, hold_type = hold_type, current_type
-        current_shape = SHAPES[current_type]
-        current_x, current_y = (COLUMNS - len(current_shape[0])) // 2, 0
+        mino, hold_mino = hold_mino, mino
+        current_shape = SHAPES[mino]
+        x = (COLUMNS - len(current_shape[0])) // 2
+        y = 0
     draw()
 
 def spawn_block():
-    global current_type, current_shape, current_x, current_y, is_game_over, can_hold, rotation
+    global mino, current_shape, x, y, is_game_over, can_hold, rotation
     can_hold = True
     rotation = 0
-    current_type = pop_piece()
-    current_shape = SHAPES[current_type]
-    current_x, current_y = (COLUMNS - len(current_shape[0])) // 2, 0
-    if not can_place(current_shape, current_x, current_y): is_game_over = True
+    mino = pop_piece()
+    current_shape = SHAPES[mino]
+    x = (COLUMNS - len(current_shape[0])) // 2
+    y = 0
+    if not can_place(0, 0):
+        is_game_over = True
 
 def lock_block():
     for r in range(len(current_shape)):
         for c in range(len(current_shape[r])):
-            if current_shape[r][c] and 0 &lt;= current_y + r &lt; ROWS and 0 &lt;= current_x + c &lt; COLUMNS:
-                field[current_y + r][current_x + c] = COLORS[current_type]
-    clear_lines(); spawn_block(); draw()
+            if current_shape[r][c] == 1:
+                fx = x + c
+                fy = y + r
+                if 0 &lt;= fy &lt; ROWS and 0 &lt;= fx &lt; COLUMNS:
+                    field[fy][fx] = COLORS[mino]
+    clear_lines()
+    spawn_block()
+    draw()
 
 def clear_lines():
     global field
-    new_f = [row for row in field if None in row]
-    lines = ROWS - len(new_f)
-    field = [[None for _ in range(COLUMNS)] for _ in range(lines)] + new_f
+    new_field = []
+    lines = 0
+    for row in field:
+        if None in row:
+            new_field.append(row)
+        else:
+            lines = lines + 1
+    for i in range(lines):
+        new_field.insert(0, [None] * COLUMNS)
+    field = new_field
 
 def auto_drop():
-    global current_y
+    global y
     if not is_game_over:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1
-        else: lock_block()
+        if can_place(0, 1):
+            y = y + 1
+        else:
+            lock_block()
         draw()
-    root.after(500, auto_drop)
+    root.after(750, auto_drop)
 
 def draw_sub(cv, p, cx, cy):
-    if not p: return
+    if p is None:
+        return
     shape = SHAPES[p]
     for r in range(len(shape)):
         for c in range(len(shape[r])):
-            if shape[r][c]:
-                px, py = cx + (c - len(shape[r])/2)*16, cy + (r - len(shape)/2)*16
-                cv.create_rectangle(px, py, px+16, py+16, fill=COLORS[p], outline=&quot;#12121c&quot;)
+            if shape[r][c] == 1:
+                px = cx + (c - len(shape[r]) / 2) * 16
+                py = cy + (r - len(shape) / 2) * 16
+                cv.create_rectangle(px, py, px + 16, py + 16, fill=COLORS[p])
 
 def draw():
-    canvas.delete(&quot;all&quot;); side_canvas.delete(&quot;all&quot;)
-    for x in range(0, MAIN_W, CELL_SIZE): canvas.create_line(x, 0, x, MAIN_H, fill=&quot;#232334&quot;)
-    for y in range(0, MAIN_H, CELL_SIZE): canvas.create_line(0, y, MAIN_W, y, fill=&quot;#232334&quot;)
-    for y in range(ROWS):
-        for x in range(COLUMNS):
-            if field[y][x]: canvas.create_rectangle(x*CELL_SIZE, y*CELL_SIZE, (x+1)*CELL_SIZE, (y+1)*CELL_SIZE, fill=field[y][x], outline=&quot;#232334&quot;)
+    canvas.delete(&quot;all&quot;)
+    side_canvas.delete(&quot;all&quot;)
+    for i in range(COLUMNS + 1):
+        canvas.create_line(CELL_SIZE * i, 0, CELL_SIZE * i, HEIGHT, fill=&quot;black&quot;, width=2)
+    for i in range(ROWS + 1):
+        canvas.create_line(0, CELL_SIZE * i, WIDTH, CELL_SIZE * i, fill=&quot;black&quot;, width=2)
+
+    for i in range(ROWS):
+        for j in range(COLUMNS):
+            if field[i][j] != None:
+                canvas.create_rectangle(
+                    j * CELL_SIZE, i * CELL_SIZE,
+                    (j + 1) * CELL_SIZE, (i + 1) * CELL_SIZE,
+                    fill=field[i][j]
+                )
+
     if not is_game_over:
-        gy = get_ghost_y()
+        ghost_y = get_ghost_y()
         for r in range(len(current_shape)):
             for c in range(len(current_shape[r])):
-                if current_shape[r][c]:
-                    canvas.create_rectangle((current_x+c)*CELL_SIZE, (gy+r)*CELL_SIZE, (current_x+c+1)*CELL_SIZE, (gy+r+1)*CELL_SIZE, outline=&quot;#747d8c&quot;, width=2)
-                    canvas.create_rectangle((current_x+c)*CELL_SIZE, (current_y+r)*CELL_SIZE, (current_x+c+1)*CELL_SIZE, (current_y+r+1)*CELL_SIZE, fill=COLORS[current_type], outline=&quot;#232334&quot;)
+                if current_shape[r][c] == 1:
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + ghost_y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + ghost_y + 1) * CELL_SIZE,
+                        outline=&quot;gray&quot;, width=2
+                    )
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + y + 1) * CELL_SIZE,
+                        fill=COLORS[mino]
+                    )
+    else:
+        canvas.create_rectangle(20, 160, 180, 240, fill=&quot;black&quot;, outline=&quot;red&quot;, width=2)
+        canvas.create_text(100, 190, text=&quot;GAME OVER&quot;, fill=&quot;red&quot;, font=(&quot;Arial&quot;, 16, &quot;bold&quot;))
+        canvas.create_text(100, 220, text=&quot;Press 'r' to Retry&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9))
 
-    side_canvas.create_text(SIDE_W//2, 20, text=&quot;HOLD [Space]&quot;, fill=&quot;#fff&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
-    draw_sub(side_canvas, hold_type, SIDE_W//2, 60)
-    side_canvas.create_text(SIDE_W//2, 120, text=&quot;NEXT&quot;, fill=&quot;#fff&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
-    for i in range(min(3, len(next_queue))): draw_sub(side_canvas, next_queue[i], SIDE_W//2, 165 + i*65)
+    side_canvas.create_text(SIDE_W // 2, 20, text=&quot;HOLD [Space]&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
+    draw_sub(side_canvas, hold_mino, SIDE_W // 2, 60)
+    side_canvas.create_text(SIDE_W // 2, 120, text=&quot;NEXT&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
+    for i in range(min(3, len(next_queue))):
+        draw_sub(side_canvas, next_queue[i], SIDE_W // 2, 165 + i * 65)
 
 def on_key(e):
-    global current_x, current_y, current_shape, is_game_over
-    if is_game_over: return
-    if e.keysym == &quot;space&quot;: hold()
-    elif e.keysym == &quot;Left&quot; and can_place(current_shape, current_x - 1, current_y): current_x -= 1
-    elif e.keysym == &quot;Right&quot; and can_place(current_shape, current_x + 1, current_y): current_x += 1
-    elif e.keysym == &quot;Down&quot;:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1
-        else: lock_block()
-    elif e.keysym == &quot;Up&quot;: current_y = get_ghost_y(); lock_block()
-    elif e.keysym in (&quot;d&quot;, &quot;D&quot;): try_srs_rotate(True); draw()   # ★【今回追加】SRS右回転
-    elif e.keysym in (&quot;a&quot;, &quot;A&quot;): try_srs_rotate(False); draw()  # ★【今回追加】SRS左回転
+    global x, y, field, is_game_over, hold_mino, next_queue, bag
+    if e.keysym == &quot;r&quot; and is_game_over:
+        field = []
+        for i in range(ROWS):
+            field.append([None] * COLUMNS)
+        bag = []
+        next_queue = []
+        hold_mino = None
+        is_game_over = False
+        spawn_block()
+        draw()
+        return
+    if is_game_over:
+        return
+    if e.keysym == &quot;space&quot;:
+        hold()
+    elif e.keysym == &quot;a&quot;:
+        if can_place(-1, 0):
+            x = x - 1
+    elif e.keysym == &quot;d&quot;:
+        if can_place(1, 0):
+            x = x + 1
+    elif e.keysym == &quot;s&quot;:
+        if can_place(0, 1):
+            y = y + 1
+        else:
+            lock_block()
+    elif e.keysym == &quot;w&quot;:
+        y = get_ghost_y()
+        lock_block()
+    elif e.keysym == &quot;e&quot;:  # ★【今回追加】SRS右回転
+        try_srs_rotate(True)
+    elif e.keysym == &quot;q&quot;:  # ★【今回追加】SRS左回転
+        try_srs_rotate(False)
     draw()
 
 root.bind(&quot;&lt;Key&gt;&quot;, on_key)
-draw(); auto_drop()
+draw()
+auto_drop()
 root.mainloop()</code></pre>
 </div>
 
-<div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><br>① 左右の壁にピッタリくっついた状態で A/D キーを押すと、壁を蹴って内側にズレながら回転します！<br>② 普通なら引っかかって回らない狭い場所でも、スパスパ快適に回転できる快適な操作感を体感しましょう！</div></div>
+<div class="callout callout-success"><div class="callout-header"><span class="callout-icon">✅</span><span class="callout-tag">動作確認</span></div><div class="callout-body"><br>① 左右の壁にピッタリくっついた状態で Q / E キーを押すと、壁を蹴って内側にズレながら回転します！<br>② 普通なら引っかかって回らない狭い場所でも、スパスパ快適に回転できる操作感を体感しましょう！</div></div>
 <hr class="section-divider">
 
   <div class="lesson-pagination">
@@ -3456,7 +4076,7 @@ root.mainloop()</code></pre>
     <g transform="translate(210, 30)">
       <rect x="0" y="0" width="430" height="135" fill="#1e1e2d" stroke="#8b5cf6" stroke-width="1.5" rx="8"/>
       <text x="20" y="28" fill="#c4b5fd" font-size="13" font-weight="bold">【3コーナー判定の2大成立条件】</text>
-      <text x="20" y="55" fill="#cbd5e1" font-size="11.5">条件①：直前の操作が「回転（A/Dキー）」であること</text>
+      <text x="20" y="55" fill="#cbd5e1" font-size="11.5">条件①：直前の操作が「回転（Q/Eキー）」であること</text>
       <text x="20" y="80" fill="#cbd5e1" font-size="11.5">条件②：Tミノの中心から見た4隅（★印）のうち、</text>
       <text x="40" y="102" fill="#fde047" font-size="12" font-weight="bold">【3箇所以上】が「壁」または「ブロック」で埋まっていること！</text>
       <text x="20" y="125" fill="#34d399" font-size="11">➔ 条件を満たすと「★ T-SPIN !! ★」の特別演出が発生！</text>
@@ -3491,20 +4111,29 @@ root.mainloop()</code></pre>
       <button class="code-btn copy-btn" title="コードをクリップボードにコピー"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="btn-text">コピー</span></button>
     </div>
   </div>
-  <pre class="line-numbers"><code class="language-python">import tkinter as tk
+  <pre class="line-numbers"><code class="language-python">from tkinter import *
 import random
 
-root = tk.Tk()
-root.title(&quot;第12回：究極完成！T-Spin判定付きテトリス風落ちものパズル&quot;)
-
 CELL_SIZE = 20
-COLUMNS, ROWS = 10, 20
-MAIN_W, MAIN_H = CELL_SIZE * COLUMNS, CELL_SIZE * ROWS
+ROWS = 20
+COLUMNS = 10
+WIDTH = COLUMNS * CELL_SIZE
+HEIGHT = ROWS * CELL_SIZE
 SIDE_W = 120
 
-frame = tk.Frame(root, bg=&quot;#12121c&quot;); frame.pack()
-canvas = tk.Canvas(frame, width=MAIN_W, height=MAIN_H, bg=&quot;#12121c&quot;); canvas.pack(side=tk.LEFT)
-side_canvas = tk.Canvas(frame, width=SIDE_W, height=MAIN_H, bg=&quot;#1a1a28&quot;); side_canvas.pack(side=tk.LEFT)
+field = []
+for i in range(ROWS):
+    field.append([None] * COLUMNS)
+
+root = Tk()
+root.title(&quot;第12回：究極完成！T-Spin判定付きテトリス風落ちものパズル&quot;)
+
+frame = Frame(root)
+frame.pack()
+canvas = Canvas(frame, width=WIDTH, height=HEIGHT)
+canvas.pack(side=LEFT)
+side_canvas = Canvas(frame, width=SIDE_W, height=HEIGHT, bg=&quot;#1a1a28&quot;)
+side_canvas.pack(side=LEFT)
 
 # SRS壁キックオフセットテーブル（JLSTZ用）
 SRS_KICKS = {
@@ -3519,177 +4148,288 @@ SRS_KICKS = {
 }
 
 SHAPES = {
-    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]], &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
-    &quot;O&quot;: [[1, 1], [1, 1]], &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
-    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]], &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]], &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]]
+    &quot;T&quot;: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;S&quot;: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    &quot;Z&quot;: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+    &quot;J&quot;: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+    &quot;L&quot;: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
+    &quot;O&quot;: [[1, 1], [1, 1]],
+    &quot;I&quot;: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
 }
-COLORS = {&quot;I&quot;: &quot;#00d2d3&quot;, &quot;O&quot;: &quot;#feca57&quot;, &quot;T&quot;: &quot;#a55eea&quot;, &quot;S&quot;: &quot;#1dd1a1&quot;, &quot;Z&quot;: &quot;#ff6b6b&quot;, &quot;J&quot;: &quot;#54a0ff&quot;, &quot;L&quot;: &quot;#ff9f43&quot;}
+COLORS = {
+    &quot;T&quot;: &quot;purple&quot;, &quot;S&quot;: &quot;green&quot;, &quot;Z&quot;: &quot;red&quot;,
+    &quot;J&quot;: &quot;blue&quot;, &quot;L&quot;: &quot;orange&quot;, &quot;O&quot;: &quot;yellow&quot;, &quot;I&quot;: &quot;cyan&quot;,
+}
 
-field = [[None for _ in range(COLUMNS)] for _ in range(ROWS)]
-is_game_over = False; bag = []; hold_type = None; can_hold = True; next_queue = []
+is_game_over = False
+bag = []
+hold_mino = None
+can_hold = True
+next_queue = []
 rotation = 0
-last_action_was_rotate = False # ★【今回追加】T-Spin用：直前の操作が回転だったか
-tspin_banner = &quot;&quot;              # ★【今回追加】T-Spin演出テキスト
+last_action_was_rotate = False  # ★【今回追加】T-Spin用：直前の操作が回転だったか
+tspin_banner = &quot;&quot;               # ★【今回追加】T-Spin演出テキスト
 
 def refill_bag():
-    b = list(SHAPES.keys()); random.shuffle(b); bag.extend(b)
+    b = list(SHAPES.keys())
+    random.shuffle(b)
+    bag.extend(b)
 
 def pop_piece():
     global next_queue
     while len(next_queue) &lt; 4:
-        if not bag: refill_bag()
+        if len(bag) == 0:
+            refill_bag()
         next_queue.append(bag.pop(0))
     return next_queue.pop(0)
 
-current_type = pop_piece()
-current_shape = SHAPES[current_type]
-current_x, current_y = 3, 0
+mino = pop_piece()
+current_shape = SHAPES[mino]
+x = (COLUMNS - len(current_shape[0])) // 2
+y = 0
 
-def can_place(shape, tx, ty):
+def can_place(offset_x, offset_y, shape=None):
+    if shape is None:
+        shape = current_shape
     for r in range(len(shape)):
         for c in range(len(shape[r])):
-            if shape[r][c]:
-                x, y = tx + c, ty + r
-                if x &lt; 0 or x &gt;= COLUMNS or y &gt;= ROWS: return False
-                if y &gt;= 0 and field[y][x]: return False
+            if shape[r][c] == 1:
+                fx = x + c + offset_x
+                fy = y + r + offset_y
+                if fx &lt; 0 or fx &gt;= COLUMNS:
+                    return False
+                elif fy &gt;= ROWS:
+                    return False
+                elif fy &gt;= 0 and field[fy][fx] != None:
+                    return False
     return True
 
 def get_ghost_y():
-    gy = current_y
-    while can_place(current_shape, current_x, gy + 1): gy += 1
-    return gy
+    offset = 0
+    while can_place(0, offset + 1):
+        offset = offset + 1
+    return y + offset
 
-def rot_r(s): return [list(x) for x in zip(*s[::-1])]
-def rot_l(s): return [list(x) for x in zip(*s)][::-1]
+def make_rotated(shape, is_right):
+    n = len(shape)
+    new = []
+    for i in range(n):
+        new.append([0] * n)
+    for r in range(n):
+        for c in range(n):
+            if is_right:
+                new[c][n - 1 - r] = shape[r][c]
+            else:
+                new[n - 1 - c][r] = shape[r][c]
+    return new
 
-def try_srs_rotate(is_right): # SRS壁キック回転
-    global current_shape, rotation, current_x, current_y, last_action_was_rotate
-    if current_type == &quot;O&quot;: return False
-    new_rot = (rotation + 1) % 4 if is_right else (rotation - 1) % 4
-    new_shape = rot_r(current_shape) if is_right else rot_l(current_shape)
+def try_srs_rotate(is_right):
+    global current_shape, rotation, x, y, last_action_was_rotate
+    if mino == &quot;O&quot;:
+        return False
+    if is_right:
+        new_rot = (rotation + 1) % 4
+    else:
+        new_rot = (rotation - 1) % 4
+    new_shape = make_rotated(current_shape, is_right)
 
     test_offsets = SRS_KICKS.get((rotation, new_rot), [(0, 0)])
     for ox, oy in test_offsets:
-        if can_place(new_shape, current_x + ox, current_y - oy):
+        if can_place(ox, -oy, new_shape):
             current_shape = new_shape
-            current_x += ox
-            current_y -= oy
+            x = x + ox
+            y = y - oy
             rotation = new_rot
-            last_action_was_rotate = True # ★回転成功でフラグON！
+            last_action_was_rotate = True  # ★回転成功でフラグON！
             return True
     return False
 
-def check_t_spin(): # ★【今回追加】標準仕様：3コーナー判定！
-    if current_type != &quot;T&quot; or not last_action_was_rotate: return False
-    cx, cy = current_x + 1, current_y + 1 # Tミノ中心
-    corners = [(cx-1, cy-1), (cx+1, cy-1), (cx-1, cy+1), (cx+1, cy+1)]
-    occupied = sum(1 for x, y in corners if x &lt; 0 or x &gt;= COLUMNS or y &gt;= ROWS or (y &gt;= 0 and field[y][x]))
-    return occupied &gt;= 3 # 4隅中3隅以上が塞がっていれば T-Spin 成立！
+def check_t_spin():  # ★【今回追加】3コーナー判定！
+    if mino != &quot;T&quot; or not last_action_was_rotate:
+        return False
+    cx = x + 1
+    cy = y + 1  # Tミノ中心
+    corners = [(cx - 1, cy - 1), (cx + 1, cy - 1), (cx - 1, cy + 1), (cx + 1, cy + 1)]
+    occupied = 0
+    for px, py in corners:
+        if px &lt; 0 or px &gt;= COLUMNS or py &gt;= ROWS or (py &gt;= 0 and field[py][px] != None):
+            occupied = occupied + 1
+    return occupied &gt;= 3  # 4隅中3隅以上が塞がっていれば T-Spin 成立！
 
 def lock_block():
     global tspin_banner, last_action_was_rotate
-    is_tspin = check_t_spin() # ★【今回追加】T-Spin判定！
+    is_tspin = check_t_spin()  # ★【今回追加】T-Spin判定！
     for r in range(len(current_shape)):
         for c in range(len(current_shape[r])):
-            if current_shape[r][c] and 0 &lt;= current_y + r &lt; ROWS and 0 &lt;= current_x + c &lt; COLUMNS:
-                field[current_y + r][current_x + c] = COLORS[current_type]
+            if current_shape[r][c] == 1:
+                fx = x + c
+                fy = y + r
+                if 0 &lt;= fy &lt; ROWS and 0 &lt;= fx &lt; COLUMNS:
+                    field[fy][fx] = COLORS[mino]
     lines = clear_lines()
-    if is_tspin: # ★【今回追加】Tスピンボーナス表示！
+    if is_tspin:  # ★【今回追加】Tスピンボーナス表示！
         names = {0: &quot;T-SPIN!&quot;, 1: &quot;T-SPIN SINGLE!&quot;, 2: &quot;T-SPIN DOUBLE!&quot;, 3: &quot;T-SPIN TRIPLE!&quot;}
         tspin_banner = names.get(lines, &quot;T-SPIN!&quot;)
     else:
         tspin_banner = &quot;&quot;
     last_action_was_rotate = False
-    spawn_block(); draw()
+    spawn_block()
+    draw()
 
 def clear_lines():
     global field
-    new_f = [row for row in field if None in row]
-    lines = ROWS - len(new_f)
-    field = [[None for _ in range(COLUMNS)] for _ in range(lines)] + new_f
+    new_field = []
+    lines = 0
+    for row in field:
+        if None in row:
+            new_field.append(row)
+        else:
+            lines = lines + 1
+    for i in range(lines):
+        new_field.insert(0, [None] * COLUMNS)
+    field = new_field
     return lines
 
 def hold():
-    global hold_type, can_hold, current_type, current_shape, current_x, current_y, rotation, last_action_was_rotate
-    if not can_hold or is_game_over: return
+    global hold_mino, can_hold, mino, current_shape, x, y, rotation, last_action_was_rotate
+    if not can_hold or is_game_over:
+        return
     can_hold = False
     rotation = 0
     last_action_was_rotate = False
-    if hold_type is None: hold_type = current_type; spawn_block()
+    if hold_mino is None:
+        hold_mino = mino
+        spawn_block()
     else:
-        current_type, hold_type = hold_type, current_type
-        current_shape = SHAPES[current_type]
-        current_x, current_y = (COLUMNS - len(current_shape[0])) // 2, 0
+        mino, hold_mino = hold_mino, mino
+        current_shape = SHAPES[mino]
+        x = (COLUMNS - len(current_shape[0])) // 2
+        y = 0
     draw()
 
 def spawn_block():
-    global current_type, current_shape, current_x, current_y, is_game_over, can_hold, rotation, last_action_was_rotate
+    global mino, current_shape, x, y, is_game_over, can_hold, rotation, last_action_was_rotate
     can_hold = True
     rotation = 0
     last_action_was_rotate = False
-    current_type = pop_piece()
-    current_shape = SHAPES[current_type]
-    current_x, current_y = (COLUMNS - len(current_shape[0])) // 2, 0
-    if not can_place(current_shape, current_x, current_y): is_game_over = True
+    mino = pop_piece()
+    current_shape = SHAPES[mino]
+    x = (COLUMNS - len(current_shape[0])) // 2
+    y = 0
+    if not can_place(0, 0):
+        is_game_over = True
 
 def auto_drop():
-    global current_y, last_action_was_rotate
+    global y, last_action_was_rotate
     if not is_game_over:
-        if can_place(current_shape, current_x, current_y + 1):
-            current_y += 1
+        if can_place(0, 1):
+            y = y + 1
             last_action_was_rotate = False
         else:
             lock_block()
         draw()
-    root.after(500, auto_drop)
+    root.after(750, auto_drop)
 
 def draw_sub(cv, p, cx, cy):
-    if not p: return
+    if p is None:
+        return
     shape = SHAPES[p]
     for r in range(len(shape)):
         for c in range(len(shape[r])):
-            if shape[r][c]:
-                px, py = cx + (c - len(shape[r])/2)*16, cy + (r - len(shape)/2)*16
-                cv.create_rectangle(px, py, px+16, py+16, fill=COLORS[p], outline=&quot;#12121c&quot;)
+            if shape[r][c] == 1:
+                px = cx + (c - len(shape[r]) / 2) * 16
+                py = cy + (r - len(shape) / 2) * 16
+                cv.create_rectangle(px, py, px + 16, py + 16, fill=COLORS[p])
 
 def draw():
-    canvas.delete(&quot;all&quot;); side_canvas.delete(&quot;all&quot;)
-    for x in range(0, MAIN_W, CELL_SIZE): canvas.create_line(x, 0, x, MAIN_H, fill=&quot;#232334&quot;)
-    for y in range(0, MAIN_H, CELL_SIZE): canvas.create_line(0, y, MAIN_W, y, fill=&quot;#232334&quot;)
-    for y in range(ROWS):
-        for x in range(COLUMNS):
-            if field[y][x]: canvas.create_rectangle(x*CELL_SIZE, y*CELL_SIZE, (x+1)*CELL_SIZE, (y+1)*CELL_SIZE, fill=field[y][x], outline=&quot;#232334&quot;)
+    canvas.delete(&quot;all&quot;)
+    side_canvas.delete(&quot;all&quot;)
+    for i in range(COLUMNS + 1):
+        canvas.create_line(CELL_SIZE * i, 0, CELL_SIZE * i, HEIGHT, fill=&quot;black&quot;, width=2)
+    for i in range(ROWS + 1):
+        canvas.create_line(0, CELL_SIZE * i, WIDTH, CELL_SIZE * i, fill=&quot;black&quot;, width=2)
+
+    for i in range(ROWS):
+        for j in range(COLUMNS):
+            if field[i][j] != None:
+                canvas.create_rectangle(
+                    j * CELL_SIZE, i * CELL_SIZE,
+                    (j + 1) * CELL_SIZE, (i + 1) * CELL_SIZE,
+                    fill=field[i][j]
+                )
+
     if not is_game_over:
-        gy = get_ghost_y()
+        ghost_y = get_ghost_y()
         for r in range(len(current_shape)):
             for c in range(len(current_shape[r])):
-                if current_shape[r][c]:
-                    canvas.create_rectangle((current_x+c)*CELL_SIZE, (gy+r)*CELL_SIZE, (current_x+c+1)*CELL_SIZE, (gy+r+1)*CELL_SIZE, outline=&quot;#747d8c&quot;, width=2)
-                    canvas.create_rectangle((current_x+c)*CELL_SIZE, (current_y+r)*CELL_SIZE, (current_x+c+1)*CELL_SIZE, (current_y+r+1)*CELL_SIZE, fill=COLORS[current_type], outline=&quot;#232334&quot;)
-        if tspin_banner: canvas.create_text(MAIN_W // 2, 50, text=tspin_banner, fill=&quot;#ffd32a&quot;, font=(&quot;Arial&quot;, 12, &quot;bold&quot;)) # ★【今回追加】
-    side_canvas.create_text(SIDE_W//2, 20, text=&quot;HOLD [Space]&quot;, fill=&quot;#fff&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
-    draw_sub(side_canvas, hold_type, SIDE_W//2, 60)
-    side_canvas.create_text(SIDE_W//2, 120, text=&quot;NEXT&quot;, fill=&quot;#fff&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
-    for i in range(min(3, len(next_queue))): draw_sub(side_canvas, next_queue[i], SIDE_W//2, 165 + i*65)
+                if current_shape[r][c] == 1:
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + ghost_y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + ghost_y + 1) * CELL_SIZE,
+                        outline=&quot;gray&quot;, width=2
+                    )
+                    canvas.create_rectangle(
+                        (c + x) * CELL_SIZE, (r + y) * CELL_SIZE,
+                        (c + x + 1) * CELL_SIZE, (r + y + 1) * CELL_SIZE,
+                        fill=COLORS[mino]
+                    )
+        if tspin_banner != &quot;&quot;:
+            canvas.create_text(WIDTH // 2, 40, text=tspin_banner, fill=&quot;orange&quot;, font=(&quot;Arial&quot;, 12, &quot;bold&quot;))  # ★【今回追加】
+    else:
+        canvas.create_rectangle(20, 160, 180, 240, fill=&quot;black&quot;, outline=&quot;red&quot;, width=2)
+        canvas.create_text(100, 190, text=&quot;GAME OVER&quot;, fill=&quot;red&quot;, font=(&quot;Arial&quot;, 16, &quot;bold&quot;))
+        canvas.create_text(100, 220, text=&quot;Press 'r' to Retry&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9))
+
+    side_canvas.create_text(SIDE_W // 2, 20, text=&quot;HOLD [Space]&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
+    draw_sub(side_canvas, hold_mino, SIDE_W // 2, 60)
+    side_canvas.create_text(SIDE_W // 2, 120, text=&quot;NEXT&quot;, fill=&quot;white&quot;, font=(&quot;Arial&quot;, 9, &quot;bold&quot;))
+    for i in range(min(3, len(next_queue))):
+        draw_sub(side_canvas, next_queue[i], SIDE_W // 2, 165 + i * 65)
 
 def on_key(e):
-    global current_x, current_y, current_shape, last_action_was_rotate, is_game_over
-    if is_game_over: return
-    if e.keysym == &quot;space&quot;: hold()
-    elif e.keysym == &quot;Left&quot; and can_place(current_shape, current_x - 1, current_y):
-        current_x -= 1; last_action_was_rotate = False
-    elif e.keysym == &quot;Right&quot; and can_place(current_shape, current_x + 1, current_y):
-        current_x += 1; last_action_was_rotate = False
-    elif e.keysym == &quot;Down&quot;:
-        if can_place(current_shape, current_x, current_y + 1): current_y += 1; last_action_was_rotate = False
-        else: lock_block()
-    elif e.keysym == &quot;Up&quot;: current_y = get_ghost_y(); lock_block()
-    elif e.keysym in (&quot;d&quot;, &quot;D&quot;): try_srs_rotate(True)   # SRS右回転
-    elif e.keysym in (&quot;a&quot;, &quot;A&quot;): try_srs_rotate(False)  # SRS左回転
+    global x, y, field, is_game_over, hold_mino, next_queue, bag, last_action_was_rotate, tspin_banner
+    if e.keysym == &quot;r&quot; and is_game_over:
+        field = []
+        for i in range(ROWS):
+            field.append([None] * COLUMNS)
+        bag = []
+        next_queue = []
+        hold_mino = None
+        tspin_banner = &quot;&quot;
+        is_game_over = False
+        spawn_block()
+        draw()
+        return
+    if is_game_over:
+        return
+    if e.keysym == &quot;space&quot;:
+        hold()
+    elif e.keysym == &quot;a&quot;:
+        if can_place(-1, 0):
+            x = x - 1
+            last_action_was_rotate = False
+    elif e.keysym == &quot;d&quot;:
+        if can_place(1, 0):
+            x = x + 1
+            last_action_was_rotate = False
+    elif e.keysym == &quot;s&quot;:
+        if can_place(0, 1):
+            y = y + 1
+            last_action_was_rotate = False
+        else:
+            lock_block()
+    elif e.keysym == &quot;w&quot;:
+        y = get_ghost_y()
+        lock_block()
+    elif e.keysym == &quot;e&quot;:
+        try_srs_rotate(True)
+    elif e.keysym == &quot;q&quot;:
+        try_srs_rotate(False)
     draw()
 
 root.bind(&quot;&lt;Key&gt;&quot;, on_key)
-draw(); auto_drop()
+draw()
+auto_drop()
 root.mainloop()</code></pre>
 </div>
 
@@ -3705,7 +4445,7 @@ root.mainloop()</code></pre>
     <rect x="25" y="30" width="180" height="180" fill="#1a1a2b" stroke="#3b82f6" stroke-width="1.5" rx="6"/>
     <text x="40" y="55" fill="#60a5fa" font-size="12" font-weight="bold">【入力・イベント層】</text>
     <text x="40" y="80" fill="#cbd5e1" font-size="10.5">• root.bind("&lt;Key&gt;")</text>
-    <text x="50" y="100" fill="#94a3b8" font-size="9.5">←/→/↓/↑/A/D/Space</text>
+    <text x="50" y="100" fill="#94a3b8" font-size="9.5">A/D/S/W/Q/E/Space</text>
     <text x="40" y="130" fill="#cbd5e1" font-size="10.5">• root.after()</text>
     <text x="50" y="150" fill="#94a3b8" font-size="9.5">自動落下ループ</text>
     <text x="50" y="170" fill="#94a3b8" font-size="9.5">ロックディレイ監視</text>
