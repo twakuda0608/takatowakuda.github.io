@@ -295,8 +295,8 @@
       },
       "expected": {
         "isOneWayTrip": true,
-        "totalKm": 84.6,
-        "actualKm": 98.2,
+        "totalKm": 85,
+        "actualKm": 97.8,
         "fareKm": 87,
         "adultFare": 1520,
         "marsString": "新幹線・広島・呉線"
@@ -693,7 +693,7 @@
       "input": { "dept": "東京", "via": ["呉"], "dest": "広島", "useShinkansen": true },
       "expected": {
         "isOneWayTrip": true,
-        "actualKm": 916.6,
+        "actualKm": 916.2,
         "fareKm": 894.2,
         "trunkKm": 894.2,
         "localKm": 0,
@@ -701,32 +701,33 @@
         "destZoneApplied": true,
         "appliedRuleIds": ["B-01", "C-01"]
       },
-      "note": "P1-A解消：広島市内適用時に三原〜海田市第69条短縮22.4km（87.0→64.6km）を保持しfareKm=894.2（Stage 3順適用 B-01 -> C-01）"
+      "note": "P1-A解消：広島市内適用時に三原〜海田市第69条短縮22.0km（87.0→65.0km）を保持しfareKm=894.2（Stage 3順適用 B-01 -> C-01）"
     },
     {
       "id": "active-art69-onuma-mori",
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "函館", "via": ["渡島砂原"], "dest": "森（北海道）", "useShinkansen": false },
+      "input": { "dept": "函館", "via": ["渡島砂原"], "dest": "八雲", "useShinkansen": false },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true,
         "appliedCorridorIds": ["art69::onuma-mori"]
       },
-      "note": "P1-A解消：旅規第69条(1) 大沼〜森（砂原支線迂回時は大沼公園経由に短縮）"
+      "note": "P1-A解消：旅規第69条(1) 大沼〜森通過（渡島砂原経由→大沼公園経由計算、森以遠八雲発着）"
     },
     {
       "id": "active-art69-tokyo-soga",
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "via": ["千葉"], "dest": "蘇我", "useShinkansen": false },
+      "input": { "dept": "三島", "via": ["東京", "舞浜"], "dest": "鎌取", "useShinkansen": false },
       "expected": {
         "isOneWayTrip": true,
-        "article69Applied": true
+        "article69Applied": true,
+        "appliedCorridorIds": ["art69::tokyo-soga"]
       },
-      "note": "P1-A解消：旅規第69条(5) 東京〜蘇我（総武・外房線経由時は京葉線の特定区間として途中下車特例を適用）"
+      "note": "旅規第69条(5) 東京〜蘇我通過（近郊区間外・三島〜京葉線迂回〜鎌取で総武・外房線経由扱い適用）"
     },
     {
       "id": "active-art69-yamashina-omishiotsu",
@@ -745,16 +746,16 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大垣", "via": ["大阪", "西九条"], "dest": "天王寺", "useShinkansen": false },
+      "input": { "dept": "大垣", "via": ["大阪", "西九条"], "dest": "東部市場前", "useShinkansen": false },
       "expected": {
         "isOneWayTrip": true,
-        "actualKm": 157.4,
-        "totalKm": 157.1,
-        "fareKm": 157.1,
+        "actualKm": 159.8,
+        "totalKm": 159.5,
+        "fareKm": 159.5,
         "article69Applied": true,
         "appliedCorridorIds": ["art69::osaka-tennoji"]
       },
-      "note": "P1-A解消：旅規第69条(7) 大阪〜天王寺（近郊区間外からの通し乗車で西九条経由11.0kmを天満経由10.7kmへ短縮）"
+      "note": "旅規第69条(7) 大阪〜天王寺通過（大阪以遠・天王寺以遠東部市場前発着で西九条経由11.0kmを天満経由10.7kmへ短縮）"
     },
     {
       "id": "active-art70-oji-suburban",
@@ -945,8 +946,8 @@
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
-        "actualKm": 343.8,
-        "totalKm": 340.6,
+        "actualKm": 344,
+        "totalKm": 340.4,
         "fareKm": 163.3,
         "trunkKm": 163.3,
         "localKm": 0,
@@ -1287,10 +1288,11 @@
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
         "actualKm": 11,
-        "totalKm": 10.7,
-        "fareKm": 10.7
+        "totalKm": 11,
+        "fareKm": 10.7,
+        "article69Applied": false
       },
-      "note": "P1-A：大阪→西九条→天王寺(11.0km)は大阪近郊区間最短により天満経由10.7kmへ置換される"
+      "note": "P1-A：大阪→西九条→天王寺(11.0km)は端駅発着のため第69条不適用だが、大阪近郊区間最短により天満経由10.7kmで運賃計算"
     },
     {
       "id": "p1a-art70-oji-nonsuburban",
@@ -2768,9 +2770,9 @@
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
-        "totalKm": 2.2
+        "totalKm": 1.6
       },
-      "note": "P4-B 項目6：第160条の2(9) 芦原橋〜今宮〜新今宮折り返し〜今宮〜JR難波（今宮・新今宮間控除後2.2km）"
+      "note": "P4-B 項目6：第160条の2(9) 芦原橋〜今宮〜新今宮折り返し〜今宮〜JR難波（公式1.2km・今宮・新今宮間控除後1.6km）"
     },
     {
       "id": "p4b-6-art160-2-utazu-sakaide-kojima",
@@ -3066,7 +3068,7 @@
       "input": { "dept": "三原", "via": ["呉"], "dest": "海田市", "useShinkansen": false },
       "expected": {
         "isOneWayTrip": true,
-        "hasArticle69Shortening": false
+        "article69Applied": false
       },
       "note": "第69条第1項第8号 端駅発着（三原→呉線→海田市）では不適用"
     },
@@ -3078,7 +3080,7 @@
       "input": { "dept": "品川", "via": ["武蔵小杉"], "dest": "鶴見", "useShinkansen": false },
       "expected": {
         "isOneWayTrip": true,
-        "hasArticle69Shortening": false
+        "article69Applied": false
       },
       "note": "第69条第1項第4号 端駅発着（品川→品鶴線→鶴見）では不適用"
     },
@@ -3087,13 +3089,190 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "岩国", "via": ["玖珂"], "dest": "櫛ヶ浜", "useShinkansen": false },
+      "input": { "dept": "岩国", "via": ["柳井"], "dest": "櫛ヶ浜", "useShinkansen": false },
       "expected": {
         "isOneWayTrip": true,
-        "hasArticle69Shortening": true,
-        "fareKm": 43.7
+        "article69Applied": true,
+        "appliedCorridorIds": ["art69::iwakuni-kushigahama"],
+        "fareKm": 43.7,
+        "adultFare": 860
       },
-      "note": "第69条第1項第9号ただし書 岩国・櫛ケ浜間相互発着は例外適用（43.7km）"
+      "note": "第69条第1項第9号ただし書 岩国・櫛ケ浜間相互発着（山陽本線柳井迂回）は例外適用（43.7km地方交通線単独860円）"
+    },
+    {
+      "id": "audit-art69-single-end-iwakuni-tokuyama",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "岩国", "via": ["柳井"], "dest": "徳山", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "article69Applied": false
+      },
+      "note": "第69条第1項第9号 片側だけ端駅（岩国発・徳山着）はただし書非該当で不適用"
+    },
+    {
+      "id": "audit-art69-single-end-nippori-kawaguchi",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "日暮里", "via": ["尾久"], "dest": "川口", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "article69Applied": false
+      },
+      "note": "第69条第1項第2号 片側だけ端駅（日暮里発・川口着）では不適用"
+    },
+    {
+      "id": "audit-art69-aspect-pass-uguisudani-shirakawa",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "鶯谷", "via": ["尾久"], "dest": "新白河", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "article69Applied": true,
+        "appliedCorridorIds": ["art69::nippori-akabane"]
+      },
+      "note": "第69条第1項第2号 両端駅を通過し指定方面（鶯谷方面⇔川口方面・近郊区間外新白河）へ抜けるため適用"
+    },
+    {
+      "id": "audit-bug2-validity-200-3km",
+      "ruleId": "E-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "藤枝", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 200.3,
+        "validityDays": 3,
+        "isSuburbanOnly": false
+      },
+      "note": "第154条・第8条：営業キロ200.3km（1km未満切上げ201km）により有効期間3日間"
+    },
+    {
+      "id": "audit-bug2-validity-200-0km-boundary",
+      "ruleId": "E-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "博多", "dest": "新水俣", "useShinkansen": true },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 200,
+        "validityDays": 2,
+        "isSuburbanOnly": false
+      },
+      "note": "第154条・第8条境界：営業キロ200.0kmちょうどは有効期間2日間"
+    },
+    {
+      "id": "audit-bug3-east-over-1000km",
+      "ruleId": "D-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "via": ["新青森", "秋田"], "dest": "酒田", "useShinkansen": true },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 1000.4,
+        "fareKm": 1000.4,
+        "adultFare": 13310,
+        "isInterCompany": false
+      },
+      "note": "第77条の3：JR東日本単独1001〜1040km帯（1000.4km）直接計算・13,310円（浮動小数点+10円ズレ修正）"
+    },
+    {
+      "id": "audit-bug3-inter-local-east-central",
+      "ruleId": "D-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "信濃川上", "via": ["小淵沢", "塩尻"], "dest": "中津川", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 174.8,
+        "fareKm": 178,
+        "adultFare": 3160,
+        "isInterCompany": true
+      },
+      "note": "第85条第1項：JR東日本(小海線地方31.5km+中央線幹線48.4km=換算83.1km→90km帯差額80円)＋JR東海(幹線94.9km)＝基準3080+80=3160円"
+    },
+    {
+      "id": "audit-bug3-inter-local-hokkaido-east",
+      "ruleId": "D-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "八戸", "via": ["新青森", "新函館北斗", "札幌", "旭川"], "dest": "美瑛", "useShinkansen": true },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 659.6,
+        "fareKm": 662,
+        "adultFare": 11190,
+        "isInterCompany": true
+      },
+      "note": "第85条第1項：JR東日本幹線＋JR北海道(幹線+富良野線地方23.8km)跨線"
+    },
+    {
+      "id": "audit-bug5-branch-kaitaichi-hiroshima",
+      "ruleId": "A-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "広", "via": ["広島"], "dest": "西条", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "branchShortenKm": 12.8
+      },
+      "note": "第160条の4：海田市〜広島（公式6.4km・往復12.8km控除）"
+    },
+    {
+      "id": "audit-bug5-branch-kitauwajima-uwajima",
+      "ruleId": "A-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "江川崎", "via": ["北宇和島", "宇和島"], "dest": "卯之町", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "branchShortenKm": 3
+      },
+      "note": "第160条の4：北宇和島〜宇和島（公式1.5km・往復3.0km控除）"
+    },
+    {
+      "id": "audit-bug5-branch-higashikanagawa-yokohama",
+      "ruleId": "A-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "町田", "via": ["東神奈川", "横浜"], "dest": "鶴見", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "branchShortenKm": 3.6
+      },
+      "note": "第160条の4：東神奈川〜横浜（公式1.8km・往復3.6km控除）"
+    },
+    {
+      "id": "audit-bug5-branch-mukaihara-iyoshi",
+      "ruleId": "A-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "高野川", "via": ["向井原", "伊予市"], "dest": "内子", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "branchShortenKm": 5
+      },
+      "note": "第160条の4：向井原〜伊予市（公式2.5km・往復5.0km控除）"
+    },
+    {
+      "id": "audit-bug5-art160-2-imamiya-shinimamiya",
+      "ruleId": "A-06",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "JR難波", "via": ["新今宮"], "dest": "芦原橋", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "branchShortenKm": 2.4
+      },
+      "note": "第160条の2第9号：今宮〜新今宮（公式1.2km・往復2.4km控除）"
     }
   ]
 }

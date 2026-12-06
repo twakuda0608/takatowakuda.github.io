@@ -337,7 +337,7 @@ function assertCase(tc, execOut) {
       'fareKm', 'adultFare', 'childFare', 'studentFare', 'isStudentEligible',
       'addonFare', 'barrierFreeFee',
       'stopoverAllowed', 'validityDays', 'displayDeptName', 'displayDestName',
-      'deptZoneApplied', 'destZoneApplied', 'article69Applied', 'hasBranchShortening',
+      'deptZoneApplied', 'destZoneApplied', 'article69Applied', 'hasBranchShortening', 'branchShortenKm',
       'isSuburbanOnly', 'suburbanAreaName', 'isInterCompany', 'primaryCompany',
       'eastKm', 'centralKm', 'westKm', 'hokkaidoKm', 'shikokuKm', 'kyushuKm',
       'trunkKm', 'localKm', 'marsRouteCount', 'isMarsIssuable', 'isAvailable'
@@ -602,13 +602,61 @@ function validateHardcodedStationIds() {
   return errors;
 }
 
+function validateExemptionOneWayKms() {
+  const errors = [];
+  if (!RouteEngine || !RouteEngine.buildGraph || !FareRulesData) return errors;
+  const graph = RouteEngine.buildGraph(LINES, STATIONS);
+
+  const bfsShortest = (startId, targetId, allowedLines) => {
+    const dist = new Map();
+    dist.set(startId, 0);
+    const q = [startId];
+    while (q.length > 0) {
+      q.sort((a, b) => dist.get(a) - dist.get(b));
+      const u = q.shift();
+      if (u === targetId) break;
+      const edges = (graph.get ? graph.get(u) : graph[u]) || [];
+      for (const e of edges) {
+        if (e.lineId && e.lineId.startsWith('shinkansen-')) continue;
+        if (allowedLines && allowedLines.length > 0 && !allowedLines.includes(e.lineId)) continue;
+        const d = dist.get(u) + (e.dist !== undefined ? e.dist : (e.km || 0));
+        if (!dist.has(e.to) || d < dist.get(e.to)) {
+          dist.set(e.to, d);
+          q.push(e.to);
+        }
+      }
+    }
+    return dist.has(targetId) ? Math.round(dist.get(targetId) * 10) / 10 : null;
+  };
+
+  const lists = [
+    ['BRANCH_PASS_EXEMPTIONS', FareRulesData.BRANCH_PASS_EXEMPTIONS || []],
+    ['SPECIFIC_TRAIN_TURNAROUND_EXEMPTIONS', FareRulesData.SPECIFIC_TRAIN_TURNAROUND_EXEMPTIONS || []],
+    ['ARTICLE_160_2_EXEMPTIONS', FareRulesData.ARTICLE_160_2_EXEMPTIONS || []],
+    ['ARTICLE_160_5_EXEMPTIONS', FareRulesData.ARTICLE_160_5_EXEMPTIONS || []]
+  ];
+  for (const [listName, list] of lists) {
+    for (const item of list) {
+      const dAll = bfsShortest(item.branchStationId, item.turnaroundStationId, null);
+      const dLine = bfsShortest(item.branchStationId, item.turnaroundStationId, item.lineIds);
+      if (dAll !== item.oneWayKm || (dLine !== null && dLine !== item.oneWayKm)) {
+        errors.push(`${listName}:${item.id} (${item.branchStationName}->${item.turnaroundStationName}): oneWayKm=${item.oneWayKm}, graphAll=${dAll}, graphLine=${dLine}`);
+      }
+    }
+  }
+  return errors;
+}
+
 // -------------------------------------------------------
 // メイン実行
 // -------------------------------------------------------
 function main() {
   const t0 = Date.now();
   const filters = parseCliArgs(process.argv.slice(2));
-  const idAuditErrors = validateHardcodedStationIds();
+  const idAuditErrors = [
+    ...validateHardcodedStationIds(),
+    ...validateExemptionOneWayKms()
+  ];
 
   if (!fs.existsSync(CASES_PATH)) {
     console.error(`テストケースファイルが見つかりません: ${CASES_PATH}`);

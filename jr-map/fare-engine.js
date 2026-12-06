@@ -660,7 +660,7 @@
     'hiroshima::hiroshima': 0,
     'hiroshima::st-jvoi': 15.2, // 瀬野
     'hiroshima::st-c06s1': 12.1, // 五日市
-    'hiroshima::st-l6wc': 9.4, // 矢野
+    'hiroshima::st-l6wc': 9.0, // 矢野
     'hiroshima::st-bx3mg': 37.1, // 井原市
     // 北九州市内 (kitakyushu) - 中心駅: 小倉
     'kitakyushu::kokura': 0,
@@ -797,11 +797,29 @@
         }
         if (matchedEndNode < 0) break;
 
-        // 旅規第69条第1項: 端駅発着ではなく両端駅を通過し指定方面へ抜けていること（第9号ただし書・岩国〜櫛ヶ浜間相互発着のみ例外）
+        // 旅規第69条第1項: 端駅発着ではなく両端駅を通過し指定方面へ抜けていること
+        // ただし第9号ただし書（岩国〜櫛ヶ浜間相互発着＝両端とも端駅かつ山陽本線迂回）のみ例外適用
         const isPassedThrough = (spanStartNode > 0 && matchedEndNode < normNodeNames.length - 1);
-        if (!isPassedThrough && corridor.id !== 'art69::iwakuni-kushigahama') {
+        const isArt9MutualEnd = (
+          corridor.id === 'art69::iwakuni-kushigahama' &&
+          spanStartNode === 0 &&
+          matchedEndNode === normNodeNames.length - 1
+        );
+        if (!isPassedThrough && !isArt9MutualEnd) {
           cursorNode = matchedEndNode;
           continue;
+        }
+        if (isPassedThrough && corridor.endAspectNeighbors) {
+          const startEndName = normNodeNames[spanStartNode];
+          const finishEndName = normNodeNames[matchedEndNode];
+          const prevNeighbor = normNodeNames[spanStartNode - 1];
+          const nextNeighbor = normNodeNames[matchedEndNode + 1];
+          const startAllowed = corridor.endAspectNeighbors[startEndName];
+          const finishAllowed = corridor.endAspectNeighbors[finishEndName];
+          if ((startAllowed && !startAllowed.has(prevNeighbor)) || (finishAllowed && !finishAllowed.has(nextNeighbor))) {
+            cursorNode = matchedEndNode;
+            continue;
+          }
         }
 
         const startSegIdx = spanStartNode;
@@ -837,8 +855,7 @@
         } else if (corridor.id === 'art69::shinagawa-tsurumi') {
           passesDetour = subStationNames.has('武蔵小杉') || subStationNames.has('西大井') || subStationNames.has('新川崎');
         } else if (corridor.id === 'art69::tokyo-soga') {
-          passesDetour = subSegments.some(seg => corridor.detourLineIds.has(seg.lineId)) &&
-            !subSegments.every(seg => seg.lineId === 'keiyo');
+          passesDetour = subSegments.some(seg => corridor.detourLineIds.has(seg.lineId));
         } else if (corridor.id === 'art69::yamashina-omishiotsu') {
           passesDetour = subStationNames.has('米原') && !subStationNames.has('大津京');
         } else if (corridor.id === 'art69::osaka-tennoji') {
@@ -1834,26 +1851,27 @@
    * 当該会社線内の乗車区間に対する単独運賃 − 同一キロに対する本州3社基準額
    */
   function calculateCompanyAddOn(company, trunkKm, localKm) {
-    const tKm = Math.round((trunkKm || 0) * 10) / 10;
-    const lKm = Math.round((localKm || 0) * 10) / 10;
-    const totalKm = Math.round((tKm + lKm) * 10) / 10;
-    if (totalKm <= 0) return 0;
+    const tTenths = Math.round((trunkKm || 0) * 10);
+    const lTenths = Math.round((localKm || 0) * 10);
+    const totalTenths = tTenths + lTenths;
+    if (totalTenths <= 0) return 0;
 
-    const roundedTotal = Math.ceil(totalKm);
+    const roundedTotal = Math.ceil(totalTenths / 10);
+    const convLocalTenths = Math.round((lTenths * 11) / 10);
+    const giseiTotalKm = Math.ceil((tTenths + convLocalTenths) / 10);
+
     let aloneFare = 0;
     let honshuRefFare = 0;
 
-    if (lKm <= 0) {
+    if (lTenths <= 0) {
       // 幹線のみ
-      aloneFare = calculateBaseFare(tKm, { company, isInterCompany: false, isLocalOnly: false });
-      honshuRefFare = calculateCentralWestBaseFare(Math.ceil(tKm));
-    } else if (tKm <= 0) {
+      aloneFare = calculateBaseFare(tTenths / 10, { company, isInterCompany: false, isLocalOnly: false });
+      honshuRefFare = calculateCentralWestBaseFare(Math.ceil(tTenths / 10));
+    } else if (tTenths <= 0) {
       // 地方交通線のみ
-      const giseiKm = (FareRulesData && typeof FareRulesData.convertLocalToFareKm === 'function')
-        ? FareRulesData.convertLocalToFareKm(lKm)
-        : Math.ceil(lKm * 1.1);
+      const isGiseiComp = (company === 'shikoku' || company === 'kyushu');
       aloneFare = calculateBaseFare(
-        (company === 'shikoku' || company === 'kyushu') ? giseiKm : roundedTotal,
+        isGiseiComp ? giseiTotalKm : roundedTotal,
         { company, isInterCompany: false, isLocalOnly: true, salesKmRounded: roundedTotal }
       );
       if (roundedTotal <= 10 && FareRulesData && FareRulesData.LOCAL_UNDER_10KM_TABLES) {
@@ -1861,20 +1879,24 @@
       } else if (FareRulesData && typeof FareRulesData.calculateLocalOnlyOver10Fare === 'function') {
         honshuRefFare = FareRulesData.calculateLocalOnlyOver10Fare('west', roundedTotal);
       } else {
-        honshuRefFare = calculateCentralWestBaseFare(giseiKm);
+        honshuRefFare = calculateCentralWestBaseFare(giseiTotalKm);
       }
     } else {
       // 幹地混在
       if (roundedTotal <= 10 && FareRulesData && FareRulesData.LOCAL_UNDER_10KM_TABLES) {
-        aloneFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES[company] || FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
-        honshuRefFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
+        if (company === 'kyushu') {
+          aloneFare = calculateKyushuBaseFare(giseiTotalKm);
+          honshuRefFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
+        } else if (company === 'shikoku') {
+          aloneFare = calculateShikokuBaseFare(giseiTotalKm);
+          honshuRefFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
+        } else {
+          aloneFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES[company] || FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
+          honshuRefFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
+        }
       } else {
-        const convLocal = (FareRulesData && typeof FareRulesData.convertLocalToFareKm === 'function')
-          ? FareRulesData.convertLocalToFareKm(lKm)
-          : Math.ceil(lKm * 1.1);
-        const mixedKm = Math.ceil((Math.round(tKm * 10) + Math.round(convLocal * 10)) / 10);
-        aloneFare = calculateBaseFare(mixedKm, { company, isInterCompany: false, isLocalOnly: false, isMixedGisei: true });
-        honshuRefFare = calculateCentralWestBaseFare(mixedKm);
+        aloneFare = calculateBaseFare(giseiTotalKm, { company, isInterCompany: false, isLocalOnly: false, isMixedGisei: true });
+        honshuRefFare = calculateCentralWestBaseFare(giseiTotalKm);
       }
     }
     return Math.max(0, aloneFare - honshuRefFare);
@@ -1970,11 +1992,12 @@
       for (const row of JREAST_BASE_FARE_TABLE) {
         if (roundedKm <= row.maxKm) return row.ticket;
       }
-      // 第77条の3: 1001km以上直接計算 (第1地帯16.96円・第2地帯13.45円・第3地帯7.05円、100円単位四捨五入＋消費税10%10円単位切上げ)
+      // 第77条の3: 1001km以上直接計算 (第1地帯16.96円・第2地帯13.45円・第3地帯7.05円、100円単位四捨五入＋消費税10%整数演算)
       const step = Math.ceil((roundedKm - 600) / 40);
       const midKm = 600 + (step * 40 - 20);
       const calcBase = (300 * 16.96) + (300 * 13.45) + ((midKm - 600) * 7.05);
-      return Math.ceil((Math.round(calcBase / 100) * 100 * 1.10) / 10) * 10;
+      const base = Math.round(calcBase / 100) * 100;
+      return base + (base / 10);
     }
 
     if (company === 'central') {
@@ -2010,6 +2033,8 @@
     let hokkaidoKm = 0;
     let shikokuKm = 0;
     let kyushuKm = 0;
+    const companyTrunkKms = { east: 0, central: 0, west: 0, hokkaido: 0, shikoku: 0, kyushu: 0 };
+    const companyLocalKms = { east: 0, central: 0, west: 0, hokkaido: 0, shikoku: 0, kyushu: 0 };
     let trunkKm = 0;
     let localKm = 0;
     let hasTokaidoShinkansen = false;
@@ -2037,14 +2062,23 @@
       const isLocal = FareRulesData ? FareRulesData.isLocalLineSegment(seg.lineId, seg.from, seg.to, stations) : false;
       if (isLocal) {
         localKm += segKm;
+        if (companyLocalKms[comp] !== undefined) companyLocalKms[comp] += segKm;
       } else {
         trunkKm += segKm;
+        if (companyTrunkKms[comp] !== undefined) companyTrunkKms[comp] += segKm;
       }
     });
+
+    for (const c of Object.keys(companyTrunkKms)) {
+      companyTrunkKms[c] = Math.round(companyTrunkKms[c] * 10) / 10;
+      companyLocalKms[c] = Math.round(companyLocalKms[c] * 10) / 10;
+    }
 
     return {
       rawKm: rawTenths / 10,
       companyKms: { east: eastKm, central: centralKm, west: westKm, hokkaido: hokkaidoKm, shikoku: shikokuKm, kyushu: kyushuKm },
+      companyTrunkKms: companyTrunkKms,
+      companyLocalKms: companyLocalKms,
       trunkKm: trunkKm,
       localKm: localKm,
       hasTokaidoShinkansen: hasTokaidoShinkansen,
@@ -2057,12 +2091,30 @@
     companyKms[comp] = Math.max(0, Math.round((companyKms[comp] + delta) * 10) / 10);
   }
 
+  function addCompanySplitKm(companyTrunkKms, companyLocalKms, comp, trunkDelta, localDelta) {
+    if (!comp || companyTrunkKms[comp] === undefined) return;
+    let t = Math.round((companyTrunkKms[comp] + (trunkDelta || 0)) * 10) / 10;
+    let l = Math.round((companyLocalKms[comp] + (localDelta || 0)) * 10) / 10;
+    if (t < 0) {
+      l = Math.round((l + t) * 10) / 10;
+      t = 0;
+    }
+    if (l < 0) {
+      t = Math.round((t + l) * 10) / 10;
+      l = 0;
+    }
+    companyTrunkKms[comp] = Math.max(0, t);
+    companyLocalKms[comp] = Math.max(0, l);
+  }
+
   /**
    * Stage 3 Steps 2〜4 (分岐駅・特定列車控除 -> 第69条 -> 第70条) を指定セグメント列に順適用
    */
   function evaluateSteps2to4(segments, sections, stations, graph, branchExemptions = [], options = {}, fallbackArt70Km = 0) {
     const breakdown = computeSegmentBreakdown(segments, stations);
     const companyKms = { ...breakdown.companyKms };
+    const companyTrunkKms = { ...breakdown.companyTrunkKms };
+    const companyLocalKms = { ...breakdown.companyLocalKms };
     let effectiveTrunkKm = breakdown.trunkKm;
     let effectiveLocalKm = breakdown.localKm;
 
@@ -2081,10 +2133,14 @@
         }
         if (ex.companyDeductions) {
           Object.entries(ex.companyDeductions).forEach(([comp, cKm]) => {
-            if (cKm > 0) addCompanyKm(companyKms, comp, -cKm);
+            if (cKm > 0) {
+              addCompanyKm(companyKms, comp, -cKm);
+              addCompanySplitKm(companyTrunkKms, companyLocalKms, comp, ex.isLocal ? 0 : -cKm, ex.isLocal ? -cKm : 0);
+            }
           });
         } else if (ex.company) {
           addCompanyKm(companyKms, ex.company, -sKm);
+          addCompanySplitKm(companyTrunkKms, companyLocalKms, ex.company, ex.isLocal ? 0 : -sKm, ex.isLocal ? -sKm : 0);
         }
       });
     }
@@ -2095,8 +2151,9 @@
     effectiveLocalKm += art69Result.localDelta;
     if (art69Result.appliedCorridors && art69Result.appliedCorridors.length > 0) {
       art69Result.appliedCorridors.forEach(c => {
-        if (c.shortenKm > 0 && c.company) {
-          addCompanyKm(companyKms, c.company, -c.shortenKm);
+        if (c.company) {
+          if (c.shortenKm > 0) addCompanyKm(companyKms, c.company, -c.shortenKm);
+          addCompanySplitKm(companyTrunkKms, companyLocalKms, c.company, c.trunkDelta || 0, c.localDelta || 0);
         }
       });
     }
@@ -2109,6 +2166,7 @@
     if (art70Result.shortenKm > 0) {
       effectiveTrunkKm = Math.max(0, Math.round((effectiveTrunkKm - art70Result.shortenKm) * 10) / 10);
       addCompanyKm(companyKms, 'east', -art70Result.shortenKm);
+      addCompanySplitKm(companyTrunkKms, companyLocalKms, 'east', -art70Result.shortenKm, 0);
     }
 
     effectiveTrunkKm = Math.max(0, Math.round(effectiveTrunkKm * 10) / 10);
@@ -2122,6 +2180,8 @@
       rawKm: breakdown.rawKm,
       postArt70Km: postArt70Km,
       companyKms: companyKms,
+      companyTrunkKms: companyTrunkKms,
+      companyLocalKms: companyLocalKms,
       effectiveTrunkKm: effectiveTrunkKm,
       effectiveLocalKm: effectiveLocalKm,
       hasTokaidoShinkansen: breakdown.hasTokaidoShinkansen,
@@ -2182,10 +2242,14 @@
       }
       if (ex.companyDeductions) {
         Object.entries(ex.companyDeductions).forEach(([comp, cKm]) => {
-          if (cKm > 0) addCompanyKm(state.companyKms, comp, cKm);
+          if (cKm > 0) {
+            addCompanyKm(state.companyKms, comp, cKm);
+            addCompanySplitKm(state.companyTrunkKms, state.companyLocalKms, comp, ex.isLocal ? 0 : cKm, ex.isLocal ? cKm : 0);
+          }
         });
       } else if (ex.company) {
         addCompanyKm(state.companyKms, ex.company, sKm);
+        addCompanySplitKm(state.companyTrunkKms, state.companyLocalKms, ex.company, ex.isLocal ? 0 : sKm, ex.isLocal ? sKm : 0);
       }
     });
 
@@ -2193,8 +2257,9 @@
       if (!isRuleInsideTrimRange(c)) return;
       state.effectiveTrunkKm -= (c.trunkDelta || 0);
       state.effectiveLocalKm -= (c.localDelta || 0);
-      if (c.shortenKm > 0 && c.company) {
-        addCompanyKm(state.companyKms, c.company, c.shortenKm);
+      if (c.company) {
+        if (c.shortenKm > 0) addCompanyKm(state.companyKms, c.company, c.shortenKm);
+        addCompanySplitKm(state.companyTrunkKms, state.companyLocalKms, c.company, -(c.trunkDelta || 0), -(c.localDelta || 0));
       }
     });
 
@@ -2203,6 +2268,7 @@
       if (b.shortenKm > 0) {
         state.effectiveTrunkKm += b.shortenKm;
         addCompanyKm(state.companyKms, 'east', b.shortenKm);
+        addCompanySplitKm(state.companyTrunkKms, state.companyLocalKms, 'east', b.shortenKm, 0);
       }
     });
 
@@ -2213,6 +2279,7 @@
       const comp = getLineCompany(seg.lineId, seg.lineName, seg.from, seg.to, stations);
       addCompanyKm(state.companyKms, comp, -segKm);
       const isLocal = FareRulesData ? FareRulesData.isLocalLineSegment(seg.lineId, seg.from, seg.to, stations) : false;
+      addCompanySplitKm(state.companyTrunkKms, state.companyLocalKms, comp, isLocal ? 0 : -segKm, isLocal ? -segKm : 0);
       // 第69条等で既に幹地転換済みの場合は残高から溢れた分をもう一方へ相殺し、クランプによるキロ消失を防ぐ
       if (isLocal) {
         const fromLocal = Math.min(Math.max(0, state.effectiveLocalKm), segKm);
@@ -2238,6 +2305,7 @@
       endpointComp = 'central';
     }
     addCompanyKm(state.companyKms, endpointComp, borderToCenter);
+    addCompanySplitKm(state.companyTrunkKms, state.companyLocalKms, endpointComp, borderToCenter, 0);
     state.effectiveTrunkKm += borderToCenter;
     state.effectiveTrunkKm = Math.max(0, Math.round(state.effectiveTrunkKm * 10) / 10);
     state.effectiveLocalKm = Math.max(0, Math.round(state.effectiveLocalKm * 10) / 10);
@@ -2712,7 +2780,7 @@
     const isShikokuOrKyushuSingle = (!isInterCompany && (primaryCompany === 'shikoku' || primaryCompany === 'kyushu'));
     const isMixedUnder10km = (calcTrunkKm > 0 && calcLocalKm > 0 && rawStage4Km <= 10.0 && !isShikokuOrKyushuSingle);
     const isMixedGisei = (calcTrunkKm > 0 && calcLocalKm > 0 && isShikokuOrKyushuSingle);
-    const convertedLocalKm = Math.round(calcLocalKm * 1.1 * 10) / 10;
+    const convertedLocalKm = Math.round((Math.round(calcLocalKm * 10) * 11) / 10) / 10;
 
     let fareKm = workingBasisKm;
     const isArt16_5Segs = (segs) => {
@@ -2759,6 +2827,14 @@
       hokkaidoKm: kmMap.hokkaido,
       shikokuKm: kmMap.shikoku,
       kyushuKm: kmMap.kyushu,
+      eastTrunkKm: workingSteps.companyTrunkKms.east,
+      eastLocalKm: workingSteps.companyLocalKms.east,
+      hokkaidoTrunkKm: workingSteps.companyTrunkKms.hokkaido,
+      hokkaidoLocalKm: workingSteps.companyLocalKms.hokkaido,
+      shikokuTrunkKm: workingSteps.companyTrunkKms.shikoku,
+      shikokuLocalKm: workingSteps.companyLocalKms.shikoku,
+      kyushuTrunkKm: workingSteps.companyTrunkKms.kyushu,
+      kyushuLocalKm: workingSteps.companyLocalKms.kyushu,
       isLocalOnly: (calcTrunkKm === 0 && calcLocalKm > 0),
       isMixedUnder10km: isMixedUnder10km,
       isMixedGisei: isMixedGisei,

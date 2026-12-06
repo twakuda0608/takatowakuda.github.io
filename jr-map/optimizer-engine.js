@@ -693,11 +693,19 @@
     const cumTrunk = new Int32Array(N + 1);
     const cumLocal = new Int32Array(N + 1);
     const cumEast = new Int32Array(N + 1);
+    const cumEastTrunk = new Int32Array(N + 1);
+    const cumEastLocal = new Int32Array(N + 1);
     const cumCentral = new Int32Array(N + 1);
     const cumWest = new Int32Array(N + 1);
     const cumHokkaido = new Int32Array(N + 1);
+    const cumHokkaidoTrunk = new Int32Array(N + 1);
+    const cumHokkaidoLocal = new Int32Array(N + 1);
     const cumShikoku = new Int32Array(N + 1);
+    const cumShikokuTrunk = new Int32Array(N + 1);
+    const cumShikokuLocal = new Int32Array(N + 1);
     const cumKyushu = new Int32Array(N + 1);
+    const cumKyushuTrunk = new Int32Array(N + 1);
+    const cumKyushuLocal = new Int32Array(N + 1);
     const cumCentralBF = new Int32Array(N + 1);
     const cumWestDenshaConv = new Int32Array(N + 1);
     const cumWestArt80Shink = new Int32Array(N + 1);
@@ -754,11 +762,19 @@
       cumTrunk[s + 1] = cumTrunk[s] + (isLocal ? 0 : tenths);
       cumLocal[s + 1] = cumLocal[s] + (isLocal ? tenths : 0);
       cumEast[s + 1] = cumEast[s] + (comp === 'east' ? tenths : 0);
+      cumEastTrunk[s + 1] = cumEastTrunk[s] + ((comp === 'east' && !isLocal) ? tenths : 0);
+      cumEastLocal[s + 1] = cumEastLocal[s] + ((comp === 'east' && isLocal) ? tenths : 0);
       cumCentral[s + 1] = cumCentral[s] + (comp === 'central' ? tenths : 0);
       cumWest[s + 1] = cumWest[s] + (comp === 'west' ? tenths : 0);
       cumHokkaido[s + 1] = cumHokkaido[s] + (comp === 'hokkaido' ? tenths : 0);
+      cumHokkaidoTrunk[s + 1] = cumHokkaidoTrunk[s] + ((comp === 'hokkaido' && !isLocal) ? tenths : 0);
+      cumHokkaidoLocal[s + 1] = cumHokkaidoLocal[s] + ((comp === 'hokkaido' && isLocal) ? tenths : 0);
       cumShikoku[s + 1] = cumShikoku[s] + (comp === 'shikoku' ? tenths : 0);
+      cumShikokuTrunk[s + 1] = cumShikokuTrunk[s] + ((comp === 'shikoku' && !isLocal) ? tenths : 0);
+      cumShikokuLocal[s + 1] = cumShikokuLocal[s] + ((comp === 'shikoku' && isLocal) ? tenths : 0);
       cumKyushu[s + 1] = cumKyushu[s] + (comp === 'kyushu' ? tenths : 0);
+      cumKyushuTrunk[s + 1] = cumKyushuTrunk[s] + ((comp === 'kyushu' && !isLocal) ? tenths : 0);
+      cumKyushuLocal[s + 1] = cumKyushuLocal[s] + ((comp === 'kyushu' && isLocal) ? tenths : 0);
       cumCentralBF[s + 1] = cumCentralBF[s] + (inCentralBF ? 1 : 0);
       cumWestDenshaConv[s + 1] = cumWestDenshaConv[s] + (inWestConv ? 1 : 0);
       cumWestArt80Shink[s + 1] = cumWestArt80Shink[s] + (inWestArt80Shink ? 1 : 0);
@@ -872,6 +888,14 @@
       hokkaidoKm: 0,
       shikokuKm: 0,
       kyushuKm: 0,
+      eastTrunkKm: 0,
+      eastLocalKm: 0,
+      hokkaidoTrunkKm: 0,
+      hokkaidoLocalKm: 0,
+      shikokuTrunkKm: 0,
+      shikokuLocalKm: 0,
+      kyushuTrunkKm: 0,
+      kyushuLocalKm: 0,
       isLocalOnly: false,
       isMixedUnder10km: false,
       isOsakaLoopOnly: false,
@@ -888,11 +912,19 @@
       let trunkKm = (cumTrunk[j] - cumTrunk[i]) / 10;
       let localKm = (cumLocal[j] - cumLocal[i]) / 10;
       let eastKm = (cumEast[j] - cumEast[i]) / 10;
+      let eastTrunkKm = (cumEastTrunk[j] - cumEastTrunk[i]) / 10;
+      let eastLocalKm = (cumEastLocal[j] - cumEastLocal[i]) / 10;
       let centralKm = (cumCentral[j] - cumCentral[i]) / 10;
       let westKm = (cumWest[j] - cumWest[i]) / 10;
       let hokkaidoKm = (cumHokkaido[j] - cumHokkaido[i]) / 10;
+      let hokkaidoTrunkKm = (cumHokkaidoTrunk[j] - cumHokkaidoTrunk[i]) / 10;
+      let hokkaidoLocalKm = (cumHokkaidoLocal[j] - cumHokkaidoLocal[i]) / 10;
       let shikokuKm = (cumShikoku[j] - cumShikoku[i]) / 10;
+      let shikokuTrunkKm = (cumShikokuTrunk[j] - cumShikokuTrunk[i]) / 10;
+      let shikokuLocalKm = (cumShikokuLocal[j] - cumShikokuLocal[i]) / 10;
       let kyushuKm = (cumKyushu[j] - cumKyushu[i]) / 10;
+      let kyushuTrunkKm = (cumKyushuTrunk[j] - cumKyushuTrunk[i]) / 10;
+      let kyushuLocalKm = (cumKyushuLocal[j] - cumKyushuLocal[i]) / 10;
 
       for (const shItem of shinkIwakuniTokuyamaSegs) {
         if (shItem.idx > i && shItem.idx < j - 1) {
@@ -918,12 +950,28 @@
               if (ex.isLocal) localKm = Math.max(0, Math.round((localKm - sKm) * 10) / 10);
               else trunkKm = Math.max(0, Math.round((trunkKm - sKm) * 10) / 10);
               const deds = ex.companyDeductions || (ex.company ? { [ex.company]: sKm } : {});
-              if (deds.east) eastKm = Math.max(0, Math.round((eastKm - deds.east) * 10) / 10);
+              if (deds.east) {
+                eastKm = Math.max(0, Math.round((eastKm - deds.east) * 10) / 10);
+                if (ex.isLocal) eastLocalKm = Math.max(0, Math.round((eastLocalKm - deds.east) * 10) / 10);
+                else eastTrunkKm = Math.max(0, Math.round((eastTrunkKm - deds.east) * 10) / 10);
+              }
               if (deds.central) centralKm = Math.max(0, Math.round((centralKm - deds.central) * 10) / 10);
               if (deds.west) westKm = Math.max(0, Math.round((westKm - deds.west) * 10) / 10);
-              if (deds.hokkaido) hokkaidoKm = Math.max(0, Math.round((hokkaidoKm - deds.hokkaido) * 10) / 10);
-              if (deds.shikoku) shikokuKm = Math.max(0, Math.round((shikokuKm - deds.shikoku) * 10) / 10);
-              if (deds.kyushu) kyushuKm = Math.max(0, Math.round((kyushuKm - deds.kyushu) * 10) / 10);
+              if (deds.hokkaido) {
+                hokkaidoKm = Math.max(0, Math.round((hokkaidoKm - deds.hokkaido) * 10) / 10);
+                if (ex.isLocal) hokkaidoLocalKm = Math.max(0, Math.round((hokkaidoLocalKm - deds.hokkaido) * 10) / 10);
+                else hokkaidoTrunkKm = Math.max(0, Math.round((hokkaidoTrunkKm - deds.hokkaido) * 10) / 10);
+              }
+              if (deds.shikoku) {
+                shikokuKm = Math.max(0, Math.round((shikokuKm - deds.shikoku) * 10) / 10);
+                if (ex.isLocal) shikokuLocalKm = Math.max(0, Math.round((shikokuLocalKm - deds.shikoku) * 10) / 10);
+                else shikokuTrunkKm = Math.max(0, Math.round((shikokuTrunkKm - deds.shikoku) * 10) / 10);
+              }
+              if (deds.kyushu) {
+                kyushuKm = Math.max(0, Math.round((kyushuKm - deds.kyushu) * 10) / 10);
+                if (ex.isLocal) kyushuLocalKm = Math.max(0, Math.round((kyushuLocalKm - deds.kyushu) * 10) / 10);
+                else kyushuTrunkKm = Math.max(0, Math.round((kyushuTrunkKm - deds.kyushu) * 10) / 10);
+              }
             }
           }
         }
@@ -967,7 +1015,7 @@
         }
       }
 
-      const convertedLocalKm = Math.round(localKm * 1.1 * 10) / 10;
+      const convertedLocalKm = Math.round((Math.round(localKm * 10) * 11) / 10) / 10;
       let fareKm = rawStage4Km;
       if (isDenshaTokuteiOnly) {
         fareKm = rawStage4Km;
@@ -988,6 +1036,14 @@
       fareOptsScratch.hokkaidoKm = hokkaidoKm;
       fareOptsScratch.shikokuKm = shikokuKm;
       fareOptsScratch.kyushuKm = kyushuKm;
+      fareOptsScratch.eastTrunkKm = eastTrunkKm;
+      fareOptsScratch.eastLocalKm = eastLocalKm;
+      fareOptsScratch.hokkaidoTrunkKm = hokkaidoTrunkKm;
+      fareOptsScratch.hokkaidoLocalKm = hokkaidoLocalKm;
+      fareOptsScratch.shikokuTrunkKm = shikokuTrunkKm;
+      fareOptsScratch.shikokuLocalKm = shikokuLocalKm;
+      fareOptsScratch.kyushuTrunkKm = kyushuTrunkKm;
+      fareOptsScratch.kyushuLocalKm = kyushuLocalKm;
       fareOptsScratch.isLocalOnly = isLocalOnly;
       fareOptsScratch.isMixedUnder10km = isMixedUnder10km;
       fareOptsScratch.isMixedGisei = isMixedGisei;

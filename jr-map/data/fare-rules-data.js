@@ -288,7 +288,7 @@
       else if (mid <= 546) raw = (182 * 23.11) + (91 * 18.35) + ((mid - 273) * 14.02);
       else raw = (182 * 23.11) + (91 * 18.35) + (273 * 14.02) + ((mid - 546) * 7.72);
       const base = Math.round(raw / 100) * 100;
-      return Math.round(base * 1.10);
+      return base + (base / 10);
     }
 
     if (company === 'east') {
@@ -300,7 +300,7 @@
       else if (mid <= 546) raw = (273 * 18.66) + ((mid - 273) * 14.80);
       else raw = (273 * 18.66) + (273 * 14.80) + ((mid - 546) * 7.70);
       const base = mid <= 100 ? Math.ceil(raw / 10) * 10 : Math.round(raw / 100) * 100;
-      return base + Math.ceil((base * 0.10) / 10) * 10;
+      return base + Math.ceil(base / 100) * 10;
     }
 
     // JR東海・JR西日本 (第77条の6)
@@ -313,10 +313,10 @@
     else raw = (273 * 17.80) + (273 * 14.10) + ((mid - 546) * 7.70);
     if (mid <= 100) {
       const base = Math.ceil(raw / 10) * 10;
-      return Math.round((base * 1.10) / 10) * 10;
+      return base + Math.round(base / 100) * 10;
     }
     const base = Math.round(raw / 100) * 100;
-    return Math.round(base * 1.10);
+    return base + (base / 10);
   }
 
   // B. JR西日本 電車特定区間 本体運賃表 (旅規第78条・2025年4月改定統合版、BF 10円を除く本体額)
@@ -695,6 +695,10 @@
       name: '大沼〜森（渡島砂原経由・大沼公園経由計算）',
       company: 'hokkaido',
       endStationNames: ['大沼', '森'],
+      endAspectNeighbors: {
+        '大沼': new Set(['仁山', '新函館北斗']),
+        '森': new Set(['石倉'])
+      },
       detourLineIds: new Set(['hokkaido-hakodate-sawara']),
       detourStationNames: new Set(['渡島砂原']),
       shortcutLineId: 'hokkaido-hakodate',
@@ -706,6 +710,10 @@
       name: '日暮里〜赤羽（尾久経由・田端経由同一扱い）',
       company: 'east',
       endStationNames: ['日暮里', '赤羽'],
+      endAspectNeighbors: {
+        '日暮里': new Set(['鶯谷', '三河島']),
+        '赤羽': new Set(['川口', '北赤羽', '十条'])
+      },
       detourLineIds: new Set(['tohoku-main']),
       detourStationNames: new Set(['尾久']),
       shortcutLineId: 'tohoku-main',
@@ -717,6 +725,10 @@
       name: '赤羽〜大宮（埼京線迂回）',
       company: 'east',
       endStationNames: ['赤羽', '大宮'],
+      endAspectNeighbors: {
+        '赤羽': new Set(['尾久', '東十条', '十条']),
+        '大宮': new Set(['土呂', '宮原', '日進', '小山', '熊谷'])
+      },
       detourLineIds: new Set(['tohoku-main']),
       detourStationNames: new Set(['武蔵浦和']),
       shortcutLineId: 'tohoku-main',
@@ -728,6 +740,10 @@
       name: '品川〜鶴見（品鶴線迂回）',
       company: 'east',
       endStationNames: ['品川', '鶴見'],
+      endAspectNeighbors: {
+        '品川': new Set(['高輪ゲートウェイ', '東京', '大崎']),
+        '鶴見': new Set(['新子安', '国道', '羽沢横浜国大'])
+      },
       detourLineIds: new Set(['tokaido']),
       detourStationNames: new Set(['武蔵小杉', '西大井', '新川崎']),
       shortcutLineId: 'tokaido',
@@ -739,6 +755,10 @@
       name: '東京〜蘇我（京葉線迂回・総武本線・外房線経由計算）',
       company: 'east',
       endStationNames: ['東京', '蘇我'],
+      endAspectNeighbors: {
+        '東京': new Set(['品川', '有楽町', '神田']),
+        '蘇我': new Set(['鎌取', '浜野'])
+      },
       detourLineIds: new Set(['keiyo']),
       detourStationNames: new Set(['新木場', '舞浜', '新浦安', '海浜幕張']),
       shortcutLineId: 'sobu-main',
@@ -751,6 +771,10 @@
       name: '山科〜近江塩津（米原経由・湖西線計算）',
       company: 'west',
       endStationNames: ['山科', '近江塩津'],
+      endAspectNeighbors: {
+        '山科': new Set(['京都']),
+        '近江塩津': new Set(['新疋田'])
+      },
       detourLineIds: new Set(['tokaido-west', 'hokuriku-main']),
       detourStationNames: new Set(['米原']),
       shortcutLineId: 'kosei-line',
@@ -762,6 +786,10 @@
       name: '大阪〜天王寺（西九条経由・天満経由計算）',
       company: 'west',
       endStationNames: ['大阪', '天王寺'],
+      endAspectNeighbors: {
+        '大阪': new Set(['塚本', '新大阪']),
+        '天王寺': new Set(['東部市場前', '美章園'])
+      },
       detourLineIds: new Set(['osaka-loop']),
       detourStationNames: new Set(['西九条', '福島']),
       shortcutLineId: 'osaka-loop',
@@ -773,9 +801,13 @@
       name: '三原〜海田市（呉線迂回）',
       company: 'west',
       endStationNames: ['三原', '海田市'],
+      endAspectNeighbors: {
+        '三原': new Set(['糸崎', '新尾道']),
+        '海田市': new Set(['向洋'])
+      },
       detourLineIds: new Set(['kure-line']),
       shortcutLineId: 'sanyo-main',
-      shortcutKm: 64.6,
+      shortcutKm: 65.0,
       detourKm: 87.0
     },
     {
@@ -783,6 +815,10 @@
       name: '岩国〜櫛ケ浜（山陽本線柳井迂回）',
       company: 'west',
       endStationNames: ['岩国', '櫛ヶ浜'],
+      endAspectNeighbors: {
+        '岩国': new Set(['和木']),
+        '櫛ケ浜': new Set(['徳山'])
+      },
       detourLineIds: new Set(['sanyo-main']),
       detourStationNames: new Set(['柳井']),
       shortcutLineId: 'gantoku-line',
@@ -808,7 +844,7 @@
     { id: 'branch-pass::hoshakuji--utsunomiya', type: 'branch-pass', branchStationId: 'hoshakuji', branchStationName: '宝積寺', turnaroundStationId: 'utsunomiya', turnaroundStationName: '宇都宮', intermediateStationIds: ['st-gbl7'], lineIds: ['tohoku-main'], oneWayKm: 11.7, company: 'east', isLocal: false, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-tohoku', 'shinkansen-yamagata'], adjStationId: 'nasushiobara', passedMainNeighborIds: ['ujiie'] }] },
     { id: 'branch-pass::shin-maebashi--takasaki', type: 'branch-pass', branchStationId: 'shin-maebashi', branchStationName: '新前橋', turnaroundStationId: 'takasaki', turnaroundStationName: '高崎', intermediateStationIds: ['st-e5zt', 'st-1da94vc'], lineIds: ['joetsu-line'], oneWayKm: 7.3, company: 'east', isLocal: false, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-joetsu'], adjStationId: 'jomokogen', passedMainNeighborIds: ['st-gqost3'] }] },
     { id: 'branch-pass::kuragano--takasaki', type: 'branch-pass', branchStationId: 'kuragano', branchStationName: '倉賀野', turnaroundStationId: 'takasaki', turnaroundStationName: '高崎', intermediateStationIds: [], lineIds: ['takasaki-line'], oneWayKm: 4.4, company: 'east', isLocal: false, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-joetsu', 'shinkansen-hokuriku'], adjStationId: 'honjowaseda', passedMainNeighborIds: ['shimmachi'] }] },
-    { id: 'branch-pass::higashi-kanagawa--yokohama', type: 'branch-pass', branchStationId: 'higashi-kanagawa', branchStationName: '東神奈川', turnaroundStationId: 'yokohama', turnaroundStationName: '横浜', intermediateStationIds: [], lineIds: ['tokaido'], oneWayKm: 1.6, company: 'east', isLocal: false },
+    { id: 'branch-pass::higashi-kanagawa--yokohama', type: 'branch-pass', branchStationId: 'higashi-kanagawa', branchStationName: '東神奈川', turnaroundStationId: 'yokohama', turnaroundStationName: '横浜', intermediateStationIds: [], lineIds: ['tokaido'], oneWayKm: 1.8, company: 'east', isLocal: false },
     { id: 'branch-pass::kanda--tokyo', type: 'branch-pass', branchStationId: 'kanda', branchStationName: '神田', turnaroundStationId: 'tokyo', turnaroundStationName: '東京', intermediateStationIds: [], lineIds: ['tohoku-main', 'chuo-main'], oneWayKm: 1.3, company: 'east', isLocal: false, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-tohoku', 'shinkansen-joetsu', 'shinkansen-hokuriku', 'shinkansen-yamagata', 'shinkansen-akita'], adjStationId: 'ueno', passedMainNeighborIds: ['akihabara'] }] },
     { id: 'branch-pass::yoyogi--shinjuku', type: 'branch-pass', branchStationId: 'yoyogi', branchStationName: '代々木', turnaroundStationId: 'shinjuku', turnaroundStationName: '新宿', intermediateStationIds: [], lineIds: ['yamanote', 'chuo-main'], oneWayKm: 0.7, company: 'east', isLocal: false },
     { id: 'branch-pass::shiojiri--matsumoto', type: 'branch-pass', branchStationId: 'shiojiri', branchStationName: '塩尻', turnaroundStationId: 'matsumoto', turnaroundStationName: '松本', intermediateStationIds: ['st-cpm9x', 'st-gpi5', 'st-i06c', 'st-gi5x'], lineIds: ['shinonoi-line'], oneWayKm: 13.3, company: 'east', isLocal: false },
@@ -827,8 +863,8 @@
     { id: 'branch-pass::st-dy8k--st-gsdf', type: 'branch-pass', branchStationId: 'st-dy8k', branchStationName: '佐古', turnaroundStationId: 'st-gsdf', turnaroundStationName: '徳島', intermediateStationIds: [], lineIds: ['shikoku-kotoku'], oneWayKm: 1.4, company: 'shikoku', isLocal: false },
     { id: 'branch-pass::st-fnn--st-jeos5v', type: 'branch-pass', branchStationId: 'st-fnn', branchStationName: '佃', turnaroundStationId: 'st-jeos5v', turnaroundStationName: '阿波池田', intermediateStationIds: [], lineIds: ['shikoku-dosan'], oneWayKm: 5.1, company: 'shikoku', isLocal: false },
     { id: 'branch-pass::st-cp3sr--st-byn7o', type: 'branch-pass', branchStationId: 'st-cp3sr', branchStationName: '向井原', turnaroundStationId: 'st-byn7o', turnaroundStationName: '伊予市', intermediateStationIds: [], lineIds: ['shikoku-yosan'], oneWayKm: 2.5, company: 'shikoku', isLocal: false },
-    { id: 'branch-pass::st-av3kfu--st-dtigh', type: 'branch-pass', branchStationId: 'st-av3kfu', branchStationName: '北宇和島', turnaroundStationId: 'st-dtigh', turnaroundStationName: '宇和島', intermediateStationIds: [], lineIds: ['shikoku-yosan'], oneWayKm: 3.5, company: 'shikoku', isLocal: false },
-    { id: 'branch-pass::st-glnk9--hiroshima', type: 'branch-pass', branchStationId: 'st-glnk9', branchStationName: '海田市', turnaroundStationId: 'hiroshima', turnaroundStationName: '広島', intermediateStationIds: ['st-ewbe', 'st-dnaqw'], lineIds: ['sanyo-main'], oneWayKm: 6.8, company: 'west', isLocal: false, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-sanyo'], adjStationId: 'higashi-hiroshima', passedMainNeighborIds: ['st-c35x3k'] }] },
+    { id: 'branch-pass::st-av3kfu--st-dtigh', type: 'branch-pass', branchStationId: 'st-av3kfu', branchStationName: '北宇和島', turnaroundStationId: 'st-dtigh', turnaroundStationName: '宇和島', intermediateStationIds: [], lineIds: ['shikoku-yosan'], oneWayKm: 1.5, company: 'shikoku', isLocal: false },
+    { id: 'branch-pass::st-glnk9--hiroshima', type: 'branch-pass', branchStationId: 'st-glnk9', branchStationName: '海田市', turnaroundStationId: 'hiroshima', turnaroundStationName: '広島', intermediateStationIds: ['st-ewbe', 'st-dnaqw'], lineIds: ['sanyo-main'], oneWayKm: 6.4, company: 'west', isLocal: false, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-sanyo'], adjStationId: 'higashi-hiroshima', passedMainNeighborIds: ['st-c35x3k'] }] },
     { id: 'branch-pass::st-ikmr-1--hiroshima', type: 'branch-pass', branchStationId: 'st-ikmr-1', branchStationName: '横川', turnaroundStationId: 'hiroshima', turnaroundStationName: '広島', intermediateStationIds: ['st-fguyx'], lineIds: ['sanyo-main'], oneWayKm: 3.0, company: 'west', isLocal: false, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-sanyo'], adjStationId: 'shin-iwakuni', passedMainNeighborIds: ['st-kllle'] }] },
     { id: 'branch-pass::st-gp26--st-e3g7', type: 'branch-pass', branchStationId: 'st-gp26', branchStationName: '幡生', turnaroundStationId: 'st-e3g7', turnaroundStationName: '下関', intermediateStationIds: [], lineIds: ['sanyo-main'], oneWayKm: 3.5, company: 'west', isLocal: false, alsoSpecificTrainTurnaround: true },
     { id: 'branch-pass::st-kl40p--kokura', type: 'branch-pass', branchStationId: 'st-kl40p', branchStationName: '西小倉', turnaroundStationId: 'kokura', turnaroundStationName: '小倉', intermediateStationIds: [], lineIds: ['kyushu-kagoshima', 'kyushu-nippo'], oneWayKm: 0.8, company: 'kyushu', isLocal: false, alsoSpecificTrainTurnaround: true, shinkansenBypassConfigs: [{ lineIds: ['shinkansen-sanyo'], adjStationId: 'hakata', passedMainNeighborIds: ['st-yiawa2'], allowSeparateShinkansen: true, separateConvOnlyDeduction: true }] },
@@ -881,11 +917,11 @@
     // ⑥⑦ 鶴見〜川崎以遠/国道以遠/大口以遠 ⇔ 羽沢横浜国大/新川崎/西大井/武蔵小杉以遠：鶴見・横浜 / 新子安・横浜 / 東神奈川・横浜間
     { id: 'art160-2::6a-tsurumi--yokohama', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'tsurumi', branchStationName: '鶴見', turnaroundStationId: 'yokohama', turnaroundStationName: '横浜', intermediateStationIds: ['shin-koyasu', 'higashi-kanagawa'], lineIds: ['tokaido'], oneWayKm: 7.1, company: 'east', isLocal: false, allowEndpointIds: ['tsurumi'] },
     { id: 'art160-2::6b-shin-koyasu--yokohama', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'shin-koyasu', branchStationName: '新子安', turnaroundStationId: 'yokohama', turnaroundStationName: '横浜', intermediateStationIds: ['higashi-kanagawa'], lineIds: ['tokaido'], oneWayKm: 4.0, company: 'east', isLocal: false, allowEndpointIds: ['shin-koyasu'] },
-    { id: 'art160-2::6c-higashi-kanagawa--yokohama', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'higashi-kanagawa', branchStationName: '東神奈川', turnaroundStationId: 'yokohama', turnaroundStationName: '横浜', intermediateStationIds: [], lineIds: ['tokaido'], oneWayKm: 1.6, company: 'east', isLocal: false, allowEndpointIds: ['higashi-kanagawa'] },
+    { id: 'art160-2::6c-higashi-kanagawa--yokohama', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'higashi-kanagawa', branchStationName: '東神奈川', turnaroundStationId: 'yokohama', turnaroundStationName: '横浜', intermediateStationIds: [], lineIds: ['tokaido'], oneWayKm: 1.8, company: 'east', isLocal: false, allowEndpointIds: ['higashi-kanagawa'] },
     // ⑧ 武蔵白石/浜川崎以遠 ⇔ 大川：武蔵白石・安善間
     { id: 'art160-2::8-musashi-shiraishi--anzen', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'st-e3qsx1', branchStationName: '武蔵白石', turnaroundStationId: 'anzen', turnaroundStationName: '安善', intermediateStationIds: [], lineIds: ['tsurumi-line'], oneWayKm: 0.6, company: 'east', isLocal: false, allowEndpointIds: ['st-e3qsx1', 'st-fogm'] },
     // ⑨ 今宮/芦原橋以遠 ⇔ JR難波：今宮・新今宮間
-    { id: 'art160-2::9-imamiya--shin-imamiya', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'st-dwkk', branchStationName: '今宮', turnaroundStationId: 'st-fa3mc', turnaroundStationName: '新今宮', intermediateStationIds: [], lineIds: ['osaka-loop', 'kansai-west'], oneWayKm: 0.4, company: 'west', isLocal: false, allowEndpointIds: ['st-dwkk', 'st-237af'], sideANeighborNames: ['芦原橋'], sideBNeighborNames: ['JR難波'] },
+    { id: 'art160-2::9-imamiya--shin-imamiya', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'st-dwkk', branchStationName: '今宮', turnaroundStationId: 'st-fa3mc', turnaroundStationName: '新今宮', intermediateStationIds: [], lineIds: ['osaka-loop', 'kansai-west'], oneWayKm: 1.2, company: 'west', isLocal: false, allowEndpointIds: ['st-dwkk', 'st-237af'], sideANeighborNames: ['芦原橋'], sideBNeighborNames: ['JR難波'] },
     // ⑩ 松島/愛宕以遠 ⇔ 高城町以遠：松島・塩釜間
     { id: 'art160-2::10-matsushima--shiogama', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'st-i43c', branchStationName: '松島', turnaroundStationId: 'st-fu6r', turnaroundStationName: '塩釜', intermediateStationIds: [], lineIds: ['tohoku-main'], oneWayKm: 10.0, company: 'east', isLocal: false, allowEndpointIds: ['st-i43c'] },
     // ⑪ 宇多津以遠 ⇔ 児島以遠：宇多津・坂出間
