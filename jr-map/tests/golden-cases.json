@@ -297,11 +297,11 @@
         "isOneWayTrip": true,
         "totalKm": 85,
         "actualKm": 97.8,
-        "fareKm": 87,
+        "fareKm": 85,
         "adultFare": 1520,
         "marsString": "新幹線・広島・呉線"
       },
-      "note": "旅規第16条の2第2項 条件付別線（三原〜広島間・途中駅海田市で呉線接続により成立）"
+      "note": "旅規第16条の2第2項 条件付別線（三原〜広島間・途中駅海田市で呉線接続により成立・別表第1号準拠で呉線は幹線）"
     },
     {
       "id": "active-para2-invalid-oneway",
@@ -884,9 +884,9 @@
         "totalKm": 363.2,
         "destZoneApplied": false,
         "displayDestName": "周船寺",
-        "fareKm": 371
+        "fareKm": 367
       },
-      "note": "P1-A解消：公式旅規第86条第10号準拠で筑肥線(姪浜〜周船寺)を福岡市内から除外し、単駅周船寺着（地方交通線換算371km）として計算"
+      "note": "P1-A解消：公式旅規第86条第10号準拠で筑肥線(姪浜〜周船寺)を福岡市内から除外し、単駅周船寺着（別表第1号準拠で筑肥線は幹線・唐津線32.9kmのみ地方交通線換算→367km）として計算"
     },
     {
       "id": "active-turnaround-nippori-ueno",
@@ -1352,11 +1352,11 @@
         "hasBranchShortening": true,
         "actualKm": 85.7,
         "totalKm": 83.9,
-        "fareKm": 83.9,
+        "fareKm": 86,
         "marsString": "新幹線・博多・篠栗線・筑豊",
         "appliedRuleIds": ["A-05"]
       },
-      "note": "P1-B：基準規程第43条の2準拠、山陽新幹線小倉〜博多通過乗継で在来線吉塚〜博多1.8km除外＆マルス経由から鹿児島線省略"
+      "note": "P1-B：基準規程第43条の2準拠、山陽新幹線小倉〜博多通過乗継で在来線吉塚〜博多1.8km除外＆マルス経由から鹿児島線省略（別表第1号準拠で筑豊線全線地方交通線のため換算86km）"
     },
     {
       "id": "p1b-a06-turnaround-nippori-ueno-lr-order",
@@ -1397,11 +1397,11 @@
         "hasBranchShortening": true,
         "actualKm": 79.1,
         "totalKm": 74.7,
-        "fareKm": 80,
+        "fareKm": 74.7,
         "adultFare": 1340,
         "appliedRuleIds": ["A-06"]
       },
-      "note": "P1-B：旅規第160条の6 長門市〜仙崎折り返し特例でappliedRules.ruleIdがA-05ではなくA-06として記録されること"
+      "note": "P1-B：旅規第160条の6 長門市〜仙崎折り返し特例でappliedRules.ruleIdがA-05ではなくA-06として記録されること（別表第1号準拠で美祢線は幹線→74.7km）"
     },
     {
       "id": "p1b-a06-hakata-oita-rule-id",
@@ -3015,14 +3015,14 @@
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 176.3,
-        "fareKm": 172,
+        "fareKm": 173,
         "adultFare": 3080,
         "deptZoneApplied": false,
         "displayDeptName": "大阪・新大阪",
         "hasBranchShortening": true,
         "branchShortenKm": 14.6
       },
-      "note": "第88条（新大阪⇔姫路以遠 大阪起点）と分岐駅通過特例（東岡山〜岡山 14.6km控除）の同時適用・第187条第6号「大阪・新大阪」表示"
+      "note": "第88条（新大阪⇔姫路以遠 大阪起点）と分岐駅通過特例（東岡山〜岡山 14.6km控除）の同時適用・第187条第6号「大阪・新大阪」表示（別表第1号準拠で赤穂線東岡山〜大多羅3.3km地方交通線換算により173km）"
     },
     {
       "id": "audit-bug1-kyushu-71-80",
@@ -3413,6 +3413,216 @@
         "anyPlanSummaryNoteIncludes": "片道乗車券（2枚）"
       },
       "note": "2026年3月改定往復乗車券廃止準拠：分岐往復切符の表記を往復乗車券から片道乗車券（2枚）へ統一"
+    },
+    {
+      "id": "audit-p3-beppyou1-kure-trunk",
+      "ruleId": "D-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "広", "dest": "竹原", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "totalKm": 34.9, "trunkKm": 34.9, "localKm": 0, "fareKm": 34.9, "adultFare": 590 },
+      "note": "別表第1号準拠：呉線は幹線扱い（広〜竹原 34.9km -> JR西幹線590円）"
+    },
+    {
+      "id": "audit-p3-beppyou1-ako-local",
+      "ruleId": "D-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "播州赤穂", "dest": "東岡山", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "totalKm": 46.9, "trunkKm": 0, "localKm": 46.9, "fareKm": 46.9, "adultFare": 990 },
+      "note": "別表第1号準拠：赤穂線（相生〜東岡山）全線を地方交通線扱い（46.9km→切上47km 第77条の6 47〜55km帯 990円；誤って幹線扱いすると860円になる）"
+    },
+    {
+      "id": "audit-p3-beppyou1-soya-full-local",
+      "ruleId": "D-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "旭川", "dest": "剣淵", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "totalKm": 45.2, "trunkKm": 0, "localKm": 45.2, "fareKm": 45.2, "adultFare": 1210 },
+      "note": "別表第1号準拠：宗谷線（旭川〜稚内）は名寄境界分割を廃止し全線地方交通線（45.2km -> trunkKm=0）"
+    },
+    {
+      "id": "audit-p3-beppyou1-chikuho-full-local",
+      "ruleId": "D-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "直方", "dest": "飯塚", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "totalKm": 14.6, "trunkKm": 0, "localKm": 14.6, "fareKm": 17, "adultFare": 360 },
+      "note": "別表第1号準拠：筑豊線（若松〜原田）は全線地方交通線（14.6km -> 換算16.1→17km 第77条の10特定額360円）"
+    },
+    {
+      "id": "audit-p3-beppyou1-kaikyo-local",
+      "ruleId": "D-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "中小国", "dest": "木古内", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "totalKm": 87.8, "trunkKm": 0, "localKm": 87.8, "fareKm": 87.8, "adultFare": 2240 },
+      "note": "別表第1号準拠：海峡線（中小国〜木古内）を地方交通線扱い（87.8km -> 第77条の7 2240円）"
+    },
+    {
+      "id": "audit-p3-i7-osaka-mukomachi",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "大阪", "dest": "向日町", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "barrierFreeFee": 10,
+        "adultFare": 580,
+        "appliedSpecialFare": { "name": "大阪〜向日町", "fare": 570 }
+      },
+      "note": "別表第2号イの7新規収録：大阪〜向日町 570円+BF10円=580円"
+    },
+    {
+      "id": "audit-p3-i7-tennoji-wakayama",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "天王寺", "dest": "和歌山", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "barrierFreeFee": 10,
+        "adultFare": 900,
+        "appliedSpecialFare": { "name": "天王寺〜和歌山", "fare": 890 }
+      },
+      "note": "別表第2号イの7新規収録：天王寺〜和歌山 890円+BF10円=900円"
+    },
+    {
+      "id": "audit-p3-i7-kitashinchi-sannomiya",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "北新地", "dest": "三ノ宮", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "barrierFreeFee": 10,
+        "adultFare": 420,
+        "appliedSpecialFare": { "name": "北新地〜三ノ宮", "fare": 410 }
+      },
+      "note": "別表第2号イの7新規収録＋第89条：北新地〜三ノ宮（三宮→三ノ宮正規化）410円+BF10円=420円"
+    },
+    {
+      "id": "audit-p3-i7-yamazaki-kobe-fix",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "山崎（京都府）", "dest": "神戸", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "barrierFreeFee": 10,
+        "adultFare": 1110,
+        "appliedSpecialFare": { "name": "山崎〜神戸", "fare": 1100 }
+      },
+      "note": "別表第2号イの7是正：山崎〜神戸 公式特定額1100円（旧誤値820円を修正）+BF10円=1110円"
+    },
+    {
+      "id": "audit-p3-i7-detour-nagoya-gifu-no-match",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "名古屋", "via": ["多治見", "美濃太田"], "dest": "岐阜", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "appliedSpecialFare": null
+      },
+      "note": "別表第2号イの7最短経路判定：名古屋〜多治見〜美濃太田〜岐阜の大回り迂回では470円特定区間運賃を適用しない"
+    },
+    {
+      "id": "audit-p3-i7-detour-osaka-kyoto-no-match",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "大阪", "via": ["篠山口", "福知山", "綾部"], "dest": "京都", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "appliedSpecialFare": null
+      },
+      "note": "別表第2号イの7最短経路判定：大阪〜福知山〜京都の大回り迂回では570円特定区間運賃を適用しない"
+    },
+    {
+      "id": "audit-p3-i3-kyushu-641-680-special",
+      "ruleId": "D-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "門司港", "via": ["大分", "宮崎", "鹿児島中央"], "dest": "熊本", "useShinkansen": false },
+      "expected": {
+        "totalKm": 667.8,
+        "fareKm": 670,
+        "adultFare": 11110,
+        "deptZoneApplied": true,
+        "displayDeptName": "北九州市内"
+      },
+      "note": "別表第2号イの3準拠：JR九州 641〜680km帯特定額11,110円（賃率算出11,220円との110円差解消）"
+    },
+    {
+      "id": "audit-p3-kobe-zone-wadamisaki",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "via": ["新大阪", "兵庫"], "dest": "和田岬", "useShinkansen": true },
+      "expected": {
+        "isOneWayTrip": true,
+        "destZoneApplied": true,
+        "displayDestName": "神戸市内"
+      },
+      "note": "第86条第1項第6号：神戸市内へ和田岬を補完し、東京〜和田岬（>200km）で神戸市内適用"
+    },
+    {
+      "id": "audit-p3-hiroshima-zone-shimogion",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "via": ["広島"], "dest": "下祗園", "useShinkansen": true },
+      "expected": {
+        "isOneWayTrip": true,
+        "destZoneApplied": true,
+        "displayDestName": "広島市内"
+      },
+      "note": "第86条第1項第7号：下祗園(U+7957)/下祇園(U+7947)正規化により広島市内を正しく適用"
+    },
+    {
+      "id": "audit-p3-art70-3-shinyokohama-tachikawa",
+      "ruleId": "B-02",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "新横浜",
+        "via": ["東京", "池袋", "新宿"],
+        "dest": "立川",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "新横浜", "to": "東京" }],
+        "searchMode": "oneway"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "article70Applied": true,
+        "article70Paragraph3Applied": true,
+        "fareKm": 66.3,
+        "adultFare": 1210
+      },
+      "note": "第70条第3項：新横浜〜東京(東海道新幹線)＋東京〜池袋〜新宿(太線迂回)〜立川で東京〜新宿最短10.3km適用（28.8+10.3+27.2=66.3km、本州基準1170+東38km加算40=1210円）"
+    },
+    {
+      "id": "audit-p3-art70-3-oimachi-okubo",
+      "ruleId": "B-02",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "大井町",
+        "via": ["品川", "東京", "池袋", "新宿"],
+        "dest": "大久保（東京都）",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "品川", "to": "東京" }],
+        "searchMode": "oneway"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "article70Applied": true,
+        "article70Paragraph3Applied": true,
+        "fareKm": 20.9,
+        "adultFare": 440
+      },
+      "note": "第70条第3項：大井町〜品川〜東京(東海道新幹線)＋東京〜池袋〜新宿〜大久保で東京〜新宿最短10.3km適用（2.4+6.8+10.3+1.4=20.9km、本州基準420+東15km加算20=440円）"
     }
   ]
 }

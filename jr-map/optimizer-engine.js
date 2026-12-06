@@ -38,39 +38,9 @@
     }
   }
 
-  // 主要会社境界駅（長距離分割購入のチェック対象）
-  const COMPANY_BORDER_STATION_NAMES = new Set([
-    '熱海', '米原', '新下関', '上越妙高', '児島', '塩尻', '亀山', '猪谷', '南小谷', '新青森'
-  ]);
-
-  // 新幹線1区間組み込み（大都市近郊区間解除）の候補ペアリスト
-  const SUBURBAN_BYPASS_SHINKANSEN_PAIRS = [
-    // 東京近郊 (東北・上越・東海道新幹線)
-    { fromId: 'tokyo', toId: 'ueno', name: '東京〜上野' },
-    { fromId: 'ueno', toId: 'tokyo', name: '上野〜東京' },
-    { fromId: 'shinagawa', toId: 'tokyo', name: '品川〜東京' },
-    { fromId: 'tokyo', toId: 'shinagawa', name: '東京〜品川' },
-    { fromId: 'ueno', toId: 'omiya', name: '上野〜大宮' },
-    { fromId: 'omiya', toId: 'ueno', name: '大宮〜上野' },
-    { fromId: 'tokyo', toId: 'omiya', name: '東京〜大宮' },
-    { fromId: 'omiya', toId: 'tokyo', name: '大宮〜東京' },
-    { fromId: 'shinagawa', toId: 'shin-yokohama', name: '品川〜新横浜' },
-    { fromId: 'shin-yokohama', toId: 'shinagawa', name: '新横浜〜品川' },
-    { fromId: 'tokyo', toId: 'shin-yokohama', name: '東京〜新横浜' },
-    { fromId: 'shin-yokohama', toId: 'tokyo', name: '新横浜〜東京' },
-    // 近畿圏 (大阪近郊: 旅規第156条第2号ロにより山陽新幹線 新大阪〜西明石間のみ除外)
-    { fromId: 'shin-osaka', toId: 'shin-kobe', name: '新大阪〜新神戸' },
-    { fromId: 'shin-kobe', toId: 'shin-osaka', name: '新神戸〜新大阪' },
-    // 福岡近郊 (山陽新幹線)
-    { fromId: 'kokura', toId: 'hakata', name: '小倉〜博多' },
-    { fromId: 'hakata', toId: 'kokura', name: '博多〜小倉' },
-    // 仙台近郊
-    { fromId: 'sendai', toId: 'st-fg858s', name: '仙台〜白石蔵王' },
-    { fromId: 'st-fg858s', toId: 'sendai', name: '白石蔵王〜仙台' },
-    // 新潟近郊
-    { fromId: 'niigata', toId: 'st-h22od', name: '新潟〜燕三条' },
-    { fromId: 'st-h22od', toId: 'niigata', name: '燕三条〜新潟' }
-  ];
+  // 主要会社境界駅・新幹線バイパス定義 (data/rules/ + data/fare-rules-data.js 参照)
+  const COMPANY_BORDER_STATION_NAMES = (FareRulesData && FareRulesData.COMPANY_BORDER_STATION_NAMES) || new Set();
+  const SUBURBAN_BYPASS_SHINKANSEN_PAIRS = (FareRulesData && FareRulesData.SUBURBAN_BYPASS_SHINKANSEN_PAIRS) || [];
 
   // 2駅間の直線距離（km）計算
   function calcDistKm(st1, st2) {
@@ -80,15 +50,8 @@
     return Math.sqrt(dLat * dLat + dLng * dLng);
   }
 
-  // 2026年3月14日改定: 東海道新幹線（東京〜熱海間）は並行在来線と完全別線
-  const TOKAIDO_SHINKANSEN_SEPARATE_SET = new Set(['tokyo', 'shinagawa', 'shin-yokohama', 'odawara', 'atami']);
-  // 第16条の3（新下関〜博多：JR西日本新幹線とJR九州在来線は別社・非選択）及び新幹線単独駅連絡等の完全別線ペア
-  const SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS = new Set([
-    'hakata::kokura',
-    'shin-kobe::shin-osaka',
-    'sendai::st-fg858s',
-    'niigata::st-h22od'
-  ]);
+  const TOKAIDO_SHINKANSEN_SEPARATE_SET = (FareRulesData && FareRulesData.TOKAIDO_SHINKANSEN_SEPARATE_STATIONS) || new Set(['tokyo', 'shinagawa', 'shin-yokohama', 'odawara', 'atami']);
+  const SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS = (FareRulesData && FareRulesData.SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS) || new Set();
 
   /**
    * 新幹線バイパス区間が完全別線（並行在来線代用不可・要特急券）か判定
@@ -728,16 +691,16 @@
     const shinkIwakuniTokuyamaSegs = [];
     const normNodeNames = new Array(N + 1);
 
-    const BRT_SOEDA_YOAKE_NAMES = new Set([
-      '添田', '歓遊舎ひこさん', '豊前桝田', '彦山', '筑前岩屋',
-      '大行司', '宝珠山', '大鶴', '今山', '夜明'
-    ]);
+    const BRT_SOEDA_YOAKE_NAMES = (FareRulesData && FareRulesData.BRT_SOEDA_YOAKE_STATION_NAMES) || new Set();
 
     const westDenshaSet = (FareRulesData && FareRulesData.WEST_DENSHA_TOKUTEI_STATIONS) ? FareRulesData.WEST_DENSHA_TOKUTEI_STATIONS : null;
+    const normSpecFn = (FareRulesData && FareRulesData.normSpecName)
+      ? FareRulesData.normSpecName
+      : (s) => String(s || '').replace(/ヶ/g, 'ケ').replace(/三宮/g, '三ノ宮').replace(/ＪＲ/g, 'JR');
     for (let idx = 0; idx <= N; idx++) {
       const stId = nodeIds[idx];
       const stName = (stations[stId] && stations[stId].name) ? stations[stId].name : stId;
-      normNodeNames[idx] = String(stName).replace(/ヶ/g, 'ケ');
+      normNodeNames[idx] = normSpecFn(stName);
     }
 
     const segCompanies = new Array(N);
@@ -802,20 +765,9 @@
       }
     }
 
-    // 特定区間運賃インデックス (O(1) 判定用) & 重要候補分割ノード (keySplitIndices) 構築
-    const specialEndpointSet = new Set();
-    const specialByPairKey = new Map();
-    if (FareRulesData && Array.isArray(FareRulesData.SPECIAL_SECTION_FARES)) {
-      for (const entry of FareRulesData.SPECIAL_SECTION_FARES) {
-        const aNorm = String(entry.a).replace(/ヶ/g, 'ケ');
-        const bNorm = String(entry.b).replace(/ヶ/g, 'ケ');
-        specialEndpointSet.add(aNorm);
-        specialEndpointSet.add(bNorm);
-        const key = aNorm < bNorm ? `${aNorm}::${bNorm}` : `${bNorm}::${aNorm}`;
-        if (!specialByPairKey.has(key)) specialByPairKey.set(key, []);
-        specialByPairKey.get(key).push(entry);
-      }
-    }
+    // 特定区間運賃インデックス (O(1) 判定用: FareRulesData 参照) & 重要候補分割ノード (keySplitIndices) 構築
+    const specialEndpointSet = (FareRulesData && FareRulesData.SPECIAL_ENDPOINT_SET) || new Set();
+    const specialByPairKey = (FareRulesData && FareRulesData.SPECIAL_SECTION_INDEX) || new Map();
 
     const art69Endpoints = new Set();
     if (FareRulesData && Array.isArray(FareRulesData.ARTICLE_69_CORRIDORS)) {
@@ -1071,25 +1023,19 @@
       } else if (isArt80Sub && FareRulesData && FareRulesData.findArticle80SpecialFare) {
         const sp80 = FareRulesData.findArticle80SpecialFare(normNodeNames[i], normNodeNames[j], segs.slice(i, j), stations);
         if (sp80 && sp80.fare < adultFare) adultFare = sp80.fare;
-      } else if (!isInterCompany && !subHasRuleShinkansen && !isLoopSub) {
+      } else if (!isInterCompany && !subHasRuleShinkansen && !isLoopSub && FareRulesData && FareRulesData.matchesSpecialSectionDistance) {
         const dNorm = normNodeNames[i];
         const aNorm = normNodeNames[j];
         if (specialEndpointSet.has(dNorm) && specialEndpointSet.has(aNorm)) {
           const pairKey = dNorm < aNorm ? `${dNorm}::${aNorm}` : `${aNorm}::${dNorm}`;
           const candidates = specialByPairKey.get(pairKey);
-          if (candidates) {
-            for (const entry of candidates) {
-              if (entry.company !== primaryCompany) continue;
-              let linesOk = true;
-              for (let s = i; s < j; s++) {
-                if (!entry.allowedLineSet.has(segs[s].lineId)) {
-                  linesOk = false;
+          if (candidates && candidates.some(e => e.company === primaryCompany)) {
+            if (FareRulesData.matchesSpecialSectionDistance(graph, nodeIds[i], nodeIds[j], rawStage4Km)) {
+              for (const entry of candidates) {
+                if (entry.company === primaryCompany && entry.adultFare < adultFare) {
+                  adultFare = entry.adultFare;
                   break;
                 }
-              }
-              if (linesOk && entry.adultFare < adultFare) {
-                adultFare = entry.adultFare;
-                break;
               }
             }
           }

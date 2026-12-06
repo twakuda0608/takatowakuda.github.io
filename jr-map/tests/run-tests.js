@@ -328,6 +328,10 @@ function assertCase(tc, execOut) {
       const actual70 = fr.article70Applied !== undefined ? fr.article70Applied : res.article70Applied;
       compareValue('article70Applied', actual70, exp.article70Applied, mismatches);
     }
+    if (exp.article70Paragraph3Applied !== undefined) {
+      const actual70_3 = fr.article70Paragraph3Applied !== undefined ? fr.article70Paragraph3Applied : false;
+      compareValue('article70Paragraph3Applied', actual70_3, exp.article70Paragraph3Applied, mismatches);
+    }
     if (exp.article70ShortenKm !== undefined) {
       const actual70Km = fr.article70ShortenKm !== undefined ? fr.article70ShortenKm : res.article70ShortenKm;
       compareValue('article70ShortenKm', actual70Km, exp.article70ShortenKm, mismatches);
@@ -598,12 +602,13 @@ function validateHardcodedStationIds() {
   };
 
   extractStringsFromBlocks('route-engine.js', [
-    { label: 'SHARED_SHINKANSEN_EXCLUDE_STATIONS', regex: /const SHARED_SHINKANSEN_EXCLUDE_STATIONS\s*=\s*\{[\s\S]*?\n\s*\};/ },
+    { label: 'SHARED_SHINKANSEN_EXCLUDE_STATIONS', regex: /const SHARED_SHINKANSEN_EXCLUDE_STATIONS\s*=\s*\{[\s\S]*?\n\s*\};/ }
+  ]);
+  extractStringsFromBlocks('data/rules/rules-network.js', [
     { label: 'TOKAIDO_SHINKANSEN_SEPARATE_STATIONS', regex: /const TOKAIDO_SHINKANSEN_SEPARATE_STATIONS\s*=\s*new Set\(\[[\s\S]*?\]\);/ }
   ]);
-  extractStringsFromBlocks('optimizer-engine.js', [
-    { label: 'SUBURBAN_BYPASS_SHINKANSEN_PAIRS', mode: 'pairs', regex: /const SUBURBAN_BYPASS_SHINKANSEN_PAIRS\s*=\s*\[[\s\S]*?\n\s*\];/ },
-    { label: 'TOKAIDO_SHINKANSEN_SEPARATE_SET', regex: /const TOKAIDO_SHINKANSEN_SEPARATE_SET\s*=\s*new Set\(\[[\s\S]*?\]\);/ }
+  extractStringsFromBlocks('data/rules/rules-mars-ui.js', [
+    { label: 'SUBURBAN_BYPASS_SHINKANSEN_PAIRS', mode: 'pairs', regex: /const SUBURBAN_BYPASS_SHINKANSEN_PAIRS\s*=\s*\[[\s\S]*?\n\s*\];/ }
   ]);
   extractStringsFromBlocks('app.js', [
     { label: 'TOKAIDO_SANYO_ORDER', regex: /const TOKAIDO_SANYO_ORDER\s*=\s*\[[\s\S]*?\];/ },
@@ -690,6 +695,157 @@ function validateExemptionOneWayKms() {
   return errors;
 }
 
+/**
+ * 一次ソース（docs/sources/jr-ryokaku-*.json）がローカルに存在する場合のみ自動全件照合を実行
+ * ※CI等のソース非同梱環境では警告のみ出力しスキップ
+ */
+function validateAgainstOfficialSources() {
+  const errors = [];
+  const appendicesPath = path.join(ROOT_DIR, 'docs', 'sources', 'jr-ryokaku-appendices-2026.json');
+  const zonesPath = path.join(ROOT_DIR, 'docs', 'sources', 'jr-ryokaku-zones-and-art70-2026.json');
+
+  if (!fs.existsSync(appendicesPath) || !fs.existsSync(zonesPath)) {
+    console.warn('[info] docs/sources/ が存在しないため一次ソース全件監査をスキップしました。');
+    return errors;
+  }
+
+  const appendices = JSON.parse(fs.readFileSync(appendicesPath, 'utf8'));
+  const zonesDoc = JSON.parse(fs.readFileSync(zonesPath, 'utf8'));
+  const normLineName = (s) => String(s || '').replace(/本線$/, '線').replace(/高山本線.*/, '高山線');
+  const normZoneSt = (s) => String(s || '').replace(/ヶ/g, 'ケ').replace(/祗/g, '祇');
+  const normSpecSt = (s) => String(s || '').replace(/ヶ/g, 'ケ').replace(/三宮/g, '三ノ宮').replace(/ＪＲ/g, 'JR');
+
+  // 1. 別表第1号 (87路線) と LOCAL_LINE_IDS の完全一致検証
+  if (Array.isArray(appendices.beppyou1_localLines) && FareRulesData && FareRulesData.LOCAL_LINE_IDS) {
+    const expectedLineIds = new Set();
+    for (const item of appendices.beppyou1_localLines) {
+      const matched = LINES.filter(l => l && (normLineName(l.name) === item.lineName || l.name === item.lineName));
+      if (matched.length === 0) {
+        errors.push(`Appendix1: 路線「${item.lineName}」が build-data.js に見つかりません`);
+      } else {
+        matched.forEach(m => expectedLineIds.add(m.id));
+      }
+    }
+    for (const eid of expectedLineIds) {
+      if (!FareRulesData.LOCAL_LINE_IDS.has(eid)) {
+        errors.push(`Appendix1: LOCAL_LINE_IDS に公式地方交通線 "${eid}" が不足しています`);
+      }
+    }
+    for (const aid of FareRulesData.LOCAL_LINE_IDS) {
+      if (!expectedLineIds.has(aid)) {
+        errors.push(`Appendix1: LOCAL_LINE_IDS に別表第1号外の路線 "${aid}" が含まれています`);
+      }
+    }
+    if (typeof FareRulesData.isLocalLineSegment === 'function') {
+      if (!FareRulesData.isLocalLineSegment('hokkaido-soya', 'st-huog', 'st-d8zat2', STATIONS)) {
+        errors.push('Appendix1: hokkaido-soya 全線が地方交通線扱いになっていません');
+      }
+      if (!FareRulesData.isLocalLineSegment('kyushu-chikuho', 'st-kshx', 'st-qhxn', STATIONS)) {
+        errors.push('Appendix1: kyushu-chikuho 全線が地方交通線扱いになっていません');
+      }
+    }
+  }
+
+  // 2. 別表第2号イ・イの2・イの3・イの4・イの5・イの6 全区分・特定額検証
+  const checkSpecialTable = (label, rows, calcFn) => {
+    if (!Array.isArray(rows)) return;
+    for (const r of rows) {
+      const actualLow = calcFn(r.minKm);
+      const actualHigh = calcFn(r.maxKm);
+      if (actualLow !== r.fare || actualHigh !== r.fare) {
+        errors.push(`${label} (${r.minKm}-${r.maxKm}km): expected=${r.fare}, got low=${actualLow}, high=${actualHigh}`);
+      }
+    }
+  };
+  checkSpecialTable('Appendix2-I(HokkaidoMain)', appendices.beppyou2_i_hokkaidoMainSpecial,
+    (km) => FareEngine.calculateBaseFare(km, { company: 'hokkaido' }));
+  checkSpecialTable('Appendix2-I2(EastMain)', appendices.beppyou2_i2_eastMainSpecial,
+    (km) => FareEngine.calculateBaseFare(km, { company: 'east' }));
+  checkSpecialTable('Appendix2-I3(KyushuMain)', appendices.beppyou2_i3_kyushuMainSpecial,
+    (km) => FareEngine.calculateBaseFare(km, { company: 'kyushu' }));
+  checkSpecialTable('Appendix2-I5(HokkaidoLocal)', appendices.beppyou2_i5_hokkaidoLocalSpecial,
+    (km) => FareEngine.calculateBaseFare(km, { company: 'hokkaido', isLocalOnly: true }));
+  checkSpecialTable('Appendix2-I6(EastLocal)', appendices.beppyou2_i6_eastLocalSpecial,
+    (km) => FareEngine.calculateBaseFare(km, { company: 'east', isLocalOnly: true }));
+
+  if (Array.isArray(appendices.beppyou2_i4_localBrackets) && FareRulesData && Array.isArray(FareRulesData.LOCAL_OVER_10_BASE_BRACKETS)) {
+    const src = appendices.beppyou2_i4_localBrackets;
+    const dst = FareRulesData.LOCAL_OVER_10_BASE_BRACKETS;
+    for (let i = 0; i < src.length; i++) {
+      const s = src[i];
+      const d = dst[i];
+      if (!d || d.low !== s.minKm || d.high !== s.maxKm || d.mid !== s.midKm) {
+        errors.push(`Appendix2-I4[${i}]: expected=${s.minKm}-${s.maxKm}(mid ${s.midKm}), got=${d ? `${d.low}-${d.high}(mid ${d.mid})` : 'missing'}`);
+      }
+    }
+  }
+
+  // 3. 別表第2号イの7 (全233区間) 収録件数・運賃額検証
+  if (appendices.beppyou2_i7_specialSectionFares && FareRulesData && Array.isArray(FareRulesData.SPECIAL_SECTION_FARES)) {
+    const groupComp = { east_tokyo: 'east', central_nagoya: 'central', west_osaka: 'west' };
+    const srcEntries = [];
+    for (const [grp, list] of Object.entries(appendices.beppyou2_i7_specialSectionFares)) {
+      const comp = groupComp[grp];
+      for (const [a, b, fare] of list) {
+        const na = normSpecSt(a);
+        const nb = normSpecSt(b);
+        const k = na < nb ? `${comp}::${na}::${nb}` : `${comp}::${nb}::${na}`;
+        srcEntries.push({ key: k, a: na, b: nb, fare });
+      }
+    }
+    if (FareRulesData.SPECIAL_SECTION_FARES.length !== srcEntries.length) {
+      errors.push(`Appendix2-I7: count expected=${srcEntries.length}, got=${FareRulesData.SPECIAL_SECTION_FARES.length}`);
+    }
+    const actualMap = new Map();
+    for (const e of FareRulesData.SPECIAL_SECTION_FARES) {
+      const ea = normSpecSt(e.a);
+      const eb = normSpecSt(e.b);
+      const k = ea < eb ? `${e.company}::${ea}::${eb}` : `${e.company}::${eb}::${ea}`;
+      actualMap.set(k, e.adultFare);
+    }
+    for (const s of srcEntries) {
+      const got = actualMap.get(s.key);
+      if (got !== s.fare) {
+        errors.push(`Appendix2-I7(${s.key}): expected=${s.fare}, got=${got}`);
+      }
+    }
+  }
+
+  // 4. 第70条 (49駅) および 第86/87条全12ゾーン 駅過不足ゼロ検証
+  if (zonesDoc.article70_tokyoThickLines && FareRulesData && FareRulesData.RULE_70_STATION_NAMES) {
+    const srcSet = new Set((zonesDoc.article70_tokyoThickLines.stations || []).map(normZoneSt));
+    const dstSet = new Set(Array.from(FareRulesData.RULE_70_STATION_NAMES, normZoneSt));
+    for (const s of srcSet) {
+      if (!dstSet.has(s)) errors.push(`Art70: RULE_70_STATION_NAMES に「${s}」が不足しています`);
+    }
+    for (const d of dstSet) {
+      if (!srcSet.has(d)) errors.push(`Art70: RULE_70_STATION_NAMES に想定外駅「${d}」が含まれています`);
+    }
+  }
+  if (zonesDoc.zones && FareRulesData && FareRulesData.SPECIFIC_CITY_ZONES) {
+    for (const [zid, srcZone] of Object.entries(zonesDoc.zones)) {
+      const dstZone = FareRulesData.SPECIFIC_CITY_ZONES[zid];
+      if (!dstZone) {
+        errors.push(`Zones: SPECIFIC_CITY_ZONES.${zid} が欠落しています`);
+        continue;
+      }
+      if (dstZone.centerName !== srcZone.centerStation) {
+        errors.push(`Zones.${zid}: centerName expected="${srcZone.centerStation}", got="${dstZone.centerName}"`);
+      }
+      const srcSet = new Set((srcZone.stations || []).map(normZoneSt));
+      const dstSet = new Set(Array.from(dstZone.stationNames || [], normZoneSt));
+      for (const s of srcSet) {
+        if (!dstSet.has(s)) errors.push(`Zones.${zid}: "${s}" が不足しています`);
+      }
+      for (const d of dstSet) {
+        if (!srcSet.has(d)) errors.push(`Zones.${zid}: 想定外駅 "${d}" が含まれています`);
+      }
+    }
+  }
+
+  return errors;
+}
+
 // -------------------------------------------------------
 // メイン実行
 // -------------------------------------------------------
@@ -699,7 +855,8 @@ function main() {
   const idAuditErrors = [
     ...validateHardcodedStationIds(),
     ...validateExemptionOneWayKms(),
-    ...validateBorderToCenterKilos()
+    ...validateBorderToCenterKilos(),
+    ...validateAgainstOfficialSources()
   ];
 
   if (!fs.existsSync(CASES_PATH)) {

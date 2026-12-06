@@ -3,15 +3,20 @@
 本書は `C:\takatowakuda.github.io\jr-map`（JR路線図・マルス経路探索・運賃計算・最安きっぷ最適化アプリ）を、JR旅客営業規則へ厳密準拠させるための第1段階として、**公式規則と現行コードの実装状況・ギャップ・構造的課題を全ファイル実読に基づき棚卸しした実装台帳**である。
 
 - **監査対象ファイル**:
-  - `route-engine.js`（4,270行）
-  - `fare-engine.js`（3,017行）
-  - `optimizer-engine.js`（3,309行）
-  - `data/fare-rules-data.js`（1,300行）
+  - `route-engine.js`（3,898行）
+  - `fare-engine.js`（2,910行）
+  - `optimizer-engine.js`（3,321行）
+  - `data/fare-rules-data.js`（41行 / 後方互換ファサード `window.JR_FARE_RULES_DATA`・`module.exports`）
+  - `data/rules/rules-network.js`（259行 / 会社管轄・別表第1号 地方交通線・完全別線・BRT）
+  - `data/rules/rules-fare-tables.js`（992行 / 6社基本運賃表・特定額・加算運賃・別表第2号イの7 233区間＋最短距離判定）
+  - `data/rules/rules-distance-specials.js`（506行 / 第69条・第70条・第86/87条特定都区市内＆境界キロ）
+  - `data/rules/rules-riding-exemptions.js`（258行 / 5近郊区間・第157/158/160条の2/4/5/6）
+  - `data/rules/rules-mars-ui.js`（306行 / マルス路線略称・同名駅略号・新幹線バイパス候補）
   - `data/official-kilos.js`（272行）
   - `data/build-data.js`（59,714行 / 189路線・4,322駅）
   - `app.js`（11,497行）
   - `cli.js`（797行）
-  - `index.html`（UIフラグ・券面DOM確認）
+  - `index.html`（UIフラグ・券面DOM・`data/rules/`読込確認）
 
 ---
 
@@ -27,7 +32,7 @@
 | 東海道新幹線 東京〜熱海 別線化 | 東京〜熱海間の東海道新幹線（JR東海）と東海道本線（JR東日本）を完全別線化、第70条からも東海道新幹線を除外 | `TOKAIDO_SHINKANSEN_SEPARATE_STATIONS`（`route-engine.js`）、第70条除外・第70条第4項実乗判定（`fare-engine.js`）、品川境界JR東海振替（`stripAndReplaceZoneEndpoint`）を実装 | ギャップなし（準拠：`C-05` で品川境界振替・幹地別キロ同期まで解消済） |
 | 往復割引・連続乗車券の廃止 | 2026年3月13日限りで往復乗車券（601km超1割引）・連続乗車券を発売終了 | 往復割引ロジックを実装せず、`optimizer-engine.js` の別途片道2枚計算も `oneWayFare * 2` で統一し、UI・券面表記も「片道乗車券（2枚）」「片道×2」へ統一 | ギャップなし（準拠：計算値・UI表記とも2026年3月改定に整合済） |
 | 鉄道駅バリアフリー料金 | 2026年3月14日運賃改定でJR東日本管内は廃止（0円）。JR西日本・JR東海の対象区間内相互発着は大人片道 +10円 をあわせ収受（第140条・第74条第4項・第79条第2項） | JR東日本 0円、JR西日本（第78条第2項・第80条区間）・JR東海（第140条第1項第2号対象区間＋逆転防止調整）に +10円加算（`fare-engine.js` / `optimizer-engine.js`） | ギャップなし（準拠） |
-| 特定区間運賃（私鉄競合等） | JR東日本は18区間廃止後も品川〜横浜・渋谷〜横浜・新宿〜八王子等を継続。JR東海・西日本・九州にも幹線内特定区間運賃あり（九州・博多〜小倉は旅規特定区間なし）。またJR西日本は廃止済大阪環状線単独D表を撤廃し電車特定区間C表へ統合、第79条の2（東京〜品川新幹線170円+BF10円）および第80条（京阪神新幹線特例）を適用 | `SPECIAL_SECTION_FARES`（`data/fare-rules-data.js`）＋ `WEST_DENSHA_TOKUTEI_TABLE`（C表・101km超賃率計算含む）＋ `calculateTokyoShinagawa` / `evaluateWestDenshaAndArt80` を `fare-engine.js` Stage 4 で適用 | ギャップなし（準拠：2026年3月14日公式規則に完全同期） |
+| 特定区間運賃（私鉄競合等） | JR東日本・東海・西日本に特定区間運賃（別表第2号イの7 全233区間）および第79条の2（東京〜品川新幹線170円+BF10円）・第80条（京阪神新幹線特例）・JR西日本電車特定区間C表あり。特定区間運賃は最安・最短在来線経路（±0.1km以内）に限り適用 | `SPECIAL_SECTION_FARES`（`data/rules/rules-fare-tables.js` 全233区間収録・最短経路距離照合）＋ `WEST_DENSHA_TOKUTEI_TABLE`（C表・101km超賃率計算含む）＋ `calculateTokyoShinagawa` / `evaluateWestDenshaAndArt80` を `fare-engine.js` Stage 4 で適用（`optimizer-engine.js` 同期） | ギャップなし（準拠：2026年3月14日公式別表全233区間に完全同期） |
 
 ### 1.2 対象乗車券種別・対象外スコープ
 - **本アプリの対象**:
@@ -78,7 +83,7 @@
 | ID | ルール名・根拠条文 | 公式ルール概要 | 現状ステータス | 実装箇所（ファイル・関数/定数） | 現状の課題・未対応エッジケース・既知バグ |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `B-01` | 特定区間を通過する場合の最短キロ・岩徳線経由計算（旅規第69条 全9区間＋第3項） | 大沼〜森、日暮里〜赤羽、赤羽〜大宮、品川〜鶴見、東京〜蘇我（〇総武・外房/迂回京葉）、山科〜近江塩津、大阪〜天王寺、三原〜海田市（65.0km）、岩国〜櫛ケ浜の9区間（指定方面以遠条件・第9号ただし書相互発着例外含む）、および第69条第3項（山陽新幹線 新岩国以遠⇔徳山以遠の新幹線経由時における岩徳線43.7km地方＋山陽本線3.4km幹線＝47.1km経由計算）で短縮計算する | `実装済` | `data/fare-rules-data.js`: `ARTICLE_69_CORRIDORS` (`endAspectNeighbors`); `fare-engine.js`: `evaluateArticle69Rules`, `evaluateSteps2to4`; `optimizer-engine.js`: `estimateSubFare` | `[監査修正済]` 第1〜9号の端駅通過・条文かっこ内指定方面（`endAspectNeighbors`）検証、第9号ただし書（岩国〜櫛ヶ浜間相互発着のみ例外）、第5号（東京〜蘇我）〇総武・外房/迂回京葉是正、第8号（三原〜海田市 `65.0km`）および第3項を完全実装済。 |
-| `B-02` | 東京付近特定区間（太線区間）を通過する場合の最短キロ計算（旅規第70条第1〜4項） | 山手線・赤羽線・東北（東京〜赤羽）・中央（神田〜代々木）・総武（御茶ノ水・東京〜錦糸町）の太線区間外相互発着時、区間内を最短営業キロで計算（2026年3月改定で東海道新幹線 東京〜品川は除外）。さらに第70条第2項（蘇我以遠⇔大久保/三河島/川口/北赤羽以遠の京葉線経由時、外房線蘇我〜千葉＋総武線千葉〜錦糸町＋太線最短計算）および第70条第4項（東海道新幹線東京〜品川経由かつ京葉線八丁堀〜千葉みなと発着時は太線内実乗キロ計算）を適用 | `実装済` | `data/fare-rules-data.js`: `RULE_70_STATION_NAMES`; `fare-engine.js`: `evaluateArticle70Rules`, `evaluateSteps2to4`; `route-engine.js`: `buildMarsTicketViaString` | `[P4-B実装済]` 第70条第1項・東海道新幹線除外・赤羽境界補正に加え、第70条第2項（蘇我以遠〜京葉線〜太線外4方向、例: 大網〜南小谷 364.5km）および第70条第4項（東海道新幹線経由＋八丁堀〜千葉みなと発着時の実乗キロ計算・第69条第1項第2号適用）を厳密実装済。 |
+| `B-02` | 東京付近特定区間（太線区間）を通過する場合の最短キロ計算（旅規第70条第1〜4項） | 山手線・赤羽線・東北（東京〜赤羽）・中央（神田〜代々木）・総武（御茶ノ水・東京〜錦糸町）の太線区間外相互発着時、区間内を最短営業キロで計算（2026年3月改定で東海道新幹線 東京〜品川は除外）。さらに第70条第2項（蘇我以遠⇔大久保/三河島/川口/北赤羽以遠の京葉線経由時）、第70条第3項（東海道新幹線東京〜品川経由で太線区間を通過する他経路乗車時）、および第70条第4項（東海道新幹線経由＋京葉線八丁堀〜千葉みなと発着時実乗計算）を適用 | `実装済` | `data/rules/rules-distance-specials.js`: `RULE_70_STATION_NAMES`; `fare-engine.js`: `evaluateArticle70Rules` (`article70Paragraph3Applied`), `evaluateSteps2to4`; `route-engine.js`: `buildMarsTicketViaString` | `[P4-B/P7実装済]` 第70条第1項・東海道新幹線除外・赤羽境界補正、第70条第2項・第4項に加え、P7にて第70条第3項の明示判定・適用トレース（`article70Paragraph3Applied`・ラベル「東京付近特定区間通過最短計算（旅規第70条第3項）」）を拡充済。 |
 | `B-03` | 大都市近郊区間内のみを利用する場合の最短経路計算（旅規第157条第2項・第156条第2号・別表第2号、5エリア） | 東京・大阪・福岡・仙台・新潟の5近郊区間内完結時は経路にかかわらず最安経路の運賃を適用（発着同一駅は発売不可） | `実装済` | `fare-engine.js`: `SUBURBAN_DEFINITION`, `buildSuburbanStationSets`, `evaluateSuburbanArea`, `evaluateRouteFareAndRules` (Stage 3 Step 1 最短セグメント置換) | `[2026-03-14公式準拠]` 東京（信越線 篠ノ井〜長野追加）・大阪（紀勢線 和歌山〜和歌山市および播但線 姫路〜寺前除外）・福岡（山陽線 下関〜門司除外、日田彦山線 城野〜添田、博多南線追加）・新潟（上越線 小千谷〜宮内、羽越線 新津〜村上）・仙台（奥羽本線 福島〜新庄の特別急行列車＝山形新幹線除外、在来線のみ近郊内）を条文完全一致化。 |
 | `B-04` | 大都市近郊区間と新幹線の関係（新幹線1区間利用による特例解除の条件） | 東京・仙台・新潟・福岡近郊区間では並行新幹線が原則除外されるため新幹線利用で特例解除。一方、大阪近郊区間（旅規第156条第2号ロ・JR西日本公式案内）では**山陽新幹線「新大阪〜西明石」のみ除外**され、**東海道新幹線「米原〜新大阪」および山陽新幹線「西明石〜相生」は近郊区間に含まれる**（特例解除されない） | `実装済` | `fare-engine.js`: `OSAKA_INCLUDED_TOKAIDO_SHINKANSEN`, `OSAKA_INCLUDED_SANYO_SHINKANSEN`, `evaluateSuburbanArea` | `[P1-A実装済]` `evaluateSuburbanArea` が大阪近郊区間の新幹線特例（東海道新幹線 `米原〜新大阪`・山陽新幹線 `西明石〜相生` は近郊区間内として非解除、`新大阪〜西明石` のみ近郊区間外・解除対象）に厳密準拠（`optimizer-engine.js` 側も整合済）。 |
 | `B-05` | 経路外・未登録路線フォールバック（直線距離概算）の有無 | 全JR区間の営業キロが公式データに基づき登録され、概算（直線距離フォールバック）が混入しないこと | `実装済` | `route-engine.js`: `getEdgeDistance` (L420-451), L3092-3100; `data/official-kilos.js` (189路線全登録); `app.js`: L8201-8211 | 全189路線・グラフ全エッジで `isEstimated === false`（未登録路線0件）をスクリプト検証で確認済。万一の未登録時にも `hasEstimatedDistance` と警告UI（`ticket-kilo-warning`）で明示する仕組みを具備。 |
@@ -89,7 +94,7 @@
 
 | ID | ルール名・根拠条文 | 公式ルール概要 | 現状ステータス | 実装箇所（ファイル・関数/定数） | 現状の課題・未対応エッジケース・既知バグ |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `C-01` | 特定都区市内および大阪起点特例（旅規第86条・第88条・第89条・第187条第6号） | 11都市発着で中心駅営業キロ200km超の場合の中心駅計算（第86条横浜市内・新横浜新幹線特例／単独駅発着特例／第86条第2項東京〜品川・道場除外）。加えて第88条（新大阪/大阪⇔姫路以遠・東海道/山陽経由時の大阪起点計算＋「大阪・新大阪」表示）および第89条（北新地⇔尼崎以遠加島経由）を適用 | `実装済` | `data/fare-rules-data.js`: `SPECIFIC_CITY_ZONES`; `fare-engine.js`: `evaluateZoneRules`, `stripAndReplaceZoneEndpoint`, `evaluateRouteFareAndRules`; `app.js`: `renderMarsTicket`, `exportMarsTicketPng` | `[P4-B/Part2実装済]` 異なる特定都区市内相互発着の `bothCenterKm > 200.0` 統合判定、`hasExplicitShinkansenWhollyInZone` における `東京〜品川`（第86条第2項・第87条第2項）保護、および第88条への東海道・山陽本線/山陽新幹線経由限定（福知山・加古川線大回り誤置換防止）を追加。 |
+| `C-01` | 特定都区市内および大阪起点特例（旅規第86条・第88条・第89条・第187条第6号） | 11都市発着で中心駅営業キロ200km超の場合の中心駅計算（第86条横浜市内・新横浜新幹線特例／単独駅発着特例／第86条第2項東京〜品川・道場除外、神戸市内 和田岬含む全19駅・広島市内 下祇園/下祗園含む全47駅）。加えて第88条および第89条を適用 | `実装済` | `data/rules/rules-distance-specials.js`: `SPECIFIC_CITY_ZONES`; `fare-engine.js`: `isStationInZone`, `evaluateZoneRules`, `stripAndReplaceZoneEndpoint`, `evaluateRouteFareAndRules`; `app.js`: `renderMarsTicket`, `exportMarsTicketPng` | `[P4-B/Part2/P7実装済]` 異なる特定都区市内相互発着 `bothCenterKm > 200.0`、`東京〜品川`保護、第88条経由限定に加え、P7にて神戸市内へ`和田岬`補完および `isStationInZone` へ `祗/祇` 正規化を実装（全12ゾーン1次ソース照合過不足0件）。 |
 | `C-02` | 東京山手線内（旅規第87条：100km超〜200km以下判定、中心駅計算・第2項） | 東京山手線内発着で中心駅（東京）基準の営業キロが100km超〜200km以下の場合、東京駅発着として運賃計算（東京〜品川間東海道新幹線含む） | `実装済` | `data/fare-rules-data.js`: `SPECIFIC_CITY_ZONES.yamanote`; `fare-engine.js`: `evaluateZoneRules` | 第87条第2項（東京〜品川間東海道新幹線時の山手線内適用）を保護し、近郊区間最短置換後セグメント上で `100km < km <= 200km` を評価。 |
 | `C-03` | ゾーン再通過時の適用除外および第160条の3第2項免除（旅規第86条・第87条ただし書・第160条の3第2項） | ゾーン発（または着）後、一旦ゾーン外へ出て再び同ゾーン内に進入・通過（`IN→OUT→IN` の片道発着等）する場合は特例を適用しない。ただし第160条の3第2項（横浜市内：鶴見〜新川崎・武蔵小杉〜羽沢横浜国大、大阪市内：塚本〜尼崎〜加島および加美〜久宝寺〜新加美）は通過再進入扱いから除外する | `実装済` | `fare-engine.js`: `isStationInZone`, `buildEffectiveInZoneMask`, `getZoneTransitions`, `isZoneReentry`, `calcDeptBorder`, `calcDestBorder`, `evaluateZoneRules` | `[P4-B実装済]` `buildEffectiveInZoneMask` により横浜市内（鶴見〜新川崎・武蔵小杉〜羽沢横浜国大）および大阪市内（塚本〜尼崎〜加島、加美〜久宝寺〜新加美）を連続ゾーン内扱いとし、再進入誤判定と境界駅誤検出を解消済。 |
 | `C-04` | 境界駅〜中心駅の営業キロマスタ（`BORDER_TO_CENTER_KILOS` 網羅性・欠落） | 各ゾーンの境界駅〜中心駅間の公式営業キロ（在来線・新幹線別）を正確に保持すること | `実装済` | `fare-engine.js`: `BORDER_TO_CENTER_KILOS` (72件), `getBorderToCenterDistance`; `tests/run-tests.js`: `validateBorderToCenterKilos` | `[P1-A/Part2実装済]` `yokohama::nagatsuta` (`19.7`) / `yokohama::shin-yokohama` (`7.9`) と神戸市内コメント（`中心駅: 神戸`）を修正し、`tests/run-tests.js` にグラフ最短距離との全件自動照合テストを組み込み済。 |
@@ -102,10 +107,10 @@
 
 | ID | ルール名・根拠条文 | 公式ルール概要 | 現状ステータス | 実装箇所（ファイル・関数/定数） | 現状の課題・未対応エッジケース・既知バグ |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `D-01` | 幹線・地方交通線の区分と換算キロ・地方単独専用運賃表（旅規第14条の2/3・第77条の6〜8・第84条・別表第1/2号） | 地方交通線は10km以下固有表、混在時および四国・九州地方単独は営業キロ×1.1の小数第1位未満四捨五入換算キロ、本州3社・北海道地方単独11km以上は第77条の6〜8専用表/営業キロ基準賃率＋特定額で計算する | `実装済` | `data/fare-rules-data.js`: `LOCAL_LINE_IDS`, `isLocalLineSegment`, `LOCAL_UNDER_10KM_TABLES`, `LOCAL_OVER_10_BASE_BRACKETS`, `calculateLocalOnlyOver10Fare`; `fare-engine.js`: `calculateBaseFare`, Stage 4; `optimizer-engine.js`: `estimateSubFare` | `[P4-B実装済]` 本州3社・北海道の地方交通線単独11km以上（第77条の6 東海・西日本賃率17.80/14.10/7.70＋特定額、第77条の7 北海道11〜100km表＋101km超賃率＋特定額、第77条の8 東日本2026年3月改定賃率18.66/14.80/7.70＋別表第2号イの6特定額）を営業キロ基準で厳密実装し、四国・九州擬制キロ制と完全分離済。 |
-| `D-02` | 本州3社・三島3社の運賃表および長距離賃率計算（第77条の2/3/4/5） | 東・海・西・北・四・九の6社運賃表および長距離対キロ賃率式（東日本1001km超 16.96/13.45/7.05、北海道 21.16/16.36/12.83/7.05、四国 19.20/16.20/12.85/7.05、九州 19.75/12.85/7.05 等）による計算 | `実装済` | `fare-engine.js`: `JREAST_BASE_FARE_TABLE`, `JR_CENTRAL_WEST_FARE_TABLE`, `calculateCentralWestBaseFare`, `calculateKyushuBaseFare`, `calculateHokkaidoBaseFare`, `calculateShikokuBaseFare`, `calculateBaseFare`; `data/fare-rules-data.js`: `KYUSHU_MAIN_FARE_TABLE` | `[監査修正済]` JR九州幹線運賃表（第77条の5：`71〜80km: 1730円`、`91〜100km: 2130円`）の誤記修正、およびJR東日本1001km超の直接計算化＋整数消費税演算による浮動小数点+10円ズレ解消を完了。 |
+| `D-01` | 幹線・地方交通線の区分と換算キロ・地方単独専用運賃表（旅規第14条の2/3・第77条の6〜8・第84条・別表第1/2号） | 公式別表第1号（87路線）に基づき幹線・地方交通線を厳密区分。地方交通線は10km以下固有表、混在時および四国・九州地方単独は1.1倍換算キロ、本州3社・北海道地方単独11km以上は第77条の6〜8専用表＋別表第2号イの4〜6特定額で計算する | `実装済` | `data/rules/rules-network.js`: `LOCAL_LINE_IDS` (88線区ID / 87公式路線完全一致), `isLocalLineSegment`; `data/rules/rules-fare-tables.js`: `LOCAL_UNDER_10KM_TABLES`, `LOCAL_OVER_10_BASE_BRACKETS`, `EAST_LOCAL_SPECIAL` (26区分), `HOKKAIDO_LOCAL_OVER_100_SPECIAL`, `calculateLocalOnlyOver10Fare`; `fare-engine.js`; `optimizer-engine.js` | `[P7完全準拠]` 別表第1号87路線と100%突合（誤登録9路線除外、`ako-line`/`hokkaido-kaikyo`追加、宗谷線/筑豊線境界分割撤廃）。別表第2号イの4切上げ式 `(t*10)/11`、イの5・イの6全26区分を完全一致化済。 |
+| `D-02` | 本州3社・三島3社の運賃表および長距離賃率計算（第77条の2/3/4/5・別表第2号イ〜イの3） | 東・海・西・北・四・九の6社運賃表・長距離対キロ賃率式および別表第2号イ（北海道2区分）・イの2（東日本14区分・1001km超8区分含む）・イの3（九州33区分）特定額による計算 | `実装済` | `data/rules/rules-fare-tables.js`: `JREAST_BASE_FARE_TABLE`, `EAST_MAIN_SPECIAL_FARES` (14区分), `HOKKAIDO_MAIN_SPECIAL_FARES` (2区分), `KYUSHU_MAIN_FARE_TABLE`, `KYUSHU_MAIN_SPECIAL_FARES` (33区分), `lookupRangeSpecialFare`, `calculateBaseFare`; `fare-engine.js` | `[P7完全準拠]` 1次ソース別表第2号イ（2区分）・イの2（14区分）・イの3（33区分）全特定額を `lookupRangeSpecialFare` で統合し、整数消費税演算 `base + (base / 10)` とともに `data/rules/rules-fare-tables.js` へ一元化済。 |
 | `D-03` | 跨線利用時の通算加算方式（旅規第85条第1項 差額算出） | 複数社を跨ぐ場合、全社合算キロの本州3社基準額に、JR東日本・北海道・四国・九州の自社線内乗車区間（幹地別・10km以下・地方単独・混在）の単独運賃から同一キロ本州3社基準額を控除した差額を加算 | `実装済` | `fare-engine.js`: `calculateCompanyAddOn`, `computeSegmentBreakdown`, `evaluateSteps2to4`, `stripAndReplaceZoneEndpoint`, `calculateBaseFare`, Stage 4; `optimizer-engine.js`: `estimateSubFare` | `[監査Part1/2修正済]` `calculateCompanyAddOn` におけるJR九州幹地混在（`giseiTotalKm <= 10` に限り第84条の5第2号 − 第84条第1号、`>= 11` は第4号ロフォールバック）および `calculateBaseFare` の地方交通線相互跨線（`roundedKm > 10` 一律第77条の6参照）を厳密化。 |
-| `D-04` | 電車特定区間（C表）・特定区間運賃・加算運賃・第79条の2・第80条・バリアフリー料金 | 廃止済大阪環状線単独D表をC表へ統合（101km超は賃率15.50/12.30円）、JR西日本第78条第2項範囲・第80条第1/2項新幹線特例、東海道新幹線東京〜品川第79条の2（170円）、第85条の2/3加算運賃6区間（20〜220円）、JR西日本・東海バリアフリー料金+10円（第140条・第79条第2項逆転防止調整）、JR東日本/東海/西日本特定区間運賃（第79条） | `実装済` | `data/fare-rules-data.js`: `LOCAL_LINE_IDS` (`tokai-takayama` 含む), `WEST_DENSHA_TOKUTEI_TABLE`, `WEST_DENSHA_TOKUTEI_STATIONS`, `evaluateWestDenshaAndArt80`, `findArticle80SpecialFare`, `isTokyoShinagawaShinkansenSegments`, `isCentralBarrierFreeSegments`; `fare-engine.js`: Stage 4; `cli.js`; `app.js` | `[Part2実装済]` `LOCAL_LINE_IDS` に `tokai-takayama`（高山本線 岐阜〜猪谷）を補完し第79条第2項 `bfQueue` の幹地別1.1倍換算キロ計算を適正化。`findArticle80SpecialFare` を東海道・山陽経路限定とし、`WEST_DENSHA_TOKUTEI_STATIONS` 等に `ヶ/ケ` 正規化を適用。なお第70条の2（特定直通列車運賃特例）は列車単位指定を持たない経路計算のため通常経路扱い。 |
+| `D-04` | 電車特定区間（C表）・特定区間運賃（別表第2号イの7 全233区間）・加算運賃・第79条の2・第80条・バリアフリー料金 | 電車特定区間C表、JR西日本第78条第2項・第80条、東海道新幹線東京〜品川第79条の2（170円）、第85条の2/3加算運賃6区間、JR西日本・東海BF料金+10円（第140条）、および別表第2号イの7全233区間（最短在来線距離±0.1km一致時限定・非近郊時も可・BF+10円後加算） | `実装済` | `data/rules/rules-fare-tables.js`: `SPECIAL_SECTION_FARES` (233区間), `findSpecialSectionFare`, `matchesSpecialSectionDistance`, `WEST_DENSHA_TOKUTEI_TABLE`, `WEST_DENSHA_TOKUTEI_STATIONS`, `evaluateWestDenshaAndArt80`, `findArticle80SpecialFare`; `fare-engine.js`: Stage 4; `optimizer-engine.js` | `[Part2/P7実装済]` 別表第2号イの7全233区間（東29/海32/西172）を網羅（`山崎〜神戸`誤値1100円へ是正、`三宮→三ノ宮`正規化）、迂回除外のためグラフ在来線最短営業キロ一致判定を実装し、`optimizer-engine.js` と同期済。 |
 | `D-05` | 小児運賃・学生割引（旅規第28条・第74条第4項・第74条の2：100km超判定基準・端数処理） | 小児は大人運賃（加算運賃＋バリアフリー料金合算額）の半額（10円未満切捨）、学割は基準営業キロ100km超で合算額の2割引（10円未満切捨） | `実装済` | `fare-engine.js`: `evaluateRouteFareAndRules` (`evalBasisKm`, `isStudentEligible`, `childFare`, `studentFare`) | 加算運賃・バリアフリー料金合算後に小児折半・学割2割引（各10円未満切捨て）を計算する公式順序に完全準拠（例: 東京〜品川 180円→小児90円）。 |
 | `D-06` | 往復割引（2026年3月廃止への対応） | 2026年3月13日限りで往復乗車券・往復割引（601km以上1割引）を完全廃止 | `実装済` | `fare-engine.js`: 往復割引なし; `optimizer-engine.js`: `findCheapestTicketPlan`; `app.js`: `renderCheapest` | `[Part2実装済]` 運賃を片道運賃×2で計算することに加え、`optimizer-engine.js`（`summaryNote`/チケットラベル/`typeName`）および `app.js` バッジの表記を「片道乗車券（2枚）」「片道×2」へ全面統一。 |
 | `D-07` | 運賃改定による各種特例・端数処理（10円単位切上/切捨/四捨五入・バリアフリー料金） | 営業キロ1km未満切上、地方線換算キロ小数第1位未満四捨五入、長距離賃率額×1.1の10円未満四捨五入、加算+BF合算後の小児/学割10円未満切捨、JR東日本BF廃止・JR西/海BF+10円 | `実装済` | `fare-engine.js`: `Math.ceil`, `Math.round(localKm * 1.1 * 10) / 10`, `Math.round((calcBase * 1.10) / 10) * 10`, `Math.floor(... / 10) * 10` | 第14条の2第2項の換算キロ端数処理・第77条四捨五入・第74条の2小児/学割端数処理・JR東日本BF0円およびJR西日本/東海BF+10円（第140条）が公式規則通りに実装されている。 |
@@ -130,7 +135,7 @@
 
 | ID | ルール名・根拠条文 | 公式ルール概要 | 現状ステータス | 実装箇所（ファイル・関数/定数） | 現状の課題・未対応エッジケース・既知バグ |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `F-01` | 分割購入DP（`findOptimalSplitTickets`）の概算運賃と厳密運賃の乖離リスク | 経路上の各駅で分割購入した合算運賃の最安探索が、第69/70条・特定都区市内・特定区間運賃・加算運賃・バリアフリー料金・第80条・第85条会社別幹地キロ差額・地方単独表・発売不可区間を反映した厳密運賃と一致すること | `実装済` | `optimizer-engine.js`: `estimateSubFare`, `findOptimalSplitTickets`, `buildExactSubTicket` | `[P3/P4-B/監査修正済]` `estimateSubFare` に会社別幹地キロ累積和（`cumEastTrunk`, `cumEastLocal` 等）および整数0.1km換算キロを追加し、`FareEngine.calculateBaseFare`（第85条差額算出・JR東1001km超含む）と完全同期済。 |
+| `F-01` | 分割購入DP（`findOptimalSplitTickets`）の概算運賃と厳密運賃の乖離リスク | 経路上の各駅で分割購入した合算運賃の最安探索が、第69/70条・特定都区市内・特定区間運賃233区間（最短営業キロ検証含む）・加算運賃・バリアフリー料金・第80条・第85条会社別幹地キロ差額・地方単独表・発売不可区間を反映した厳密運賃と一致すること | `実装済` | `optimizer-engine.js`: `estimateSubFare`, `findOptimalSplitTickets`, `buildExactSubTicket`; `data/rules/rules-fare-tables.js`: `matchesSpecialSectionDistance` | `[P3/P4-B/監査/P7実装済]` `estimateSubFare` へ会社別幹地キロ累積和、別表第2号イ〜イの6・イの7全233区間＋在来線最短営業キロ一致検証（`matchesSpecialSectionDistance`）を同期済。 |
 | `F-02` | 延長先買い（101km超え・近郊区間脱出）の適法性・前途放棄の扱い | 目的地の手前で途中下車したい場合に、101km超または近郊区間外の駅まで通し購入して目的地で前途放棄下車する手法の適法性・正確性 | `実装済` | `optimizer-engine.js`: `canStopoverAndDrop`, `evaluatePlanMetrics`, `collectBranchNonStopoverSet`, `findExtensionTargets`, `findCheapestTicketPlan` | `[P3/2026-03-14実装済]` ①`canStopoverAndDrop(routeResult, midStops, dropId, stations)` により「途中下車駅は可」「最終降車駅は着ゾーン内なら前途放棄・回収扱いとして許可」を厳密分離判定。②`evaluatePlanMetrics` および `topPlans` 整理でも `ticket.role === 'extension'` 時は `canStopoverAndDrop` を使用し `preferStopover` で `stopoverTier = 2` を正しく評価。 |
 | `F-03` | 新幹線1区間組み込みによる近郊区間解除（要特急券区間と在来線乗車可区間の扱い） | 近郊区間内完結で100km超時に、近郊区間から除外されている新幹線区間を1区間挟んで途中下車可能にする戦略（東京〜熱海・小倉〜博多および新幹線単独駅連絡ペアは並行在来線代用不可＝要特急券、その他は同一線扱い＝在来線乗車可。大阪近郊区間では `新大阪〜西明石` のみ除外対象） | `実装済` | `optimizer-engine.js`: `SUBURBAN_BYPASS_SHINKANSEN_PAIRS`, `isSeparateShinkansenBypassPair`, `getShinkansenBypassDetails`, `findSuburbanBypassesWithShinkansen` | `[P1-A/Part2実装済]` `SUBURBAN_BYPASS_SHINKANSEN_PAIRS` の駅ID実在化（`st-h22od` 統一）、`京都〜新大阪` 除外、および `isSeparateShinkansenBypassPair` への `小倉〜博多`（第16条の3）＋新幹線単独駅連絡ペア（`新大阪〜新神戸`, `仙台〜白石蔵王`, `新潟〜燕三条`）追加に対応済。 |
 
@@ -333,3 +338,18 @@ flowchart TD
 8. **`ヶ/ケ` 正規化・UI表記統一・対象外特例明文化（項目7・8）**:
    - `WEST_DENSHA_TOKUTEI_STATIONS` 等の `ヶ/ケ` 正規化、`optimizer-engine.js`・`app.js` の「片道乗車券（2枚）/ 片道×2」表記統一、および第17条（気仙沼線・大船渡線BRT）・第70条の2（特定直通列車特例）のスコープ明記を完了。
    - `Active Regression: 224 / 224 PASS, XFAIL: 0 / 0`、全自動整合監査エラー0件、CLIスモーク・実ブラウザUI（Desktop `1280x800` / Mobile `375x812`）確認完了。
+
+### Phase P7: 一次ソース全件照合バグ5件是正 ＆ ルールマスタ5ファイル宣言的一元化（✅ 完了）
+1. **`.gitignore` 整備**: 親リポジトリ `.gitignore` に `jr-map/docs/sources/` を維持し、一次ソース3ファイルの未追跡除外を確認。
+2. **別表第1号（87地方交通線）100%準拠**:
+   - `LOCAL_LINE_IDS` から9路線（`banetsu-west`, `senzan-line`, `senseki-line`, `kure-line`, `ube-line`, `mine-line`, `kyushu-chikuhi`, `kyushu-miyazaki-airport`, `hokkaido-rumoi`）を幹線へ戻し、`ako-line`・`hokkaido-kaikyo`・`hokkaido-soya`・`kyushu-chikuho` 全線を地方交通線へ是正（`isLocalLineSegment` の宗谷線・筑豊線境界分岐撤廃、秋田新幹線盛岡〜大曲のみ維持）。
+3. **別表第2号イの7（全233区間特定区間運賃）網羅＆最短営業キロ一致・BF順序適正化**:
+   - `SPECIAL_SECTION_FARES` を全233区間（東京29・名古屋32・大阪172）へ拡充し、`三宮→三ノ宮` 正規化・`山崎〜神戸` 誤記 (`820`→`1100`) 是正、在来線最短営業キロ（±0.1km）照合 `matchesSpecialSectionDistance` 導入による大回り迂回誤適用防止（`fare-engine.js`・`optimizer-engine.js` 同期）、および後段 BF+10円加算順序を実装。
+4. **別表第2号イ〜イの6 全区分・特定額反映**:
+   - `EAST_MAIN_SPECIAL_FARES`（14区分・1001km超8区分含む）、`HOKKAIDO_MAIN_SPECIAL_FARES`（2区分）、`KYUSHU_MAIN_SPECIAL_FARES`（33区分）、`EAST_LOCAL_SPECIAL`（26区分）、`HOKKAIDO_LOCAL_OVER_100_SPECIAL`（2区分）、およびイの4換算境界式を `data/rules/rules-fare-tables.js` へ一元化（整数消費税演算と統合）。
+5. **特定都区市内（第86条）および第70条第3項の厳密化**:
+   - `SPECIFIC_CITY_ZONES.kobe` へ `和田岬` を追加（19駅）し、`isStationInZone` に `祗/祇` 正規化を追加（全12ゾーン・第70条49駅過不足0件）。
+   - `evaluateArticle70Rules` に `isArticle70Paragraph3` / `article70Paragraph3Applied` トレースを実装。
+6. **ルールマスタ5ファイル一元化＋一次ソース自動監査統合**:
+   - `data/rules/` 配下5ファイル（`rules-network.js`, `rules-fare-tables.js`, `rules-distance-specials.js`, `rules-riding-exemptions.js`, `rules-mars-ui.js`）へ全ルール定数・特定運賃関数を宣言的に分離し、`data/fare-rules-data.js` を後方互換ファサードへ再編、`index.html` に `<script>` 読込順を追加、各エンジン側の重複定数を除去。
+   - `tests/run-tests.js` にローカル `docs/sources/` 存在時自動実行の `validateAgainstOfficialSources()` を組み込み、`tests/golden-cases.json` へ16件追加・8件境界更新して **`Active Regression: 240 / 240 PASS, XFAIL: 0 / 0`、実在駅ID・営業キロ・一次ソース整合監査エラー0件** を達成。
