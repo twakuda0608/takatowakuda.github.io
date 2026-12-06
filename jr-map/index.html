@@ -247,7 +247,7 @@
 
           <!-- 経由駅追加ボタン -->
           <div class="route-add-via-row">
-            <button type="button" id="btn-add-via-field" class="btn-text-action" tabindex="0">＋ 経由駅追加</button>
+            <button type="button" id="btn-add-via-field" class="btn-text-action" tabindex="-1">＋ 経由駅追加</button>
           </div>
 
           <!-- 着駅 -->
@@ -373,6 +373,12 @@
 
         <!-- 探索結果表示エリア -->
         <div id="route-result-container" class="route-result-container" style="display: none;">
+          <!-- 条件変更後の再計算案内バー -->
+          <div id="route-stale-banner" class="route-stale-banner" style="display: none;" role="button" tabindex="0" title="クリックして再計算">
+            <span class="route-stale-text">条件が変更されました — 「経路探索」で再計算できます</span>
+            <button type="button" id="btn-recalc-stale" class="route-stale-recalc-btn">再計算</button>
+          </div>
+
           <!-- 最安きっぷ結果コンテナ -->
           <div id="cheapest-plan-container" class="cheapest-plan-container" style="display: none;">
             <!-- 基準運賃＆最安比較バー -->
@@ -555,6 +561,13 @@
         <!-- エラー・案内メッセージ -->
         <div id="route-error-msg" class="route-error-msg" style="display: none;"></div>
       </div>
+    </div>
+
+    <!-- 地図クリックで駅追加モード中のフロートバナー -->
+    <div id="map-pick-banner" class="map-pick-banner" style="display: none;" role="status" aria-live="polite">
+      <span class="map-pick-banner-dot" aria-hidden="true"></span>
+      <span class="map-pick-banner-text">地図の駅をクリックして経路に追加中</span>
+      <button type="button" id="btn-exit-map-pick" class="btn-exit-map-pick">終了</button>
     </div>
 
     <!-- 路線情報ポップアップ / バー (路線クリック時) -->

@@ -133,13 +133,77 @@
     initRouteEngineUI();
   }
 
+  const NORMALIZED_STATION_NAME_SET = new Set();
+
+  function normalizeStationText(str) {
+    if (!str) return '';
+    return String(str)
+      .trim()
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+      .replace(/[ヶゖ]/g, 'け')
+      .replace(/\s+/g, ' ');
+  }
+
+  function normalizeStationSearchQuery(query) {
+    const raw = normalizeStationText(query);
+    if (!raw) return { nameQuery: '', prefFilter: null };
+
+    let namePart = raw;
+    let prefFilter = null;
+    const parenM = raw.match(/^(.+?)\((.*?)\)?$/);
+    if (parenM) {
+      namePart = parenM[1].trim();
+      prefFilter = parenM[2].trim().replace(/[都府県]$/, '');
+    }
+
+    if (namePart.length > 1 && namePart.endsWith('駅') && !NORMALIZED_STATION_NAME_SET.has(namePart)) {
+      namePart = namePart.slice(0, -1).trim();
+    }
+
+    return { nameQuery: namePart, prefFilter };
+  }
+
+  function findUniqueExactStationMatch(query) {
+    const { nameQuery, prefFilter } = normalizeStationSearchQuery(query);
+    if (!nameQuery) return null;
+    const matches = [];
+    for (const id in STATIONS) {
+      const st = STATIONS[id];
+      const stNameNorm = st._nameNorm || normalizeStationText(st.name);
+      if (stNameNorm === nameQuery) {
+        if (prefFilter) {
+          const stPrefAbbr = normalizeStationText(getPrefAbbr(st.pref));
+          const stPrefFull = normalizeStationText(st.pref);
+          if (
+            stPrefAbbr === prefFilter ||
+            stPrefFull === prefFilter ||
+            stPrefAbbr.includes(prefFilter) ||
+            prefFilter.includes(stPrefAbbr)
+          ) {
+            matches.push(st);
+          }
+        } else {
+          matches.push(st);
+        }
+      }
+    }
+    return matches.length === 1 ? matches[0] : null;
+  }
+
   // 検索用インデックスの事前構築 (検索時の文字列生成オーバーヘッドを完全排除)
   function prepareStationSearchIndex() {
+    NORMALIZED_STATION_NAME_SET.clear();
     for (const id in STATIONS) {
       const st = STATIONS[id];
       st._nameLower = (st.name || '').toLowerCase();
       st._kanaLower = (st.kana || '').toLowerCase();
       st._enLower = (getStationEnName(st) || '').toLowerCase();
+      st._nameNorm = normalizeStationText(st.name);
+      st._kanaNorm = normalizeStationText(st.kana || '');
+      st._enNorm = normalizeStationText(getStationEnName(st) || '');
+      if (st._nameNorm) NORMALIZED_STATION_NAME_SET.add(st._nameNorm);
     }
   }
 
@@ -248,6 +312,8 @@
     inputEl._ghostMirror = mirror;
     inputEl._ghostPref = pref;
 
+    attachAutoSelectOnFocus(inputEl);
+
     // スクロール同期
     inputEl.addEventListener('scroll', () => {
       overlay.scrollLeft = inputEl.scrollLeft;
@@ -351,6 +417,45 @@
 
     syncInputClearButton(inputA);
     syncInputClearButton(inputB);
+  }
+
+  function attachAutoSelectOnFocus(inputEl) {
+    if (!inputEl || inputEl._autoSelectAttached) return;
+    inputEl._autoSelectAttached = true;
+    let wasFocusedOnMouseDown = false;
+    let suppressNextMouseUp = false;
+
+    inputEl.addEventListener('mousedown', () => {
+      wasFocusedOnMouseDown = (document.activeElement === inputEl);
+      if (wasFocusedOnMouseDown) {
+        suppressNextMouseUp = false;
+      }
+    });
+
+    inputEl.addEventListener('focus', () => {
+      if (inputEl.value && inputEl.value.length > 0) {
+        suppressNextMouseUp = !wasFocusedOnMouseDown;
+        try {
+          inputEl.select();
+        } catch (err) {}
+      } else {
+        suppressNextMouseUp = false;
+      }
+      wasFocusedOnMouseDown = false;
+    });
+
+    inputEl.addEventListener('mouseup', (e) => {
+      if (!suppressNextMouseUp) return;
+      suppressNextMouseUp = false;
+      if (inputEl.value && inputEl.selectionStart === 0 && inputEl.selectionEnd === inputEl.value.length) {
+        e.preventDefault();
+      }
+    });
+
+    inputEl.addEventListener('blur', () => {
+      suppressNextMouseUp = false;
+      wasFocusedOnMouseDown = false;
+    });
   }
 
   // 入力欄内の消去ボタン（✕）の表示/非表示同期
@@ -4966,38 +5071,31 @@
   // =======================================================
   function searchStations(query, limit = 8, referenceStation = null) {
     if (!query) return [];
-    let q = query.trim().toLowerCase();
+    const { nameQuery: q, prefFilter: targetPrefFilter } = normalizeStationSearchQuery(query);
     if (!q) return [];
-
-    let targetPrefFilter = null;
-    const parenM = q.match(/^(.+?)[（\(](.*?)[）\)]?$/);
-    if (parenM) {
-      q = parenM[1].trim();
-      targetPrefFilter = parenM[2].trim().replace(/[都府県]$/, '');
-    }
 
     const scored = [];
     for (const id in STATIONS) {
       const st = STATIONS[id];
-      const name = st._nameLower || st.name.toLowerCase();
-      const kana = st._kanaLower || (st.kana || '').toLowerCase();
-      const en = st._enLower || (getStationEnName(st) || '').toLowerCase();
+      const name = st._nameNorm || normalizeStationText(st.name);
+      const kana = st._kanaNorm || normalizeStationText(st.kana || '');
+      const en = st._enNorm || normalizeStationText(getStationEnName(st) || '');
 
       let score = -1;
-      // 1. 漢字完全一致 (最優先)
+      // 1. 駅名完全一致 (最優先)
       if (name === q) {
         score = 10000;
       } else if (kana === q || en === q) {
         // 2. 読み仮名・英名完全一致
         score = 8000;
       } else if (name.startsWith(q)) {
-        // 3. 漢字前方一致 (名前が短い＝入力に近いほど上位)
+        // 3. 駅名前方一致 (名前が短い＝入力に近いほど上位)
         score = 5000 - (name.length - q.length) * 20;
       } else if (kana.startsWith(q) || en.startsWith(q)) {
         // 4. 読み仮名・英名前方一致
         score = 4000 - (kana.length - q.length) * 10;
       } else if (name.includes(q)) {
-        // 5. 漢字部分一致 (出現位置が先頭に近いほど上位)
+        // 5. 駅名部分一致 (出現位置が先頭に近いほど上位)
         score = 2000 - name.indexOf(q) * 20 - (name.length - q.length) * 5;
       } else if (kana.includes(q) || en.includes(q)) {
         // 6. かな・英名部分一致
@@ -5011,7 +5109,7 @@
       if (score > 0) {
         // 都道府県フィルタがある場合のボーナス
         if (targetPrefFilter) {
-          const prefAbbr = getPrefAbbr(st.pref).toLowerCase();
+          const prefAbbr = normalizeStationText(getPrefAbbr(st.pref));
           if (prefAbbr === targetPrefFilter || prefAbbr.startsWith(targetPrefFilter)) {
             score += 20000;
           } else if (prefAbbr.includes(targetPrefFilter)) {
@@ -5160,7 +5258,10 @@
           }
         }
       } else if (e.key === 'Escape') {
-        results.style.display = 'none';
+        if (results.style.display !== 'none') {
+          e.preventDefault();
+          results.style.display = 'none';
+        }
       }
     });
 
@@ -5674,7 +5775,8 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && menu.style.display !== 'none') {
+        e.preventDefault();
         menu.style.display = 'none';
       }
     });
@@ -5724,7 +5826,8 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && menu.style.display !== 'none') {
+        e.preventDefault();
         menu.style.display = 'none';
       }
     });
@@ -5810,6 +5913,61 @@
         }
       }
     });
+
+    // グローバルキーボードショートカット (Ctrl/Cmd+Enter, /, Escape段階解除)
+    document.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        if (ROUTE_STATE.isOpen) {
+          e.preventDefault();
+          document.querySelectorAll('.route-suggest-dropdown').forEach(dd => { dd.style.display = 'none'; });
+          executeRouteSearch();
+        }
+        return;
+      }
+
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const active = document.activeElement;
+        const tag = active ? active.tagName.toLowerCase() : '';
+        const isEditable = !!(active && (tag === 'input' || tag === 'textarea' || tag === 'select' || active.isContentEditable));
+        if (!isEditable) {
+          const searchInput = document.getElementById('station-search');
+          if (searchInput) {
+            e.preventDefault();
+            searchInput.focus();
+            if (searchInput.value) {
+              try { searchInput.select(); } catch (err) {}
+            }
+          }
+        }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const openDropdowns = Array.from(document.querySelectorAll('.route-suggest-dropdown, #search-results'))
+          .filter(el => el.style.display !== 'none');
+        if (openDropdowns.length > 0) {
+          openDropdowns.forEach(el => { el.style.display = 'none'; });
+          return;
+        }
+
+        const sheet = document.getElementById('station-sheet');
+        if (sheet && sheet.style.display !== 'none') {
+          closeStationSheet();
+          return;
+        }
+
+        if (ROUTE_STATE.isOpen) {
+          if (ROUTE_STATE.mapPickMode) {
+            setMapPickMode(false);
+            return;
+          }
+          toggleRoutePanel(false);
+        }
+      }
+    });
   }
 
   // ローカル日付文字列 (YYYY-MM-DD) 取得
@@ -5885,9 +6043,23 @@
     searchBtn.disabled = !enabled;
   }
 
+  // 条件変更後の「旧結果（未再探索）」表示を解除
+  function clearRouteResultStale() {
+    const resultContainer = document.getElementById('route-result-container');
+    if (resultContainer) resultContainer.classList.remove('is-stale');
+    const staleBanner = document.getElementById('route-stale-banner');
+    if (staleBanner) staleBanner.style.display = 'none';
+  }
+
   // 入力項目 (発着駅・経由駅・新幹線・モード等) の変更検知
   function markInputChanged() {
     setSearchButtonEnabled(true);
+    const resultContainer = document.getElementById('route-result-container');
+    const staleBanner = document.getElementById('route-stale-banner');
+    if (resultContainer && resultContainer.style.display !== 'none') {
+      resultContainer.classList.add('is-stale');
+      if (staleBanner) staleBanner.style.display = 'flex';
+    }
   }
 
   // 候補チップの手動向き反転状態マップ (pairKey -> boolean)
@@ -6963,8 +7135,17 @@
     if (swapStationsBtn && deptInput && destInput) {
       swapStationsBtn.addEventListener('click', () => {
         swapStationInputs(deptInput, destInput);
-        markInputChanged();
+        const viaContainer = document.getElementById('route-via-container');
+        if (viaContainer) {
+          const viaRows = Array.from(viaContainer.querySelectorAll('.route-input-row.via-row'));
+          if (viaRows.length >= 2) {
+            viaRows.reverse().forEach(row => viaContainer.appendChild(row));
+          }
+        }
+        updateViaStationNumbers();
+        syncAllInputClearButtons();
         updateShinkansenCandidateChips();
+        markInputChanged();
       });
     }
 
@@ -7262,6 +7443,24 @@
         setMapPickMode(e.target.checked);
       });
     }
+    const exitMapPickBtn = document.getElementById('btn-exit-map-pick');
+    if (exitMapPickBtn) {
+      exitMapPickBtn.addEventListener('click', () => {
+        setMapPickMode(false);
+      });
+    }
+    const staleBanner = document.getElementById('route-stale-banner');
+    if (staleBanner) {
+      staleBanner.addEventListener('click', () => {
+        executeRouteSearch();
+      });
+      staleBanner.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          executeRouteSearch();
+        }
+      });
+    }
 
     // 特定区間新幹線指定パネルのトグル
     const toggleShinkansenSegsBtn = document.getElementById('btn-toggle-shinkansen-segments');
@@ -7288,13 +7487,28 @@
       setupStationSuggest(shFromInput, shFromSuggest, (st) => {
         setStationInputValue(shFromInput, st);
         markInputChanged();
-      }, () => getDeptStation());
+      }, () => getDeptStation(), {
+        onEnterAfterSelect: () => {
+          if (shToInput) shToInput.focus();
+        }
+      });
     }
     if (shToInput && shToSuggest) {
       setupStationSuggest(shToInput, shToSuggest, (st) => {
         setStationInputValue(shToInput, st);
         markInputChanged();
-      }, () => getDeptStation());
+      }, () => getDeptStation(), {
+        onEnterAfterSelect: () => {
+          const addSegBtn = document.getElementById('btn-add-shinkansen-seg');
+          const hasFrom = !!(shFromInput && (shFromInput.getAttribute('data-id') || shFromInput.value.trim()));
+          const hasTo = !!(shToInput && (shToInput.getAttribute('data-id') || shToInput.value.trim()));
+          if (hasFrom && hasTo && addSegBtn) {
+            addSegBtn.click();
+          } else if (!hasFrom && shFromInput) {
+            shFromInput.focus();
+          }
+        }
+      });
     }
 
     // 新幹線区間の乗車駅・降車駅入れ替えボタン (⇄)
@@ -9182,6 +9396,10 @@
       if (ROUTE_STATE.mapPickMode) mapEl.classList.add('is-map-pick-mode');
       else mapEl.classList.remove('is-map-pick-mode');
     }
+    const banner = document.getElementById('map-pick-banner');
+    if (banner) {
+      banner.style.display = ROUTE_STATE.mapPickMode ? 'flex' : 'none';
+    }
   }
 
   function toggleRoutePanel(forceOpen) {
@@ -9268,11 +9486,18 @@
     return matches.length > 0 ? matches[0] : null;
   }
 
-  function setupStationSuggest(inputEl, dropdownEl, onSelectCallback, getRefStationCallback = null) {
+  function setupStationSuggest(inputEl, dropdownEl, onSelectCallback, getRefStationCallback = null, options = {}) {
     if (!inputEl || !dropdownEl) return;
+
+    attachAutoSelectOnFocus(inputEl);
 
     let selectedIndex = -1;
     let currentMatches = [];
+
+    dropdownEl.addEventListener('mousedown', (e) => {
+      // ドロップダウン項目クリック時に input の blur が先行して click を阻害するのを防ぐ
+      e.preventDefault();
+    });
 
     function updateHighlight() {
       const items = dropdownEl.querySelectorAll('.suggest-item');
@@ -9288,7 +9513,7 @@
 
     inputEl.addEventListener('input', () => {
       inputEl.removeAttribute('data-id');
-      const q = inputEl.value.trim().toLowerCase();
+      const q = inputEl.value.trim();
       selectedIndex = -1;
       currentMatches = [];
 
@@ -9327,6 +9552,17 @@
       markInputChanged();
     });
 
+    inputEl.addEventListener('blur', () => {
+      const rawVal = inputEl.value.trim();
+      if (rawVal && !inputEl.getAttribute('data-id')) {
+        const uniqueMatch = findUniqueExactStationMatch(rawVal);
+        if (uniqueMatch) {
+          onSelectCallback(uniqueMatch);
+        }
+      }
+      dropdownEl.style.display = 'none';
+    });
+
     inputEl.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return;
       const isDropdownOpen = dropdownEl.style.display !== 'none' && currentMatches.length > 0;
@@ -9344,121 +9580,162 @@
           updateHighlight();
         }
       } else if (e.key === 'Enter') {
+        e.preventDefault();
         if (isDropdownOpen && selectedIndex >= 0 && selectedIndex < currentMatches.length) {
-          e.preventDefault();
           const targetSt = currentMatches[selectedIndex];
           onSelectCallback(targetSt);
-          dropdownEl.style.display = 'none';
         } else {
-          // ドロップダウン非表示時の Enter: 入力テキストがあれば先頭一致候補を確定
           const val = inputEl.value.trim();
-          if (val) {
+          if (val && !inputEl.getAttribute('data-id')) {
             const refSt = getRefStationCallback ? getRefStationCallback() : null;
             const matched = findStationByName(val, refSt);
             if (matched) {
               onSelectCallback(matched);
             }
           }
-          dropdownEl.style.display = 'none';
-          e.preventDefault();
+        }
+        dropdownEl.style.display = 'none';
 
-          const deptInput = document.getElementById('route-dept-input');
-          const destInput = document.getElementById('route-dest-input');
-          const viaInputs = Array.from(document.querySelectorAll('.route-via-input'));
-          const searchBtn = document.getElementById('btn-search-route');
+        if (typeof options.onEnterAfterSelect === 'function') {
+          options.onEnterAfterSelect(inputEl);
+          return;
+        }
 
-          const isCheapest = ROUTE_STATE.searchMode === 'cheapest';
-          const isCheapestReturn = isCheapest && ROUTE_STATE.cheapestReturn;
-          const destRow = document.querySelector('.route-input-row.dest-row');
-          const isDestRowVisible = !destRow || destRow.style.display !== 'none';
+        const deptInput = document.getElementById('route-dept-input');
+        const destInput = document.getElementById('route-dest-input');
+        const viaInputs = Array.from(document.querySelectorAll('.route-via-input'));
+        const searchBtn = document.getElementById('btn-search-route');
 
-          const hasDept = deptInput && (deptInput.getAttribute('data-id') || deptInput.value.trim());
-          const hasDest = !isCheapestReturn && isDestRowVisible && destInput && (destInput.getAttribute('data-id') || destInput.value.trim());
+        const isCheapest = ROUTE_STATE.searchMode === 'cheapest';
+        const isCheapestReturn = isCheapest && ROUTE_STATE.cheapestReturn;
+        const destRow = document.querySelector('.route-input-row.dest-row');
+        const isDestRowVisible = !!(destInput && (!destRow || destRow.style.display !== 'none'));
 
-          if (isCheapest) {
-            // 最安きっぷモード: 入力中の勝手な自動暴発を防止し、順次フォーカス移動または検索ボタンへフォーカス
-            if (inputEl.classList.contains('route-via-input')) {
-              const currentIdx = viaInputs.indexOf(inputEl);
-              if (currentIdx >= 0 && currentIdx < viaInputs.length - 1) {
-                viaInputs[currentIdx + 1].focus();
-              } else if (!isCheapestReturn && destInput && (!destInput.getAttribute('data-id') && !destInput.value.trim())) {
-                destInput.focus();
-              } else if (searchBtn) {
-                searchBtn.focus();
-              }
-            } else if (inputEl === deptInput) {
-              if (viaInputs.length > 0) {
-                viaInputs[0].focus();
-              } else if (!isCheapestReturn && destInput) {
-                destInput.focus();
-              } else if (searchBtn) {
-                searchBtn.focus();
-              }
-            } else if (inputEl === destInput) {
-              if (searchBtn) {
-                searchBtn.focus();
-              }
+        const hasDept = !!(deptInput && (deptInput.getAttribute('data-id') || deptInput.value.trim()));
+        const hasDest = !!(!isCheapestReturn && isDestRowVisible && (destInput.getAttribute('data-id') || destInput.value.trim()));
+
+        if (isCheapest) {
+          // 最安きっぷモード: 入力中の勝手な自動暴発を防止し、順次フォーカス移動
+          if (inputEl === deptInput) {
+            if (viaInputs.length > 0) {
+              viaInputs[0].focus();
+            } else if (isDestRowVisible && destInput) {
+              destInput.focus();
+            } else if (searchBtn) {
+              searchBtn.focus();
             }
-          } else {
-            // 通常探索モード: 発駅と着駅の両方が入力済みであれば、即座に経路探索を実行
+          } else if (inputEl.classList.contains('route-via-input')) {
+            const currentIdx = viaInputs.indexOf(inputEl);
+            if (currentIdx >= 0 && currentIdx < viaInputs.length - 1) {
+              viaInputs[currentIdx + 1].focus();
+            } else if (!isCheapestReturn && isDestRowVisible && destInput && (!destInput.getAttribute('data-id') && !destInput.value.trim())) {
+              destInput.focus();
+            } else if (searchBtn) {
+              searchBtn.focus();
+            }
+          } else if (inputEl === destInput) {
+            if (searchBtn) searchBtn.focus();
+          }
+        } else {
+          // 通常経路探索モード: 確定と次ステップをワンアクションで実行
+          if (inputEl === deptInput) {
+            if (hasDept && hasDest) {
+              executeRouteSearch();
+            } else if (!hasDest && isDestRowVisible && destInput) {
+              destInput.focus();
+            }
+          } else if (inputEl.classList.contains('route-via-input')) {
+            const currentIdx = viaInputs.indexOf(inputEl);
+            if (currentIdx >= 0 && currentIdx < viaInputs.length - 1) {
+              viaInputs[currentIdx + 1].focus();
+            } else if (!hasDest && isDestRowVisible && destInput) {
+              destInput.focus();
+            } else if (hasDept && hasDest) {
+              executeRouteSearch();
+            } else if (!hasDept && deptInput) {
+              deptInput.focus();
+            }
+          } else if (inputEl === destInput) {
             if (hasDept && hasDest) {
               executeRouteSearch();
             } else if (!hasDept && deptInput) {
               deptInput.focus();
-            } else if (!hasDest && destInput) {
-              destInput.focus();
-            } else if (inputEl === deptInput) {
-              if (viaInputs.length > 0) {
-                viaInputs[0].focus();
-              } else if (destInput) {
-                destInput.focus();
-              }
-            } else if (inputEl.classList.contains('route-via-input')) {
-              const currentIdx = viaInputs.indexOf(inputEl);
-              if (currentIdx >= 0 && currentIdx < viaInputs.length - 1) {
-                viaInputs[currentIdx + 1].focus();
-              } else if (destInput) {
-                destInput.focus();
-              }
             }
           }
         }
-      } else if (e.key === 'Tab' && !e.shiftKey) {
-        if (isDropdownOpen && currentMatches.length > 0) {
-          const targetSt = (selectedIndex >= 0 && selectedIndex < currentMatches.length)
-            ? currentMatches[selectedIndex]
-            : currentMatches[0];
-          onSelectCallback(targetSt);
+      } else if (e.key === 'Tab') {
+        if (!e.shiftKey) {
+          if (isDropdownOpen && currentMatches.length > 0) {
+            const targetSt = (selectedIndex >= 0 && selectedIndex < currentMatches.length)
+              ? currentMatches[selectedIndex]
+              : currentMatches[0];
+            onSelectCallback(targetSt);
+          }
           dropdownEl.style.display = 'none';
-        }
 
-        // 経由駅入力欄の場合の Tab 連続追加・フォーカス制御
-        if (inputEl.classList.contains('route-via-input')) {
-          e.preventDefault();
-          const viaInputs = Array.from(document.querySelectorAll('.route-via-input'));
+          const deptInput = document.getElementById('route-dept-input');
           const destInput = document.getElementById('route-dest-input');
-          const isFilled = !!(inputEl.getAttribute('data-id') || inputEl.value.trim());
+          const destRow = document.querySelector('.route-input-row.dest-row');
+          const isDestRowVisible = !!(destInput && (!destRow || destRow.style.display !== 'none'));
+          const searchBtn = document.getElementById('btn-search-route');
+          const viaInputs = Array.from(document.querySelectorAll('.route-via-input'));
 
-          if (isFilled) {
-            const currentIdx = viaInputs.indexOf(inputEl);
-            if (currentIdx === viaInputs.length - 1) {
-              // 最後の経由駅欄であれば、新規経由駅欄を自動追加して即座に focus
-              const newRow = addViaStationRow();
-              markInputChanged();
-              if (newRow) {
-                const nextInput = newRow.querySelector('.route-via-input');
-                if (nextInput) nextInput.focus();
-              }
-            } else if (currentIdx >= 0 && currentIdx < viaInputs.length - 1) {
-              // 次の経由駅欄が既に存在する場合、削除ボタン等を飛ばして次の経由駅 input へ focus
-              viaInputs[currentIdx + 1].focus();
-            } else if (destInput) {
+          if (inputEl === deptInput) {
+            e.preventDefault();
+            if (viaInputs.length > 0) {
+              viaInputs[0].focus();
+            } else if (isDestRowVisible) {
               destInput.focus();
+            } else if (searchBtn) {
+              searchBtn.focus();
             }
-          } else {
-            // 空のまま Tab を押した場合: 新規追加せず着駅入力欄へスムーズに移動
-            if (destInput) {
-              destInput.focus();
+          } else if (inputEl.classList.contains('route-via-input')) {
+            e.preventDefault();
+            const isFilled = !!(inputEl.getAttribute('data-id') || inputEl.value.trim());
+            const currentIdx = viaInputs.indexOf(inputEl);
+            if (isFilled) {
+              if (currentIdx === viaInputs.length - 1) {
+                const newRow = addViaStationRow();
+                markInputChanged();
+                if (newRow) {
+                  const nextInput = newRow.querySelector('.route-via-input');
+                  if (nextInput) nextInput.focus();
+                }
+              } else if (currentIdx >= 0 && currentIdx < viaInputs.length - 1) {
+                viaInputs[currentIdx + 1].focus();
+              } else if (isDestRowVisible) {
+                destInput.focus();
+              } else if (searchBtn) {
+                searchBtn.focus();
+              }
+            } else {
+              if (isDestRowVisible) {
+                destInput.focus();
+              } else if (searchBtn) {
+                searchBtn.focus();
+              }
+            }
+          }
+        } else {
+          dropdownEl.style.display = 'none';
+          const deptInput = document.getElementById('route-dept-input');
+          const destInput = document.getElementById('route-dest-input');
+          const viaInputs = Array.from(document.querySelectorAll('.route-via-input'));
+
+          if (inputEl === destInput) {
+            e.preventDefault();
+            if (viaInputs.length > 0) {
+              viaInputs[viaInputs.length - 1].focus();
+            } else if (deptInput) {
+              deptInput.focus();
+            }
+          } else if (inputEl.classList.contains('route-via-input')) {
+            e.preventDefault();
+            const currentIdx = viaInputs.indexOf(inputEl);
+            if (currentIdx > 0) {
+              viaInputs[currentIdx - 1].focus();
+            } else if (deptInput) {
+              deptInput.focus();
             }
           }
         }
@@ -9724,26 +10001,26 @@
 
   function findStationByName(query, refSt = null) {
     if (!query) return null;
-    const q = query.trim();
+    const { nameQuery, prefFilter } = normalizeStationSearchQuery(query);
+    if (!nameQuery) return null;
 
     // 1. 括弧付き表記からの逆引き (例: "郡山（福島）", "郡山(福島)", "郡山（福島県）")
-    const parenMatch = q.match(/^(.+?)[（\(](.+?)[）\)]$/);
-    if (parenMatch) {
-      const namePart = parenMatch[1].trim();
-      const prefPart = parenMatch[2].trim().replace(/[都府県]$/, '');
+    if (prefFilter) {
       for (const id in STATIONS) {
         const st = STATIONS[id];
-        if (st.name === namePart) {
-          const stPrefAbbr = getPrefAbbr(st.pref);
-          if (stPrefAbbr === prefPart || st.pref.includes(prefPart) || prefPart.includes(stPrefAbbr)) {
+        const stNameNorm = st._nameNorm || normalizeStationText(st.name);
+        if (stNameNorm === nameQuery) {
+          const stPrefAbbr = normalizeStationText(getPrefAbbr(st.pref));
+          const stPrefFull = normalizeStationText(st.pref);
+          if (stPrefAbbr === prefFilter || stPrefFull.includes(prefFilter) || prefFilter.includes(stPrefAbbr)) {
             return st;
           }
         }
       }
     }
 
-    // 2. STATIONSの完全一致（駅名そのもの）
-    const exactMatches = Object.values(STATIONS).filter(s => s.name === q);
+    // 2. STATIONSの完全一致（正規化後の駅名そのもの）
+    const exactMatches = Object.values(STATIONS).filter(s => (s._nameNorm || normalizeStationText(s.name)) === nameQuery);
     if (exactMatches.length === 1) {
       return exactMatches[0];
     } else if (exactMatches.length > 1) {
@@ -9763,6 +10040,7 @@
   }
 
   function executeRouteSearch() {
+    clearRouteResultStale();
     const errorMsg = document.getElementById('route-error-msg');
     const resultContainer = document.getElementById('route-result-container');
     const cheapestContainer = document.getElementById('cheapest-plan-container');
@@ -10261,6 +10539,7 @@
     if (!container) return;
     container.style.display = 'block';
     if (resultContainer) resultContainer.style.display = 'block';
+    clearRouteResultStale();
 
     const plans = optimizerResult.plans;
     if (!plans || plans.length === 0) return;
@@ -10820,6 +11099,7 @@
 
     const resultContainer = document.getElementById('route-result-container');
     if (resultContainer) resultContainer.style.display = 'none';
+    clearRouteResultStale();
 
     // 結果内分割パネル＆重複ガイドの非表示＆初期化
     const splitPanel = document.getElementById('route-split-panel');
