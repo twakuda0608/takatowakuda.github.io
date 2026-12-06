@@ -2072,8 +2072,26 @@
 
     const SPECIFIC_CITY_ZONES = (FareRulesDataLocal && FareRulesDataLocal.SPECIFIC_CITY_ZONES) || {};
     const isStationInZone = (FareEngineLocal && FareEngineLocal.isStationInZone) || ((stId, stName, zone, stMap) => {
-      if (!zone || !zone.stationNames || !zone.stationNames.has(stName)) return false;
-      return true;
+      if (!zone || !zone.stationNames || !stName) return false;
+      const alt1 = stName.replace(/ヶ/g, 'ケ');
+      const alt2 = stName.replace(/ケ/g, 'ヶ');
+      const alt3 = stName.replace(/祗/g, '祇');
+      const alt4 = stName.replace(/祇/g, '祗');
+      if (
+        !zone.stationNames.has(stName) &&
+        !zone.stationNames.has(alt1) &&
+        !zone.stationNames.has(alt2) &&
+        !zone.stationNames.has(alt3) &&
+        !zone.stationNames.has(alt4)
+      ) {
+        return false;
+      }
+      if (!stId || !stMap || !stMap[stId]) return true;
+      const st = stMap[stId];
+      const centerSt = stMap[zone.centerId];
+      if (centerSt && st.pref && centerSt.pref && st.pref !== centerSt.pref) return false;
+      if (!centerSt || st.lat == null || centerSt.lat == null) return true;
+      return Math.abs(st.lat - centerSt.lat) < 0.6 && Math.abs(st.lng - centerSt.lng) < 0.6;
     });
 
     // 1. 中央東線（チユト：東京〜塩尻）の統合ルール & ミニ新幹線の在来線ラン正規化

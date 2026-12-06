@@ -236,6 +236,7 @@
   };
 
   function calculateLocalOnlyOver10Fare(company, roundedSalesKm) {
+    if (company === 'shikoku' || company === 'kyushu') return null;
     if (roundedSalesKm <= 10) return null;
     let bracket = null;
     for (const row of LOCAL_OVER_10_BASE_BRACKETS) {

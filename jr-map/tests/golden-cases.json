@@ -3677,6 +3677,306 @@
       "input": { "dept": "豊橋", "via": ["桑名"], "dest": "西小坂井", "useShinkansen": false, "searchMode": "shortest" },
       "expected": { "barrierFreeFee": 0, "adultFare": 3410 },
       "note": "ファジング検出：第79条第2項BF逆転防止調整（発駅豊橋外方船町経由189.1km=3410円）により往路・復路とも3410円に一致させること"
+    },
+    {
+      "id": "p9-tsurumi-okawa-direct",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "鶴見", "dest": "大川", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "fareKm": 5.1, "adultFare": 200 },
+      "note": "P9：鶴見線大川支線は武蔵白石分岐・鶴見起点公式営業キロ5.1km（4.1+1.0）"
+    },
+    {
+      "id": "p9-tsurumi-musashishiraishi-okawa",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "武蔵白石", "dest": "大川", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "fareKm": 1.0, "adultFare": 160 },
+      "note": "P9：鶴見線武蔵白石〜大川は公式1.0km"
+    },
+    {
+      "id": "p9-tsurumi-hamakawasaki-okawa-shortest",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "浜川崎", "dest": "大川", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "fareKm": 2.6, "adultFare": 160 },
+      "note": "P9：浜川崎〜武蔵白石〜大川は最短2.6km（1.6+1.0）"
+    },
+    {
+      "id": "p9-tsurumi-art160-2-8-hamakawasaki-anzen-okawa",
+      "ruleId": "A-06",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "浜川崎", "via": ["安善"], "dest": "大川", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "branchShortenKm": 1.2,
+        "totalKm": 2.6,
+        "fareKm": 2.6,
+        "adultFare": 160
+      },
+      "note": "P9：旅規第160条の2第8号（浜川崎〜武蔵白石〜安善折返し〜大川）で武蔵白石〜安善間往復1.2km控除・2.6km計算"
+    },
+    {
+      "id": "p9-tsurumi-art160-2-8-showa-anzen-okawa",
+      "ruleId": "A-06",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "昭和", "via": ["安善"], "dest": "大川", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "branchShortenKm": 1.2,
+        "totalKm": 3.3,
+        "fareKm": 3.3,
+        "adultFare": 200
+      },
+      "note": "P9：旅規第160条の2第8号（昭和以遠⇔大川・安善折返し）で3.3km・200円"
+    },
+    {
+      "id": "p9-nambu-shitte-hacchonawate",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "尻手", "dest": "八丁畷", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "fareKm": 1.1, "adultFare": 160 },
+      "note": "P9：南武線尻手(1.7)〜八丁畷(2.8)＝公式1.1km"
+    },
+    {
+      "id": "p9-nambu-shitte-kawasakishimmachi",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "尻手", "dest": "川崎新町", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "fareKm": 2.0, "adultFare": 160 },
+      "note": "P9：南武線尻手(1.7)〜川崎新町(3.7)＝公式2.0km"
+    },
+    {
+      "id": "p9-nambu-shitte-odasakae",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "尻手", "dest": "小田栄", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "fareKm": 2.7, "adultFare": 160 },
+      "note": "P9：南武線尻手(1.7)〜小田栄(4.4)＝公式2.7km"
+    },
+    {
+      "id": "p9-nambu-shitte-hamakawasaki",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "尻手", "dest": "浜川崎", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "fareKm": 4.1, "adultFare": 200 },
+      "note": "P9：南武線尻手(1.7)〜浜川崎(5.8)＝公式4.1km（hamakawasakiキー補完）"
+    },
+    {
+      "id": "p9-nambu-odasakae-hamakawasaki",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "小田栄", "dest": "浜川崎", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "fareKm": 1.4, "adultFare": 160 },
+      "note": "P9：南武線小田栄(4.4)〜浜川崎(5.8)＝公式1.4km"
+    },
+    {
+      "id": "p9-art69-9-waki-yanai-tokuyama",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "和木", "via": ["柳井"], "dest": "徳山", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "article69Applied": true,
+        "appliedCorridorIds": ["art69::iwakuni-kushigahama"],
+        "trunkKm": 6.8,
+        "localKm": 43.7,
+        "fareKm": 55,
+        "adultFare": 990
+      },
+      "note": "P9：旅規第69条第1項第9号（和木〜岩国〜柳井〜櫛ヶ浜〜徳山）通過正常系"
+    },
+    {
+      "id": "p9-art69-9-non-aspect-suohanaoka",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "和木", "via": ["柳井", "櫛ヶ浜"], "dest": "周防花岡", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "article69Applied": false,
+        "fareKm": 74,
+        "adultFare": 1340
+      },
+      "note": "P9：旅規第69条第1項第9号 櫛ヶ浜〜周防花岡（非指定方面）は端駅通過でも第69条非該当"
+    },
+    {
+      "id": "p9-art158-nippori-akabane",
+      "ruleId": "A-07",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "日暮里", "via": ["尾久"], "dest": "赤羽", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "badgeLabelsIncludes": ["う回乗車可（日暮里〜赤羽"]
+      },
+      "note": "P9：旅規第158条 日暮里〜赤羽う回乗車バッジ発火確認"
+    },
+    {
+      "id": "p9-art158-akabane-omiya",
+      "ruleId": "A-07",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "赤羽", "via": ["武蔵浦和"], "dest": "大宮", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "badgeLabelsIncludes": ["う回乗車可（赤羽〜大宮"]
+      },
+      "note": "P9：旅規第158条 赤羽〜大宮う回乗車バッジ発火確認"
+    },
+    {
+      "id": "p9-art158-shinagawa-tsurumi",
+      "ruleId": "A-07",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "品川", "via": ["武蔵小杉"], "dest": "鶴見", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "badgeLabelsIncludes": ["う回乗車可（品川〜鶴見"]
+      },
+      "note": "P9：旅規第158条 品川〜鶴見う回乗車バッジ発火確認"
+    },
+    {
+      "id": "p9-zone-dup-tokyo-okubo-hyogo",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "大久保（兵庫県）", "useShinkansen": true },
+      "expected": {
+        "deptZoneApplied": true,
+        "destZoneApplied": false,
+        "displayDestName": "大久保",
+        "fareKm": 615.1,
+        "adultFare": 9790
+      },
+      "note": "P9：同名駅ガード確認（東京→大久保・兵庫県が東京都区内に誤判定されない）"
+    },
+    {
+      "id": "p9-zone-dup-tokyo-fukushima",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "福島（福島県）", "useShinkansen": true },
+      "expected": {
+        "deptZoneApplied": true,
+        "destZoneApplied": false,
+        "displayDestName": "福島",
+        "fareKm": 272.8,
+        "adultFare": 5060
+      },
+      "note": "P9：同名駅ガード確認（東京→福島・福島県が大阪市内等に誤判定されない）"
+    },
+    {
+      "id": "p9-zone-dup-tokyo-shiroishi-miyagi",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "白石（宮城県）", "useShinkansen": true },
+      "expected": {
+        "deptZoneApplied": true,
+        "destZoneApplied": false,
+        "displayDestName": "白石",
+        "fareKm": 306.8,
+        "adultFare": 5720
+      },
+      "note": "P9：同名駅ガード確認（東京→白石・宮城県が札幌市内に誤判定されない）"
+    },
+    {
+      "id": "p9-zone-dup-tokyo-negishi-fukushima",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "根岸（福島県）", "useShinkansen": true },
+      "expected": {
+        "deptZoneApplied": true,
+        "destZoneApplied": false,
+        "displayDestName": "根岸",
+        "fareKm": 308.0,
+        "adultFare": 5720
+      },
+      "note": "P9：同名駅ガード確認（東京→根岸・福島県が横浜市内に誤判定されない）"
+    },
+    {
+      "id": "p9-zone-dup-tokyo-keisen-fukuoka",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "桂川（福岡県）", "useShinkansen": true },
+      "expected": {
+        "deptZoneApplied": true,
+        "destZoneApplied": false,
+        "displayDestName": "桂川",
+        "fareKm": 1170.0,
+        "adultFare": 14420
+      },
+      "note": "P9：同名駅ガード確認（東京→桂川・福岡県が京都市内に誤判定されない）"
+    },
+    {
+      "id": "p9-zone-dup-tokyo-sumiyoshi-kumamoto",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "住吉（熊本県）", "useShinkansen": true },
+      "expected": {
+        "deptZoneApplied": true,
+        "destZoneApplied": false,
+        "displayDestName": "住吉",
+        "fareKm": 1295.0,
+        "adultFare": 15620
+      },
+      "note": "P9：同名駅ガード確認（東京→住吉・熊本県が神戸市内に誤判定されない）"
+    },
+    {
+      "id": "p9-zone-dup-tokyo-yokokawa-gunma",
+      "ruleId": "C-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "横川（群馬県）", "useShinkansen": true },
+      "expected": {
+        "deptZoneApplied": true,
+        "destZoneApplied": false,
+        "displayDestName": "横川",
+        "fareKm": 134.7,
+        "adultFare": 2420
+      },
+      "note": "P9：同名駅ガード確認（東京→横川・群馬県が広島市内に誤判定されない）"
+    },
+    {
+      "id": "p9-zone-dup-tokyo-omachi-saga",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "大町（佐賀県）", "useShinkansen": true },
+      "expected": {
+        "deptZoneApplied": true,
+        "destZoneApplied": false,
+        "displayDestName": "大町",
+        "fareKm": 1228.0,
+        "adultFare": 14800
+      },
+      "note": "P9：同名駅ガード確認（東京→大町・佐賀県が広島市内に誤判定されない）"
+    },
+    {
+      "id": "p9-nemuro-nishiwada-nemuro",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "西和田", "dest": "根室", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "fareKm": 10.2, "adultFare": 360 },
+      "note": "P9：東根室廃止後の根室本線西和田〜根室直結10.2km"
     }
   ]
 }

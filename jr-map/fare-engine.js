@@ -499,8 +499,16 @@
           const finishEndName = normNodeNames[matchedEndNode];
           const prevNeighbor = normNodeNames[spanStartNode - 1];
           const nextNeighbor = normNodeNames[matchedEndNode + 1];
-          const startAllowed = corridor.endAspectNeighbors[startEndName];
-          const finishAllowed = corridor.endAspectNeighbors[finishEndName];
+          const resolveAllowedNeighbors = (targetEndName) => {
+            for (const [key, set] of Object.entries(corridor.endAspectNeighbors)) {
+              if (normalizeName(key) === targetEndName && set) {
+                return new Set(Array.from(set, normalizeName));
+              }
+            }
+            return null;
+          };
+          const startAllowed = resolveAllowedNeighbors(startEndName);
+          const finishAllowed = resolveAllowedNeighbors(finishEndName);
           if ((startAllowed && !startAllowed.has(prevNeighbor)) || (finishAllowed && !finishAllowed.has(nextNeighbor))) {
             cursorNode = matchedEndNode;
             continue;

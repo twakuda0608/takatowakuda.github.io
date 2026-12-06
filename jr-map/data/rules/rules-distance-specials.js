@@ -150,7 +150,7 @@
       endStationNames: ['岩国', '櫛ヶ浜'],
       endAspectNeighbors: {
         '岩国': new Set(['和木']),
-        '櫛ケ浜': new Set(['徳山'])
+        '櫛ヶ浜': new Set(['徳山'])
       },
       detourLineIds: new Set(['sanyo-main']),
       detourStationNames: new Set(['柳井']),

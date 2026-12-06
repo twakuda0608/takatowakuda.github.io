@@ -3,17 +3,17 @@
 本書は `C:\takatowakuda.github.io\jr-map`（JR路線図・マルス経路探索・運賃計算・最安きっぷ最適化アプリ）を、JR旅客営業規則へ厳密準拠させるための第1段階として、**公式規則と現行コードの実装状況・ギャップ・構造的課題を全ファイル実読に基づき棚卸しした実装台帳**である。
 
 - **監査対象ファイル**:
-  - `route-engine.js`（3,898行）
-  - `fare-engine.js`（2,925行）
+  - `route-engine.js`（3,915行）
+  - `fare-engine.js`（2,932行）
   - `optimizer-engine.js`（3,321行）
   - `data/fare-rules-data.js`（41行 / 後方互換ファサード `window.JR_FARE_RULES_DATA`・`module.exports`）
   - `data/rules/rules-network.js`（259行 / 会社管轄・別表第1号 地方交通線・完全別線・BRT）
-  - `data/rules/rules-fare-tables.js`（990行 / 6社基本運賃表・特定額・加算運賃・別表第2号イの7 233区間＋最短距離判定）
-  - `data/rules/rules-distance-specials.js`（506行 / 第69条・第70条・第86/87条特定都区市内＆境界キロ）
-  - `data/rules/rules-riding-exemptions.js`（258行 / 5近郊区間・第157/158/160条の2/4/5/6）
-  - `data/rules/rules-mars-ui.js`（306行 / マルス路線略称・同名駅略号・新幹線バイパス候補）
-  - `data/official-kilos.js`（272行）
-  - `data/build-data.js`（59,714行 / 189路線・4,322駅）
+  - `data/rules/rules-fare-tables.js`（984行 / 6社基本運賃表・特定額・加算運賃・別表第2号イの7 233区間＋最短距離判定）
+  - `data/rules/rules-distance-specials.js`（501行 / 第69条・第70条・第86/87条特定都区市内＆境界キロ）
+  - `data/rules/rules-riding-exemptions.js`（254行 / 5近郊区間・第157/158/160条の2/4/5/6）
+  - `data/rules/rules-mars-ui.js`（304行 / マルス路線略称・同名駅略号・新幹線バイパス候補）
+  - `data/official-kilos.js`（281行）
+  - `data/build-data.js`（59,644行 / 188路線・4,317駅）
   - `app.js`（11,497行）
   - `cli.js`（797行）
   - `index.html`（UIフラグ・券面DOM・`data/rules/`読込確認）
@@ -45,7 +45,7 @@
 - **意図的に対象外とするもの**:
   1. **定期乗車券・回数乗車券・企画乗車券（トクトクきっぷ）**
   2. **新幹線・在来線特急料金、グリーン料金、指定席料金等の料金本体**（※例外として `optimizer-engine.js` の要特急券扱い新幹線バイパス区間（東京〜熱海・小倉〜博多・新幹線単独駅連絡ペア `isSeparateShinkansenBypassPair`）比較時のみ、実質コスト `effectiveFare` に自由席特急料金概算 `870円` を参考加算する）
-  3. **会社線（私鉄・第三セクター・BRT等）との連絡運輸および通過連絡運輸**（※なお、データ上JR線ネットワークは `build-data.js` の189路線のみを収録。旅規第17条の気仙沼線BRT 柳津〜気仙沼および大船渡線BRT 気仙沼〜盛については別体系のBRT区間としてJR鉄道乗車券の合算・通算対象外）
+  3. **会社線（私鉄・第三セクター・BRT等）との連絡運輸および通過連絡運輸**（※なお、データ上JR線ネットワークは `build-data.js` の188路線のみを収録。旅規第17条の気仙沼線BRT 柳津〜気仙沼および大船渡線BRT 気仙沼〜盛については別体系のBRT区間としてJR鉄道乗車券の合算・通算対象外）
   4. **ICカード（Suica/ICOCA等）専用運賃、および2026年3月廃止済の連続乗車券・往復割引乗車券**
 
 ---
@@ -86,7 +86,7 @@
 | `B-02` | 東京付近特定区間（太線区間）を通過する場合の最短キロ計算（旅規第70条第1〜4項） | 山手線・赤羽線・東北（東京〜赤羽）・中央（神田〜代々木）・総武（御茶ノ水・東京〜錦糸町）の太線区間外相互発着時、区間内を最短営業キロで計算（2026年3月改定で東海道新幹線 東京〜品川は除外）。さらに第70条第2項（蘇我以遠⇔大久保/三河島/川口/北赤羽以遠の京葉線経由時）、第70条第3項（東海道新幹線東京〜品川経由で太線区間を通過する他経路乗車時）、および第70条第4項（東海道新幹線経由＋京葉線八丁堀〜千葉みなと発着時実乗計算）を適用 | `実装済` | `data/rules/rules-distance-specials.js`: `RULE_70_STATION_NAMES`; `fare-engine.js`: `evaluateArticle70Rules` (`article70Paragraph3Applied`), `evaluateSteps2to4`; `route-engine.js`: `buildMarsTicketViaString` | `[P4-B/P7実装済]` 第70条第1項・東海道新幹線除外・赤羽境界補正、第70条第2項・第4項に加え、P7にて第70条第3項の明示判定・適用トレース（`article70Paragraph3Applied`・ラベル「東京付近特定区間通過最短計算（旅規第70条第3項）」）を拡充済。 |
 | `B-03` | 大都市近郊区間内のみを利用する場合の最短経路計算（旅規第157条第2項・第156条第2号・別表第2号、5エリア） | 東京・大阪・福岡・仙台・新潟の5近郊区間内完結時は経路にかかわらず最安経路の運賃を適用（発着同一駅は発売不可） | `実装済` | `fare-engine.js`: `SUBURBAN_DEFINITION`, `buildSuburbanStationSets`, `evaluateSuburbanArea`, `evaluateRouteFareAndRules` (Stage 3 Step 1 最短セグメント置換) | `[2026-03-14公式準拠]` 東京（信越線 篠ノ井〜長野追加）・大阪（紀勢線 和歌山〜和歌山市および播但線 姫路〜寺前除外）・福岡（山陽線 下関〜門司除外、日田彦山線 城野〜添田、博多南線追加）・新潟（上越線 小千谷〜宮内、羽越線 新津〜村上）・仙台（奥羽本線 福島〜新庄の特別急行列車＝山形新幹線除外、在来線のみ近郊内）を条文完全一致化。 |
 | `B-04` | 大都市近郊区間と新幹線の関係（新幹線1区間利用による特例解除の条件） | 東京・仙台・新潟・福岡近郊区間では並行新幹線が原則除外されるため新幹線利用で特例解除。一方、大阪近郊区間（旅規第156条第2号ロ・JR西日本公式案内）では**山陽新幹線「新大阪〜西明石」のみ除外**され、**東海道新幹線「米原〜新大阪」および山陽新幹線「西明石〜相生」は近郊区間に含まれる**（特例解除されない） | `実装済` | `fare-engine.js`: `OSAKA_INCLUDED_TOKAIDO_SHINKANSEN`, `OSAKA_INCLUDED_SANYO_SHINKANSEN`, `evaluateSuburbanArea` | `[P1-A実装済]` `evaluateSuburbanArea` が大阪近郊区間の新幹線特例（東海道新幹線 `米原〜新大阪`・山陽新幹線 `西明石〜相生` は近郊区間内として非解除、`新大阪〜西明石` のみ近郊区間外・解除対象）に厳密準拠（`optimizer-engine.js` 側も整合済）。 |
-| `B-05` | 経路外・未登録路線フォールバック（直線距離概算）の有無 | 全JR区間の営業キロが公式データに基づき登録され、概算（直線距離フォールバック）が混入しないこと | `実装済` | `route-engine.js`: `getEdgeDistance` (L420-451), L3092-3100; `data/official-kilos.js` (189路線全登録); `app.js`: L8201-8211 | 全189路線・グラフ全エッジで `isEstimated === false`（未登録路線0件）をスクリプト検証で確認済。万一の未登録時にも `hasEstimatedDistance` と警告UI（`ticket-kilo-warning`）で明示する仕組みを具備。 |
+| `B-05` | 経路外・未登録路線フォールバック（直線距離概算）の有無 | 全JR区間の営業キロが公式データに基づき登録され、概算（直線距離フォールバック）が混入しないこと | `実装済` | `route-engine.js`: `getEdgeDistance` (L420-451), L3092-3100; `data/official-kilos.js` (188路線全登録); `app.js`: L8201-8211 | 全188路線・グラフ全エッジで `isEstimated === false`（未登録路線0件）をスクリプト検証で確認済。万一の未登録時にも `hasEstimatedDistance` と警告UI（`ticket-kilo-warning`）で明示する仕組みを具備。 |
 
 ---
 
@@ -147,7 +147,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `G-01` | 定期乗車券・回数乗車券・特別企画乗車券 | 通勤/通学定期券・回数券・週末パス等の企画券の運賃計算および特例除外 | `対象外` | 該当実装なし | 本アプリは普通乗車券（片道マルス券）特化のため明示的に除外（`fare-engine.js:4`）。 |
 | `G-02` | 新幹線/特急料金・グリーン料金等の料金本体 | 特急券・指定席券・グリーン券の距離帯別料金および乗継割引等 | `対象外` | `optimizer-engine.js`: L1179, L1358, L2630（完全別線比較用の固定870円のみ参考加算） | 運賃（乗車券）計算特化アプリのため料金本体は対象外。ただし別線新幹線バイパス比較用概算870円のみ例外的に参照。 |
-| `G-03` | 会社線（私鉄・第三セクター・BRT等）連絡運輸・通過連絡運輸 | 並行在来線三セク（IGR・青い森・しなの・えちごトキめき等）や私鉄との連絡運賃・通過連絡特例 | `対象外` | `build-data.js`（JR 189路線のみ収録） | 会社線データを持たずJR線完結のみを対象としている（分断区間は `optimizer-engine.js:1615` で新幹線救済）。 |
+| `G-03` | 会社線（私鉄・第三セクター・BRT等）連絡運輸・通過連絡運輸 | 並行在来線三セク（IGR・青い森・しなの・えちごトキめき等）や私鉄との連絡運賃・通過連絡特例 | `対象外` | `build-data.js`（JR 188路線のみ収録） | 会社線データを持たずJR線完結のみを対象としている（分断区間は `optimizer-engine.js:1615` で新幹線救済）。 |
 | `G-04` | 連続乗車券・ICカード専用運賃 | 2026年3月廃止の連続乗車券、およびJR東日本・西日本・九州等のICカード1円単位運賃 | `対象外` | 該当実装なし | 連続乗車券は制度廃止済、IC運賃は紙のマルス普通乗車券仕様とは別体系のため除外。 |
 
 ---
@@ -365,3 +365,25 @@ flowchart TD
    - **第89条（および第88条）通過複数回時の探索位置（`fare-engine.js`）**: 発駅が `北新地` のときは先頭側（`indexOf`）、着駅が `北新地` のときは末尾側（`lastIndexOf`）の `加島`〜`尼崎` 隣接ペアを参照するよう修正し、`富田浜→大久保→北新地` 等（`258.1km`）で往路・復路を完全対称化。
    - **JR東海 第79条第2項 BF 逆転防止調整の両端対称化（`fare-engine.js`）**: `collectOutFaresFromEndpoint` を新設し、着側（`destId` 外方）と発側（`deptId` 外方）それぞれ独立した `visitedInBf` で区間外駅を BFS 探索し、双方の最小運賃で上限比較するよう修正（`豊橋→笠寺` 1,170円、`四日市→金山` 770円、`西小坂井→桑名` 1,690円、`豊橋→桑名→西小坂井` 3,410円が往復同額に一致）。
    - `tests/golden-cases.json` に新規再現テスト 5 件を追加し、**`node tests/run-tests.js`: `Active Regression: 245 / 245 PASS, XFAIL: 0 / 0`** および **`node tests/fuzz-invariants.js --count 2000`: 違反 0 件（終了コード 0）** を達成。
+
+### Phase P9: マスタデータ整合・分岐/キロ是正・表記ゆれ/廃止路線整理（✅ 完了）
+1. **鶴見線・大川支線の分岐駅と営業キロの是正**:
+   - `data/build-data.js`: `tsurumi-line` の `branches` を `['anzen', 'st-fogm']` から正式分岐駅である武蔵白石分岐 `['st-e3qsx1', 'st-fogm']` へ修正。
+   - `data/official-kilos.js`: `tsurumi-line` の `大川`（`st-fogm`）を公式営業キロ `5.1`（武蔵白石 `4.1` + `1.0`）へ是正し、`art160-2::8-musashi-shiraishi--anzen`（武蔵白石・浜川崎以遠⇔大川の安善折り返し特例）の動作を回帰テストで検証。
+2. **南武線・浜川崎支線の営業キロ＆駅ID補完**:
+   - `data/official-kilos.js`: `nambu` の浜川崎支線を公式営業キロへ修正（`八丁畷: 2.8`, `川崎新町: 3.7`, `小田栄: 4.4`, `浜川崎 / hamakawasaki: 5.8`）。
+3. **旅規第69条（岩国〜櫛ヶ浜）の「ヶ/ケ」表記ゆれ防御**:
+   - `fare-engine.js` (`evaluateArticle69Rules`): `endAspectNeighbors` 照合時にキーと許可隣接駅セット双方を `normalizeName`（`ヶ→ケ`）で正規化する防御を実装。
+   - `data/rules/rules-distance-specials.js`: `art69::iwakuni-kushigahama` の `endStationNames`・`endAspectNeighbors` 表記を `'櫛ヶ浜'` に統一し、通過正常系・非指定方面非該当系を検証。
+4. **旅規第158条・区間外乗車特例・廃止路線/駅整理**:
+   - `data/rules/rules-riding-exemptions.js`: `ARTICLE_158_DETOUR_CORRIDORS` から非存在路線ID（`keihin-tohoku`, `saikyo-line`）を削除。あわせて区間外乗車特例（`oiwake--akita`, `shiojiri--matsumoto`, `st-e64u--okayama` [分岐・特定列車双方], `st-fqgw--kokura`, `st-g1o8--kumamoto`, `st-dudjm--st-qwme`, `st-kl40p--st-mb73r`）の `intermediateStationIds` を正順化。
+   - 廃止路線・廃止駅削除: 留萌本線（`hokkaido-rumoi` および単独所属4駅 `石狩沼田`, `北秩父別`, `秩父別`, `北一已`）と根室本線 `東根室`（`st-fnoak`）を `data/build-data.js`, `data/official-kilos.js`, `data/tracks.js`, `data/rules/rules-mars-ui.js` から削除（189→188路線・4,322→4,317駅、西和田〜根室直結 `10.2km`）。
+5. **データ表現統一・防御ガード・クリーンアップ**:
+   - `data/build-data.js` / `data/official-kilos.js`: `tohoku-main`（北与野〜大宮）と `osaka-loop`（新今宮〜天王寺）の `edgeDistances` 逆方向キーを双方向補完。
+   - `data/rules/rules-mars-ui.js`: `MARS_DUPLICATE_STATION_MAP` の非存在旧駅IDキー（`p5f4`, `mucs-1`, `mucs`）を削除。
+   - `data/rules/rules-fare-tables.js`: `calculateLocalOnlyOver10Fare` 冒頭へ四国・九州の `return null;` 防御ガードを追加。
+   - `data/build-data.js`: `chuo-main`, `oito-line`, `joban`, `tohoku-main`, `uetsu-main`, `ou-main`, `kesennuma-line` の `category` を `JR_CATEGORIES` 準拠値へ統一。
+   - `route-engine.js` / `fare-engine.js`: `isStationInZone`（フォールバック含む）による同名駅8グループ（大久保・根岸・桂川・福島・住吉・横川・大町・白石）の非誤判定を全件検証。
+   - `tests/fuzz-invariants.js`: `evalSubExact` 内の未使用 `subRes` 探索呼び出しを削除。
+6. **検証結果**:
+   - `tests/golden-cases.json` へ新規回帰テスト 24 件を追加し、**`node tests/run-tests.js`: `Active Regression: 269 / 269 PASS, XFAIL: 0 / 0`**（一次ソース・駅ID・`oneWayKm`・`BORDER_TO_CENTER_KILOS` 監査エラー 0 件）、**`node tests/fuzz-invariants.js --count 2000`: 違反 0 件（1,684成功経路・終了コード 0）**、および実ブラウザ（Desktop `1280x800` / Mobile `375x812`）動作確認を完了。

@@ -518,13 +518,7 @@ function checkInvariantsForCase(tc, routeRes, stats, checkOptimizer) {
         const subSegs = segs.slice(startIdx, endIdx);
         const subDept = nodeIds[startIdx];
         const subDest = nodeIds[endIdx];
-        const subRes = RouteEngine.searchMarsRoute(subDept, [], subDest, {
-          useShinkansen: subSegs.some(s => s.isShinkansen),
-          searchMode: 'shortest',
-          skipGeometry: true,
-          tracks: {}
-        });
-        // 経路一致しない特殊経由は除外するため、元経路のセグメント列と一致する最短/一筆書き比較またはslice評価のみ
+        // 元経路のセグメント列と一致するslice評価のみ実行
         const rawSubKm = Math.round(subSegs.reduce((a, s) => a + (s.dist !== undefined ? s.dist : (s.km || 0)), 0) * 10) / 10;
         const sliceObj = {
           success: true,

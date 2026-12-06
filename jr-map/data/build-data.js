@@ -430,7 +430,7 @@
         "st-go0tc"
       ],
       [
-        "anzen",
+        "st-e3qsx1",
         "st-fogm"
       ]
     ]
@@ -1056,6 +1056,7 @@
     "id": "chuo-main",
     "name": "中央本線",
     "company": "JR東日本",
+    "category": "suburban",
     "color": "#f15a22",
     "type": "local",
     "stations": [
@@ -1352,6 +1353,7 @@
     "id": "oito-line",
     "name": "大糸線",
     "company": "JR東日本",
+    "category": "shinetsu",
     "color": "#673ab7",
     "type": "local",
     "stations": [
@@ -3054,7 +3056,6 @@
         "st-n5g6",
         "st-felz2",
         "st-kk1cz",
-        "st-fnoak",
         "st-i8az"
       ]
     ]
@@ -3240,23 +3241,6 @@
       "st-ht7x",
       "st-emrr",
       "st-i7z5"
-    ]
-  },
-  {
-    "id": "hokkaido-rumoi",
-    "name": "留萌本線",
-    "en": "Rumoi Main Line",
-    "category": "hokkaido",
-    "color": "#00a73c",
-    "textColor": "#ffffff",
-    "code": "R",
-    "description": "深川から石狩沼田を結ぶローカル路線。",
-    "stations": [
-      "st-fm0896",
-      "st-azorfl",
-      "st-iepg8",
-      "st-cjww9",
-      "st-j7rg"
     ]
   },
   {
@@ -3895,7 +3879,9 @@
     "isLoop": true,
     "edgeDistances": {
       "st-fa3mc-st-dmapk": 1.0,
-      "新今宮-天王寺": 1.0
+      "st-dmapk-st-fa3mc": 1.0,
+      "新今宮-天王寺": 1.0,
+      "天王寺-新今宮": 1.0
     }
   },
   {
@@ -6971,7 +6957,7 @@
     "id": "joban",
     "name": "常磐線",
     "company": "JR東日本",
-    "category": "conventional",
+    "category": "saitama",
     "color": "#008080",
     "stations": [
       "st-gcvn",
@@ -7062,6 +7048,7 @@
     "id": "tohoku-main",
     "name": "東北本線",
     "company": "JR東日本",
+    "category": "tohoku",
     "color": "#008000",
     "type": "local",
     "stations": [
@@ -7227,7 +7214,9 @@
     "description": "東京〜宇都宮〜仙台〜盛岡を結ぶ東北の大動脈",
     "edgeDistances": {
       "st-ck7h3-omiya": 1.6,
+      "omiya-st-ck7h3": 1.6,
       "北与野-大宮": 1.6,
+      "大宮-北与野": 1.6,
       "nippori-oku": 2.6,
       "oku-nippori": 2.6,
       "日暮里-尾久": 2.6,
@@ -7242,6 +7231,7 @@
     "id": "uetsu-main",
     "name": "羽越本線",
     "company": "JR東日本",
+    "category": "tohoku",
     "color": "#00838f",
     "type": "local",
     "stations": [
@@ -7313,6 +7303,7 @@
     "id": "ou-main",
     "name": "奥羽本線",
     "company": "JR東日本",
+    "category": "tohoku",
     "color": "#ff8c00",
     "type": "local",
     "stations": [
@@ -7428,7 +7419,7 @@
     "company": "JR東日本",
     "color": "#9370db",
     "textColor": "#ffffff",
-    "category": "sendai",
+    "category": "tohoku",
     "type": "local",
     "description": "前谷地から柳津を結ぶ路線",
     "stations": [
@@ -55296,18 +55287,6 @@
       "hokkaido-nemuro"
     ]
   },
-  "st-fnoak": {
-    "id": "st-fnoak",
-    "name": "東根室",
-    "kana": "ひがしねむろ",
-    "en": "Higashi-Nemuro",
-    "lat": 43.32356,
-    "lng": 145.59723,
-    "pref": "北海道",
-    "lines": [
-      "hokkaido-nemuro"
-    ]
-  },
   "st-j4iu": {
     "id": "st-j4iu",
     "name": "浦幌",
@@ -57492,8 +57471,7 @@
     "lng": 142.04145,
     "pref": "北海道",
     "lines": [
-      "hokkaido-hakodate",
-      "hokkaido-rumoi"
+      "hokkaido-hakodate"
     ]
   },
   "st-p0pi": {
@@ -58602,54 +58580,6 @@
     "pref": "北海道",
     "lines": [
       "hokkaido-furano"
-    ]
-  },
-  "st-iepg8": {
-    "id": "st-iepg8",
-    "name": "秩父別",
-    "kana": "ちっぷべつ",
-    "en": "Chippubetsu",
-    "lat": 43.76908,
-    "lng": 141.96772,
-    "pref": "北海道",
-    "lines": [
-      "hokkaido-rumoi"
-    ]
-  },
-  "st-azorfl": {
-    "id": "st-azorfl",
-    "name": "北秩父別",
-    "kana": "きたちっぷべつ",
-    "en": "Kita-Chippubetsu",
-    "lat": 43.78934,
-    "lng": 141.96099,
-    "pref": "北海道",
-    "lines": [
-      "hokkaido-rumoi"
-    ]
-  },
-  "st-cjww9": {
-    "id": "st-cjww9",
-    "name": "北一已",
-    "kana": "きたいちゃん",
-    "en": "Kita-Ichiyan",
-    "lat": 43.74208,
-    "lng": 142.01474,
-    "pref": "北海道",
-    "lines": [
-      "hokkaido-rumoi"
-    ]
-  },
-  "st-fm0896": {
-    "id": "st-fm0896",
-    "name": "石狩沼田",
-    "kana": "いしかりぬまた",
-    "en": "Ishikari-Numata",
-    "lat": 43.81012,
-    "lng": 141.93414,
-    "pref": "北海道",
-    "lines": [
-      "hokkaido-rumoi"
     ]
   },
   "st-di6ak": {

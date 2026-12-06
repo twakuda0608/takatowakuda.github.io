@@ -198,7 +198,6 @@
     'hokkaido-sekihoku': '石北',
     'hokkaido-senmo': '釧網',
     'hokkaido-sassho': '札沼',
-    'hokkaido-rumoi': '留萌線',
     'hokkaido-hidaka': '日高',
     'hokkaido-kaikyo': '海峡'
   };
@@ -221,7 +220,7 @@
     'st-rg1v': '(信)黒井', 'st-rg1v-1': '(福)黒井',
     'st-f8vd-1': '(讃)国分', 'st-f8vd': '(豊)国分',
     'st-g86g': '(成)小林', 'st-g86g-1': '(吉)小林',
-    'koriyama': '(北)郡山', 'st-p5f4': '(関)郡山', 'p5f4': '(関)郡山',
+    'koriyama': '(北)郡山', 'st-p5f4': '(関)郡山',
     'st-nyde': '(篠)西条', 'st-nyde-1': '(陽)西条',
     'st-dsdw': '(磐)三川', 'st-dsdw-1': '(室)三川',
     'misato': '(武蔵)三郷', 'st-e2ha': '(関)三郷',
@@ -258,8 +257,8 @@
     'st-g8fx': '(東)山崎', 'st-g8fx-1': '(函)山崎',
     'st-ikmr': '(信)横川', 'st-ikmr-1': '(陽)横川',
     'st-espv': '(豊)吉富', 'st-espv-1': '(陰)吉富',
-    'st-mucs-1': '(東)荒尾', 'mucs-1': '(東)荒尾',
-    'st-mucs': '(鹿)荒尾', 'mucs': '(鹿)荒尾'
+    'st-mucs-1': '(東)荒尾',
+    'st-mucs': '(鹿)荒尾'
   };
 
   // 3. 新幹線1区間組み込み（大都市近郊区間解除）候補ペア & 要特急券バイパス判定 (source: 'app')
