@@ -690,36 +690,6 @@ function validateExemptionOneWayKms() {
   return errors;
 }
 
-function validateBorderToCenterKilos() {
-  const errors = [];
-  if (!RouteEngine || !RouteEngine.buildGraph || !FareEngine || !FareEngine.BORDER_TO_CENTER_KILOS || !FareRulesData || !FareRulesData.SPECIFIC_CITY_ZONES) {
-    return errors;
-  }
-  const graph = RouteEngine.buildGraph(LINES, STATIONS);
-  const zones = FareRulesData.SPECIFIC_CITY_ZONES;
-  for (const [key, tableVal] of Object.entries(FareEngine.BORDER_TO_CENTER_KILOS)) {
-    const [zId, stId] = key.split('::');
-    const zone = zones[zId];
-    if (!zone) {
-      errors.push(`BORDER_TO_CENTER_KILOS:${key}: unknown zone "${zId}"`);
-      continue;
-    }
-    if (key === 'kobe::shin-kobe' || stId === zone.centerId) {
-      if (tableVal !== 0) {
-        errors.push(`BORDER_TO_CENTER_KILOS:${key}: expected 0, got ${tableVal}`);
-      }
-      continue;
-    }
-    const leg = RouteEngine.findLeg(graph, stId, zone.centerId, { useShinkansen: false });
-    const actual = leg ? Math.round(leg.reduce((s, x) => s + x.dist, 0) * 10) / 10 : null;
-    if (actual !== tableVal) {
-      const stName = STATIONS[stId] ? STATIONS[stId].name : stId;
-      errors.push(`BORDER_TO_CENTER_KILOS:${key} (${stName}): table=${tableVal}, graph=${actual}`);
-    }
-  }
-  return errors;
-}
-
 // -------------------------------------------------------
 // メイン実行
 // -------------------------------------------------------

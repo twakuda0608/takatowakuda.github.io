@@ -39,7 +39,7 @@
      - 大都市近郊区間解除のための新幹線1区間組み込み（`findSuburbanBypassesWithShinkansen`）
 - **意図的に対象外とするもの**:
   1. **定期乗車券・回数乗車券・企画乗車券（トクトクきっぷ）**
-  2. **新幹線・在来線特急料金、グリーン料金、指定席料金等の料金本体**（※例外として `optimizer-engine.js` の東京〜熱海完全別線新幹線バイパス比較時のみ、実質コスト `effectiveFare` に自由席特急料金概算 `870円` を参考加算する）
+  2. **新幹線・在来線特急料金、グリーン料金、指定席料金等の料金本体**（※例外として `optimizer-engine.js` の要特急券扱い新幹線バイパス区間（東京〜熱海・小倉〜博多・新幹線単独駅連絡ペア `isSeparateShinkansenBypassPair`）比較時のみ、実質コスト `effectiveFare` に自由席特急料金概算 `870円` を参考加算する）
   3. **会社線（私鉄・第三セクター・BRT等）との連絡運輸および通過連絡運輸**（※なお、データ上JR線ネットワークは `build-data.js` の189路線のみを収録。旅規第17条の気仙沼線BRT 柳津〜気仙沼および大船渡線BRT 気仙沼〜盛については別体系のBRT区間としてJR鉄道乗車券の合算・通算対象外）
   4. **ICカード（Suica/ICOCA等）専用運賃、および2026年3月廃止済の連続乗車券・往復割引乗車券**
 
@@ -132,7 +132,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `F-01` | 分割購入DP（`findOptimalSplitTickets`）の概算運賃と厳密運賃の乖離リスク | 経路上の各駅で分割購入した合算運賃の最安探索が、第69/70条・特定都区市内・特定区間運賃・加算運賃・バリアフリー料金・第80条・第85条会社別幹地キロ差額・地方単独表・発売不可区間を反映した厳密運賃と一致すること | `実装済` | `optimizer-engine.js`: `estimateSubFare`, `findOptimalSplitTickets`, `buildExactSubTicket` | `[P3/P4-B/監査修正済]` `estimateSubFare` に会社別幹地キロ累積和（`cumEastTrunk`, `cumEastLocal` 等）および整数0.1km換算キロを追加し、`FareEngine.calculateBaseFare`（第85条差額算出・JR東1001km超含む）と完全同期済。 |
 | `F-02` | 延長先買い（101km超え・近郊区間脱出）の適法性・前途放棄の扱い | 目的地の手前で途中下車したい場合に、101km超または近郊区間外の駅まで通し購入して目的地で前途放棄下車する手法の適法性・正確性 | `実装済` | `optimizer-engine.js`: `canStopoverAndDrop`, `evaluatePlanMetrics`, `collectBranchNonStopoverSet`, `findExtensionTargets`, `findCheapestTicketPlan` | `[P3/2026-03-14実装済]` ①`canStopoverAndDrop(routeResult, midStops, dropId, stations)` により「途中下車駅は可」「最終降車駅は着ゾーン内なら前途放棄・回収扱いとして許可」を厳密分離判定。②`evaluatePlanMetrics` および `topPlans` 整理でも `ticket.role === 'extension'` 時は `canStopoverAndDrop` を使用し `preferStopover` で `stopoverTier = 2` を正しく評価。 |
-| `F-03` | 新幹線1区間組み込みによる近郊区間解除（完全別線区間と同一線区間の扱い） | 近郊区間内完結で100km超時に、近郊区間から除外されている新幹線区間を1区間挟んで途中下車可能にする戦略（完全別線区間＝東京〜熱海、同一線区間＝その他。大阪近郊区間では `新大阪〜西明石` のみ除外対象） | `実装済` | `optimizer-engine.js`: `SUBURBAN_BYPASS_SHINKANSEN_PAIRS`, `isSeparateShinkansenBypassPair`, `getShinkansenBypassDetails`, `findSuburbanBypassesWithShinkansen` | `[P1-A/2026-03-14実装済]` `SUBURBAN_BYPASS_SHINKANSEN_PAIRS` の駅ID実在化（`st-h22od` 統一）および `京都〜新大阪` 除外、さらに `SANYO_SHINKANSEN_SEPARATE_SET` 撤廃による新下関〜博多の同一線化に対応済。 |
+| `F-03` | 新幹線1区間組み込みによる近郊区間解除（要特急券区間と在来線乗車可区間の扱い） | 近郊区間内完結で100km超時に、近郊区間から除外されている新幹線区間を1区間挟んで途中下車可能にする戦略（東京〜熱海・小倉〜博多および新幹線単独駅連絡ペアは並行在来線代用不可＝要特急券、その他は同一線扱い＝在来線乗車可。大阪近郊区間では `新大阪〜西明石` のみ除外対象） | `実装済` | `optimizer-engine.js`: `SUBURBAN_BYPASS_SHINKANSEN_PAIRS`, `isSeparateShinkansenBypassPair`, `getShinkansenBypassDetails`, `findSuburbanBypassesWithShinkansen` | `[P1-A/Part2実装済]` `SUBURBAN_BYPASS_SHINKANSEN_PAIRS` の駅ID実在化（`st-h22od` 統一）、`京都〜新大阪` 除外、および `isSeparateShinkansenBypassPair` への `小倉〜博多`（第16条の3）＋新幹線単独駅連絡ペア（`新大阪〜新神戸`, `仙台〜白石蔵王`, `新潟〜燕三条`）追加に対応済。 |
 
 ---
 

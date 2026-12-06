@@ -1913,15 +1913,15 @@
     } else {
       // 幹地混在
       if (company === 'kyushu') {
-        if (giseiTotalKm <= 10) {
-          // 第85条第1項第4号ハただし書: 運賃計算キロ10km以下に限り第84条の5第2号 − 第84条第1号
-          aloneFare = calculateKyushuBaseFare(giseiTotalKm);
-          honshuRefFare = calculateCentralWestBaseFare(giseiTotalKm);
-        } else {
-          // 第85条第1項第4号ロ: 11km以上は第81条の5 − 第81条
-          aloneFare = calculateBaseFare(giseiTotalKm, { company, isInterCompany: false, isLocalOnly: false, isMixedGisei: true });
-          honshuRefFare = calculateCentralWestBaseFare(giseiTotalKm);
-        }
+        // 第85条第1項第4号ロ・ハただし書（第84条の5第2号イ・ロ特例 210円/320円含む）
+        aloneFare = calculateBaseFare(giseiTotalKm, {
+          company,
+          isInterCompany: false,
+          isLocalOnly: false,
+          isMixedGisei: true,
+          salesKmRounded: roundedTotal
+        });
+        honshuRefFare = calculateCentralWestBaseFare(giseiTotalKm);
       } else if (roundedTotal <= 10 && FareRulesData && FareRulesData.LOCAL_UNDER_10KM_TABLES) {
         if (company === 'shikoku') {
           aloneFare = calculateShikokuBaseFare(giseiTotalKm);
