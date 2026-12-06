@@ -208,7 +208,7 @@
   ];
   (() => {
     let prev = 100;
-    for (let t = 120; t <= 1320; t += (t < 600 ? 20 : 40)) {
+    for (let t = 120; t <= 2400; t += (t < 600 ? 20 : 40)) {
       const high = Math.ceil((t * 10) / 11);
       const low = prev + 1;
       LOCAL_OVER_10_BASE_BRACKETS.push({ low, high, mid: Math.floor((low + high) / 2) });
@@ -824,9 +824,7 @@
 
     for (const entry of candidates) {
       if (opts.primaryCompany && entry.company !== opts.primaryCompany) continue;
-      if (opts.graph) {
-        if (!matchesSpecialSectionDistance(opts.graph, startId, endId, workingKm)) continue;
-      } else if (entry.allowedLineSet && !segs.every(s => s && entry.allowedLineSet.has(s.lineId))) {
+      if (!opts.graph || !matchesSpecialSectionDistance(opts.graph, startId, endId, workingKm)) {
         continue;
       }
       return {

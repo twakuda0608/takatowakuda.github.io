@@ -116,7 +116,7 @@
     { endpoints: ['向井原', '伊予大洲'], label: '向井原〜伊予大洲（海回り・内子経由）', lines: new Set(['shikoku-yosan', 'shikoku-uchiko', 'shikoku-yosan-new']), article: '旅規第157条第1項第31号', source: 'ryokaku' },
     { endpoints: ['居能', '小野田'], label: '居能〜小野田（宇部・小野田線）', lines: new Set(['onoda-line', 'sanyo-main', 'ube-line']), article: '旅規第157条第1項第41号', source: 'ryokaku' },
     { endpoints: ['新山口', '宇部'], label: '新山口〜宇部（山陽・宇部線）', lines: new Set(['sanyo-main', 'ube-line']), article: '旅規第157条第1項第42号', source: 'ryokaku' },
-    { endpoints: ['喜々津', '浦上'], label: '喜々津〜浦上・長崎（現川・長与経由）', lines: new Set(['kyushu-nagasaki', 'kyushu-nagasaki-nagayo']), article: '旅規第157条第1項第43号', source: 'ryokaku' }
+    { endpoints: ['喜々津', '浦上'], label: '喜々津〜浦上・長崎（現川・長与経由）', lines: new Set(['kyushu-nagasaki', 'kyushu-nagasaki-nagayo']), article: '旅規第157条第1項第52号', source: 'ryokaku' }
   ];
 
   // 3. 分岐駅を通過する列車に乗車する場合の特例 (旅規第160条の4 全45区間)

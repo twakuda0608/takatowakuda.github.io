@@ -3623,6 +3623,60 @@
         "adultFare": 440
       },
       "note": "第70条第3項：大井町〜品川〜東京(東海道新幹線)＋東京〜池袋〜新宿〜大久保で東京〜新宿最短10.3km適用（2.4+6.8+10.3+1.4=20.9km、本州基準420+東15km加算20=440円）"
+    },
+    {
+      "id": "audit-p8-art89-kitashinchi-dest-loop",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "富田浜",
+        "via": ["大久保（兵庫県）"],
+        "dest": "北新地",
+        "useShinkansen": true,
+        "searchMode": "shortest"
+      },
+      "expected": {
+        "fareKm": 258.1,
+        "adultFare": 4510
+      },
+      "note": "ファジング検出：尼崎2回通過時でも着側北新地〜加島隣接の尼崎で第89条を適用し往路と対称（258.1km）になること"
+    },
+    {
+      "id": "audit-p8-art79-2-kasadera-toyohashi-rev",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "豊橋", "dest": "笠寺", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "barrierFreeFee": 0, "adultFare": 1170 },
+      "note": "ファジング検出：第79条第2項BF逆転防止調整を発着両端対称化し、豊橋→笠寺でも1170円（笠寺→豊橋と同額）に一致させること"
+    },
+    {
+      "id": "audit-p8-art79-2-yokkaichi-kanayama-rev",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "四日市", "dest": "金山", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "barrierFreeFee": 0, "adultFare": 770 },
+      "note": "ファジング検出：第79条第2項BF逆転防止調整（南四日市43.7km=770円）により四日市→金山も770円（金山→四日市と同額）に一致させること"
+    },
+    {
+      "id": "audit-p8-art79-2-nishikozakai-kuwana",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "西小坂井", "dest": "桑名", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "barrierFreeFee": 0, "adultFare": 1690 },
+      "note": "ファジング検出：第79条第2項BF逆転防止調整（船町経由97.7km=1690円）により西小坂井→桑名も1690円に一致させること"
+    },
+    {
+      "id": "audit-p8-art79-2-toyohashi-kuwana-nishikozakai",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "豊橋", "via": ["桑名"], "dest": "西小坂井", "useShinkansen": false, "searchMode": "shortest" },
+      "expected": { "barrierFreeFee": 0, "adultFare": 3410 },
+      "note": "ファジング検出：第79条第2項BF逆転防止調整（発駅豊橋外方船町経由189.1km=3410円）により往路・復路とも3410円に一致させること"
     }
   ]
 }

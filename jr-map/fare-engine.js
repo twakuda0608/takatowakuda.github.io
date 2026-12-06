@@ -2252,7 +2252,9 @@
       const deptIsOsakaPair = (deptName === '新大阪' || deptName === '大阪');
       const destIsOsakaPair = (destName === '新大阪' || destName === '大阪');
       if (deptIsOsakaPair !== destIsOsakaPair) {
-        const hNodeIdx = workingStationIds.indexOf(himejiId);
+        const hNodeIdx = deptIsOsakaPair
+          ? workingStationIds.indexOf(himejiId)
+          : workingStationIds.lastIndexOf(himejiId);
         if (hNodeIdx > 0 && hNodeIdx < workingStationIds.length - 1) {
           const betweenSegs = deptIsOsakaPair ? workingSegments.slice(0, hNodeIdx) : workingSegments.slice(hNodeIdx);
           const isArt88Corridor = betweenSegs.length > 0 && betweenSegs.every(s => (
@@ -2301,35 +2303,42 @@
         const amagasakiId = 'st-g76a';
         const kashimaId = 'st-ekba';
         const tsukamotoId = 'st-flea';
-        const aNodeIdx = workingStationIds.indexOf(amagasakiId);
-        const kNodeIdx = workingStationIds.indexOf(kashimaId);
         const deptIsKitashinchi = (deptName === '北新地');
-        if (deptIsKitashinchi && kNodeIdx > 0 && aNodeIdx === kNodeIdx + 1 && aNodeIdx < workingStationIds.length - 1) {
-          const beyondAmaId = workingStationIds[aNodeIdx + 1];
-          if (beyondAmaId !== tsukamotoId && beyondAmaId !== kashimaId) {
-            const osakaAmaLeg = findShortestLegCompat(graph, osakaId, amagasakiId, { allowShinkansen: false, useShinkansen: false });
-            if (osakaAmaLeg && osakaAmaLeg.length > 0) {
-              article89Applied = true;
-              const carried = carryOverBranchExemptions(workingSteps.branchExemptions, aNodeIdx, true, osakaAmaLeg.length - aNodeIdx);
-              const newSegs = [...osakaAmaLeg, ...workingSegments.slice(aNodeIdx)];
-              workingSegments = newSegs;
-              workingSections = newSegs;
-              workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, carried, options, 0);
-              workingStationIds = workingSteps.stationIds;
+        const kNodeIdx = deptIsKitashinchi
+          ? workingStationIds.indexOf(kashimaId)
+          : workingStationIds.lastIndexOf(kashimaId);
+        if (deptIsKitashinchi && kNodeIdx > 0) {
+          const aNodeIdx = kNodeIdx + 1;
+          if (aNodeIdx < workingStationIds.length - 1 && workingStationIds[aNodeIdx] === amagasakiId) {
+            const beyondAmaId = workingStationIds[aNodeIdx + 1];
+            if (beyondAmaId !== tsukamotoId && beyondAmaId !== kashimaId) {
+              const osakaAmaLeg = findShortestLegCompat(graph, osakaId, amagasakiId, { allowShinkansen: false, useShinkansen: false });
+              if (osakaAmaLeg && osakaAmaLeg.length > 0) {
+                article89Applied = true;
+                const carried = carryOverBranchExemptions(workingSteps.branchExemptions, aNodeIdx, true, osakaAmaLeg.length - aNodeIdx);
+                const newSegs = [...osakaAmaLeg, ...workingSegments.slice(aNodeIdx)];
+                workingSegments = newSegs;
+                workingSections = newSegs;
+                workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, carried, options, 0);
+                workingStationIds = workingSteps.stationIds;
+              }
             }
           }
-        } else if (!deptIsKitashinchi && aNodeIdx > 0 && kNodeIdx === aNodeIdx + 1 && kNodeIdx < workingStationIds.length - 1) {
-          const beyondAmaId = workingStationIds[aNodeIdx - 1];
-          if (beyondAmaId !== tsukamotoId && beyondAmaId !== kashimaId) {
-            const amaOsakaLeg = findShortestLegCompat(graph, amagasakiId, osakaId, { allowShinkansen: false, useShinkansen: false });
-            if (amaOsakaLeg && amaOsakaLeg.length > 0) {
-              article89Applied = true;
-              const carried = carryOverBranchExemptions(workingSteps.branchExemptions, aNodeIdx, false, 0);
-              const newSegs = [...workingSegments.slice(0, aNodeIdx), ...amaOsakaLeg];
-              workingSegments = newSegs;
-              workingSections = newSegs;
-              workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, carried, options, 0);
-              workingStationIds = workingSteps.stationIds;
+        } else if (!deptIsKitashinchi && kNodeIdx > 0 && kNodeIdx < workingStationIds.length - 1) {
+          const aNodeIdx = kNodeIdx - 1;
+          if (aNodeIdx > 0 && workingStationIds[aNodeIdx] === amagasakiId) {
+            const beyondAmaId = workingStationIds[aNodeIdx - 1];
+            if (beyondAmaId !== tsukamotoId && beyondAmaId !== kashimaId) {
+              const amaOsakaLeg = findShortestLegCompat(graph, amagasakiId, osakaId, { allowShinkansen: false, useShinkansen: false });
+              if (amaOsakaLeg && amaOsakaLeg.length > 0) {
+                article89Applied = true;
+                const carried = carryOverBranchExemptions(workingSteps.branchExemptions, aNodeIdx, false, 0);
+                const newSegs = [...workingSegments.slice(0, aNodeIdx), ...amaOsakaLeg];
+                workingSegments = newSegs;
+                workingSections = newSegs;
+                workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, carried, options, 0);
+                workingStationIds = workingSteps.stationIds;
+              }
             }
           }
         }
@@ -2629,54 +2638,60 @@
     const isWestBF = (isAvailable && isDenshaTokuteiOnly);
     let barrierFreeFee = (isWestBF || isCentralBF) ? 10 : 0;
 
-    // 9-3. JR東海 バリアフリー料金逆転防止調整 (旅規第79条第2項)
+    // 9-3. JR東海 バリアフリー料金逆転防止調整 (旅規第79条第2項：発着両端の外方を独立比較し対称性を維持)
     let article79Adjustment = 0;
     if (isCentralBF && barrierFreeFee > 0 && graph && workingSegments.length > 0 && FareRulesData && FareRulesData.isCentralBarrierFreeSegment) {
       const candidateOutFares = [];
-      const visitedInBf = new Set(workingStationIds);
-      const bfQueue = [{ id: destId, extTrunkTenths: 0, extLocalTenths: 0, prevId: workingSegments[workingSegments.length - 1].from }];
-      let ops = 0;
       const baseTrunkTenths = Math.round(calcTrunkKm * 10);
       const baseLocalTenths = Math.round(calcLocalKm * 10);
-      while (bfQueue.length > 0 && ops < 200) {
-        ops++;
-        const cur = bfQueue.shift();
-        const edges = graph.get(cur.id) || [];
-        for (const e of edges) {
-          if (e.to === cur.prevId || visitedInBf.has(e.to)) continue;
-          const eComp = getLineCompany(e.lineId, e.lineName, cur.id, e.to, stations);
-          if (eComp !== 'central') continue;
-          const edgeObj = { from: cur.id, to: e.to, lineId: e.lineId, isShinkansen: e.isShinkansen };
-          const edgeTenths = Math.round((e.dist || 0) * 10);
-          const isLocalEdge = !!(FareRulesData.isLocalLineSegment && FareRulesData.isLocalLineSegment(e.lineId, cur.id, e.to, stations));
-          const nextTrunkTenths = cur.extTrunkTenths + (isLocalEdge ? 0 : edgeTenths);
-          const nextLocalTenths = cur.extLocalTenths + (isLocalEdge ? edgeTenths : 0);
-          if (!FareRulesData.isCentralBarrierFreeSegment(edgeObj, stations)) {
-            const totalTrunkTenths = baseTrunkTenths + nextTrunkTenths;
-            const totalLocalTenths = baseLocalTenths + nextLocalTenths;
-            let extTotalKm;
-            if (totalTrunkTenths > 0 && totalLocalTenths > 0) {
-              if (totalTrunkTenths + totalLocalTenths <= 100) {
-                extTotalKm = Math.ceil((totalTrunkTenths + totalLocalTenths) / 10);
+      const collectOutFaresFromEndpoint = (startId, excludePrevId) => {
+        const visitedInBf = new Set(workingStationIds);
+        const bfQueue = [{ id: startId, extTrunkTenths: 0, extLocalTenths: 0, prevId: excludePrevId }];
+        let ops = 0;
+        while (bfQueue.length > 0 && ops < 200) {
+          ops++;
+          const cur = bfQueue.shift();
+          const edges = graph.get(cur.id) || [];
+          for (const e of edges) {
+            if (e.to === cur.prevId || visitedInBf.has(e.to)) continue;
+            const eComp = getLineCompany(e.lineId, e.lineName, cur.id, e.to, stations);
+            if (eComp !== 'central') continue;
+            const edgeObj = { from: cur.id, to: e.to, lineId: e.lineId, isShinkansen: e.isShinkansen };
+            const edgeTenths = Math.round((e.dist || 0) * 10);
+            const isLocalEdge = !!(FareRulesData.isLocalLineSegment && FareRulesData.isLocalLineSegment(e.lineId, cur.id, e.to, stations));
+            const nextTrunkTenths = cur.extTrunkTenths + (isLocalEdge ? 0 : edgeTenths);
+            const nextLocalTenths = cur.extLocalTenths + (isLocalEdge ? edgeTenths : 0);
+            if (!FareRulesData.isCentralBarrierFreeSegment(edgeObj, stations)) {
+              const totalTrunkTenths = baseTrunkTenths + nextTrunkTenths;
+              const totalLocalTenths = baseLocalTenths + nextLocalTenths;
+              let extTotalKm;
+              if (totalTrunkTenths > 0 && totalLocalTenths > 0) {
+                if (totalTrunkTenths + totalLocalTenths <= 100) {
+                  extTotalKm = Math.ceil((totalTrunkTenths + totalLocalTenths) / 10);
+                } else {
+                  const convLocalTenths = Math.round((totalLocalTenths * 11) / 10);
+                  extTotalKm = Math.ceil((totalTrunkTenths + convLocalTenths) / 10);
+                }
+              } else if (totalLocalTenths > 0) {
+                extTotalKm = Math.ceil(totalLocalTenths / 10);
               } else {
-                const convLocalTenths = Math.round((totalLocalTenths * 11) / 10);
-                extTotalKm = Math.ceil((totalTrunkTenths + convLocalTenths) / 10);
+                extTotalKm = Math.ceil(totalTrunkTenths / 10);
               }
-            } else if (totalLocalTenths > 0) {
-              extTotalKm = Math.ceil(totalLocalTenths / 10);
+              const outFare = (totalTrunkTenths === 0 && totalLocalTenths > 0 && extTotalKm > 10 && FareRulesData.calculateLocalOnlyOver10Fare)
+                ? FareRulesData.calculateLocalOnlyOver10Fare('central', extTotalKm)
+                : calculateCentralWestBaseFare(extTotalKm);
+              candidateOutFares.push(outFare);
             } else {
-              extTotalKm = Math.ceil(totalTrunkTenths / 10);
+              visitedInBf.add(e.to);
+              bfQueue.push({ id: e.to, extTrunkTenths: nextTrunkTenths, extLocalTenths: nextLocalTenths, prevId: cur.id });
             }
-            const outFare = (totalTrunkTenths === 0 && totalLocalTenths > 0 && extTotalKm > 10 && FareRulesData.calculateLocalOnlyOver10Fare)
-              ? FareRulesData.calculateLocalOnlyOver10Fare('central', extTotalKm)
-              : calculateCentralWestBaseFare(extTotalKm);
-            candidateOutFares.push(outFare);
-          } else {
-            visitedInBf.add(e.to);
-            bfQueue.push({ id: e.to, extTrunkTenths: nextTrunkTenths, extLocalTenths: nextLocalTenths, prevId: cur.id });
           }
         }
-      }
+      };
+
+      collectOutFaresFromEndpoint(destId, workingSegments[workingSegments.length - 1].from);
+      collectOutFaresFromEndpoint(deptId, workingSegments[0].to);
+
       if (candidateOutFares.length > 0) {
         const minOutFare = Math.min(...candidateOutFares);
         const curWithBf = baseBeforeAddons + addonFare + barrierFreeFee;
