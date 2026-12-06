@@ -2996,6 +2996,31 @@
       "input": { "dept": "諫早", "dest": "長崎", "useShinkansen": false },
       "expected": { "isOneWayTrip": true, "badgeLabelsIncludes": ["選択乗車可（喜々津〜浦上・長崎"] },
       "note": "P4-B 項目7：第157条第1項第52〜54号 喜々津以遠⇔浦上・長崎"
+    },
+    {
+      "id": "p4b-8-art88-branch-pass-shinosaka-otara",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "新大阪",
+        "via": ["岡山"],
+        "dest": "大多羅",
+        "useShinkansen": true,
+        "searchMode": "oneway",
+        "shinkansenSegments": [{ "from": "新大阪", "to": "岡山" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 176.3,
+        "fareKm": 172,
+        "adultFare": 3080,
+        "deptZoneApplied": false,
+        "displayDeptName": "大阪・新大阪",
+        "hasBranchShortening": true,
+        "branchShortenKm": 14.6
+      },
+      "note": "第88条（新大阪⇔姫路以遠 大阪起点）と分岐駅通過特例（東岡山〜岡山 14.6km控除）の同時適用・第187条第6号「大阪・新大阪」表示"
     }
   ]
 }

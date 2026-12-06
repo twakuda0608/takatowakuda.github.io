@@ -8268,7 +8268,7 @@
         result.parallelRuleBadges.forEach(b => {
           let cls = 'tag-primary';
           if (b.type === 'shin-zai-bessen') cls = 'tag-success';
-          else if (b.type === 'full-separate') cls = 'tag-accent';
+          else if (b.type === 'full-separate' || b.type === 'art160-2-no-shinkansen-detour') cls = 'tag-accent';
           else if (b.type === 'optional-riding') cls = 'tag-primary';
           tags.push({ text: b.label, detail: b.detail, cls: cls });
         });

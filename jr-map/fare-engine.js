@@ -2374,6 +2374,23 @@
       workingStationIds
     };
     if (!isLoopRoute && graph && workingSegments.length >= 2) {
+      const carryOverBranchExemptions = (origExemptions, splitNodeIdx, keepAfterSplit, segOffset) => {
+        if (!Array.isArray(origExemptions) || origExemptions.length === 0) return [];
+        const res = [];
+        origExemptions.forEach(ex => {
+          if (!ex || typeof ex.startSegIdx !== 'number' || typeof ex.endSegIdx !== 'number') return;
+          const insideKept = keepAfterSplit
+            ? (ex.startSegIdx >= splitNodeIdx)
+            : (ex.endSegIdx < splitNodeIdx);
+          if (!insideKept) return;
+          res.push({
+            ...ex,
+            startSegIdx: ex.startSegIdx + segOffset,
+            endSegIdx: ex.endSegIdx + segOffset
+          });
+        });
+        return res;
+      };
       const osakaId = 'st-fzkz';
       const himejiId = 'himeji';
       const deptIsOsakaPair = (deptName === '新大阪' || deptName === '大阪');
@@ -2393,9 +2410,10 @@
                 const newSegs = [...osakaHimejiLeg, ...suffixSegs];
                 const newActualTenths = newSegs.reduce((s, sg) => s + Math.round((sg.dist !== undefined ? sg.dist : (sg.km || 0)) * 10), 0);
                 if (Math.abs(newActualTenths - Math.round(workingSteps.rawKm * 10)) > 0 || deptName === '新大阪') {
+                  const carried = carryOverBranchExemptions(workingSteps.branchExemptions, hNodeIdx, true, osakaHimejiLeg.length - hNodeIdx);
                   workingSegments = newSegs;
                   workingSections = newSegs;
-                  workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, [], options, 0);
+                  workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, carried, options, 0);
                   workingStationIds = workingSteps.stationIds;
                 }
               } else {
@@ -2405,9 +2423,10 @@
                   const newSegs = [...prefixSegs, ...himejiToOsakaLeg];
                   const newActualTenths = newSegs.reduce((s, sg) => s + Math.round((sg.dist !== undefined ? sg.dist : (sg.km || 0)) * 10), 0);
                   if (Math.abs(newActualTenths - Math.round(workingSteps.rawKm * 10)) > 0 || destName === '新大阪') {
+                    const carried = carryOverBranchExemptions(workingSteps.branchExemptions, hNodeIdx, false, 0);
                     workingSegments = newSegs;
                     workingSections = newSegs;
-                    workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, [], options, 0);
+                    workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, carried, options, 0);
                     workingStationIds = workingSteps.stationIds;
                   }
                 }
@@ -2431,10 +2450,11 @@
             const osakaAmaLeg = findShortestLegCompat(graph, osakaId, amagasakiId, { allowShinkansen: false, useShinkansen: false });
             if (osakaAmaLeg && osakaAmaLeg.length > 0) {
               article89Applied = true;
+              const carried = carryOverBranchExemptions(workingSteps.branchExemptions, aNodeIdx, true, osakaAmaLeg.length - aNodeIdx);
               const newSegs = [...osakaAmaLeg, ...workingSegments.slice(aNodeIdx)];
               workingSegments = newSegs;
               workingSections = newSegs;
-              workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, [], options, 0);
+              workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, carried, options, 0);
               workingStationIds = workingSteps.stationIds;
             }
           }
@@ -2444,10 +2464,11 @@
             const amaOsakaLeg = findShortestLegCompat(graph, amagasakiId, osakaId, { allowShinkansen: false, useShinkansen: false });
             if (amaOsakaLeg && amaOsakaLeg.length > 0) {
               article89Applied = true;
+              const carried = carryOverBranchExemptions(workingSteps.branchExemptions, aNodeIdx, false, 0);
               const newSegs = [...workingSegments.slice(0, aNodeIdx), ...amaOsakaLeg];
               workingSegments = newSegs;
               workingSections = newSegs;
-              workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, [], options, 0);
+              workingSteps = evaluateSteps2to4(workingSegments, workingSections, stations, graph, carried, options, 0);
               workingStationIds = workingSteps.stationIds;
             }
           }
