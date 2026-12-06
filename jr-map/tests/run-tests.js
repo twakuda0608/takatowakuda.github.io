@@ -420,6 +420,14 @@ function assertCase(tc, execOut) {
         }
       }
     }
+    if (Array.isArray(exp.badgeDetailsIncludes)) {
+      const details = (res.parallelRuleBadges || []).map(b => b.detail || '');
+      for (const sub of exp.badgeDetailsIncludes) {
+        if (!details.some(d => d.includes(sub))) {
+          mismatches.push(`badgeDetailsIncludes: missing "${sub}" in [${details.join(', ')}]`);
+        }
+      }
+    }
   } else if (execOut.type === 'split') {
     const fields = ['throughFare', 'hasCheaperSplit', 'cheapestSplitFare', 'maxSavings'];
     for (const k of fields) {
@@ -514,7 +522,9 @@ function validateHardcodedStationIds() {
   // 1. data/fare-rules-data.js の分岐・折り返し特例 / 加算運賃区間
   const exemptionLists = [
     ['fare-rules-data.BRANCH_PASS_EXEMPTIONS', FareRulesData.BRANCH_PASS_EXEMPTIONS || []],
-    ['fare-rules-data.SPECIFIC_TRAIN_TURNAROUND_EXEMPTIONS', FareRulesData.SPECIFIC_TRAIN_TURNAROUND_EXEMPTIONS || []]
+    ['fare-rules-data.SPECIFIC_TRAIN_TURNAROUND_EXEMPTIONS', FareRulesData.SPECIFIC_TRAIN_TURNAROUND_EXEMPTIONS || []],
+    ['fare-rules-data.ARTICLE_160_2_EXEMPTIONS', FareRulesData.ARTICLE_160_2_EXEMPTIONS || []],
+    ['fare-rules-data.ARTICLE_160_5_EXEMPTIONS', FareRulesData.ARTICLE_160_5_EXEMPTIONS || []]
   ];
   for (const [srcName, list] of exemptionLists) {
     for (const item of list) {

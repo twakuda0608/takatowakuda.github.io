@@ -218,6 +218,107 @@
     ]
   };
 
+  // A-2. 本州3社・JR北海道 地方交通線単独 11km以上 運賃計算 (旅規第77条の6・第77条の7・第77条の8・別表第2号イの4〜6)
+  const LOCAL_OVER_10_BASE_BRACKETS = [
+    { low: 11, high: 15, mid: 13 },
+    { low: 16, high: 20, mid: 18 },
+    { low: 21, high: 23, mid: 22 },
+    { low: 24, high: 28, mid: 26 },
+    { low: 29, high: 32, mid: 30 },
+    { low: 33, high: 37, mid: 35 },
+    { low: 38, high: 41, mid: 39 },
+    { low: 42, high: 46, mid: 44 },
+    { low: 47, high: 55, mid: 51 },
+    { low: 56, high: 64, mid: 60 },
+    { low: 65, high: 73, mid: 69 },
+    { low: 74, high: 82, mid: 78 },
+    { low: 83, high: 91, mid: 87 },
+    { low: 92, high: 100, mid: 96 }
+  ];
+  (() => {
+    let prev = 100;
+    for (let t = 120; t <= 2000; t += (t < 600 ? 20 : 40)) {
+      const high = Math.ceil(t / 1.1);
+      const low = prev + 1;
+      LOCAL_OVER_10_BASE_BRACKETS.push({ low, high, mid: Math.floor((low + high) / 2) });
+      prev = high;
+    }
+  })();
+
+  const HOKKAIDO_LOCAL_11_TO_100_TABLE = {
+    15: 360, 20: 470, 23: 580, 28: 680, 32: 800, 37: 920, 41: 1040,
+    46: 1210, 55: 1380, 64: 1590, 73: 1800, 82: 2020, 91: 2240, 100: 2480
+  };
+  const HOKKAIDO_LOCAL_OVER_100_SPECIAL = { 110: 2530, 310: 6820 };
+  const CW_LOCAL_SPECIAL = {
+    15: 240, 20: 330, 23: 420, 28: 510, 37: 680, 46: 860, 55: 990,
+    64: 1170, 73: 1340, 82: 1520, 91: 1690, 110: 1980, 310: 5720
+  };
+  const EAST_LOCAL_SPECIAL = {
+    15: 260, 20: 350, 23: 440, 28: 530, 37: 720, 46: 910, 55: 1040,
+    64: 1230, 73: 1410, 82: 1600, 91: 1790, 110: 2090, 146: 2750,
+    200: 3850, 219: 4180, 237: 4620, 310: 5940, 328: 6270, 437: 8030,
+    455: 8360, 582: 10120, 619: 10450, 800: 11990
+  };
+
+  function calculateLocalOnlyOver10Fare(company, roundedSalesKm) {
+    if (roundedSalesKm <= 10) return null;
+    let bracket = null;
+    for (const row of LOCAL_OVER_10_BASE_BRACKETS) {
+      if (roundedSalesKm <= row.high) {
+        bracket = row;
+        break;
+      }
+    }
+    if (!bracket) {
+      bracket = LOCAL_OVER_10_BASE_BRACKETS[LOCAL_OVER_10_BASE_BRACKETS.length - 1];
+    }
+    const { high, mid } = bracket;
+
+    if (company === 'hokkaido') {
+      if (high <= 100 && HOKKAIDO_LOCAL_11_TO_100_TABLE[high] !== undefined) {
+        return HOKKAIDO_LOCAL_11_TO_100_TABLE[high];
+      }
+      if (HOKKAIDO_LOCAL_OVER_100_SPECIAL[high] !== undefined) {
+        return HOKKAIDO_LOCAL_OVER_100_SPECIAL[high];
+      }
+      let raw = 0;
+      if (mid <= 182) raw = mid * 23.11;
+      else if (mid <= 273) raw = (182 * 23.11) + ((mid - 182) * 18.35);
+      else if (mid <= 546) raw = (182 * 23.11) + (91 * 18.35) + ((mid - 273) * 14.02);
+      else raw = (182 * 23.11) + (91 * 18.35) + (273 * 14.02) + ((mid - 546) * 7.72);
+      const base = Math.round(raw / 100) * 100;
+      return Math.round(base * 1.10);
+    }
+
+    if (company === 'east') {
+      if (EAST_LOCAL_SPECIAL[high] !== undefined) {
+        return EAST_LOCAL_SPECIAL[high];
+      }
+      let raw = 0;
+      if (mid <= 273) raw = mid * 18.66;
+      else if (mid <= 546) raw = (273 * 18.66) + ((mid - 273) * 14.80);
+      else raw = (273 * 18.66) + (273 * 14.80) + ((mid - 546) * 7.70);
+      const base = mid <= 100 ? Math.ceil(raw / 10) * 10 : Math.round(raw / 100) * 100;
+      return base + Math.ceil((base * 0.10) / 10) * 10;
+    }
+
+    // JR東海・JR西日本 (第77条の6)
+    if (CW_LOCAL_SPECIAL[high] !== undefined) {
+      return CW_LOCAL_SPECIAL[high];
+    }
+    let raw = 0;
+    if (mid <= 273) raw = mid * 17.80;
+    else if (mid <= 546) raw = (273 * 17.80) + ((mid - 273) * 14.10);
+    else raw = (273 * 17.80) + (273 * 14.10) + ((mid - 546) * 7.70);
+    if (mid <= 100) {
+      const base = Math.ceil(raw / 10) * 10;
+      return Math.round((base * 1.10) / 10) * 10;
+    }
+    const base = Math.round(raw / 100) * 100;
+    return Math.round(base * 1.10);
+  }
+
   // B. JR西日本 電車特定区間 本体運賃表 (旅規第78条・2025年4月改定統合版、BF 10円を除く本体額)
   // ※101km以上は第78条第1項公式賃率(300km以下 15.50円、600km以下 12.30円＋第77条端数処理)で計算
   // ※大阪環状線単独表(旧D表)は2025年4月改定で電車特定区間へ統合廃止済み
@@ -758,7 +859,46 @@
     { id: 'specific-train-turnaround::st-ke6x--st-byia6t', type: 'specific-train-turnaround', branchStationId: 'st-ke6x', branchStationName: '田吉', turnaroundStationId: 'st-byia6t', turnaroundStationName: '宮崎空港', intermediateStationIds: [], lineIds: ['kyushu-miyazaki-airport'], oneWayKm: 1.4, company: 'kyushu', isLocal: true }
   ];
 
-  // 重複を統合した特例区間マスタ (全51ユニーク区間: A 45区間 + B専用 6区間)
+  // 7-2. 旅規第16条の6 日田彦山線BRT区間 (添田〜夜明)
+  const BRT_SOEDA_YOAKE_STATION_NAMES = new Set([
+    '添田', '歓遊舎ひこさん', '豊前桝田', '彦山', '筑前岩屋',
+    '大行司', '宝珠山', '大鶴', '今山', '夜明'
+  ]);
+
+  // 7-3. 旅規第160条の2 特定の分岐区間に対する区間外乗車特例 (全11系統)
+  const ARTICLE_160_2_EXEMPTIONS = [
+    // ① 西日暮里以遠 ⇔ 三河島以遠：日暮里・東京間
+    { id: 'art160-2::1-nippori--tokyo', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'nippori', branchStationName: '日暮里', turnaroundStationId: 'tokyo', turnaroundStationName: '東京', intermediateStationIds: ['uguisudani', 'ueno', 'okachimachi', 'akihabara', 'kanda'], lineIds: ['tohoku-main'], oneWayKm: 5.8, company: 'east', isLocal: false, sideANeighborNames: ['西日暮里'], sideBNeighborNames: ['三河島'] },
+    // ② 日暮里/鶯谷/西日暮里以遠/三河島以遠 ⇔ 尾久：日暮里・上野間 / 鶯谷・上野間
+    { id: 'art160-2::2a-nippori--ueno', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'nippori', branchStationName: '日暮里', turnaroundStationId: 'ueno', turnaroundStationName: '上野', intermediateStationIds: ['uguisudani'], lineIds: ['tohoku-main'], oneWayKm: 2.2, company: 'east', isLocal: false, allowEndpointIds: ['nippori', 'oku'], sideBNeighborNames: ['尾久'] },
+    { id: 'art160-2::2b-uguisudani--ueno', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'uguisudani', branchStationName: '鶯谷', turnaroundStationId: 'ueno', turnaroundStationName: '上野', intermediateStationIds: [], lineIds: ['tohoku-main'], oneWayKm: 1.1, company: 'east', isLocal: false, allowEndpointIds: ['uguisudani', 'oku'] },
+    // ③ 西大井以遠 ⇔ 品川以遠：品川・大崎間
+    { id: 'art160-2::3-shinagawa--osaki', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'shinagawa', branchStationName: '品川', turnaroundStationId: 'osaki', turnaroundStationName: '大崎', intermediateStationIds: [], lineIds: ['yamanote'], oneWayKm: 2.0, company: 'east', isLocal: false, sideANeighborNames: ['西大井'] },
+    // ④ 横浜以遠 ⇔ 羽沢横浜国大：鶴見・武蔵小杉間
+    { id: 'art160-2::4-tsurumi--musashi-kosugi', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'tsurumi', branchStationName: '鶴見', turnaroundStationId: 'musashi-kosugi', turnaroundStationName: '武蔵小杉', intermediateStationIds: ['shin-kawasaki'], lineIds: ['tokaido'], oneWayKm: 7.8, company: 'east', isLocal: false, allowEndpointIds: ['yokohama', 'st-aqqxtt'] },
+    // ⑤ 新川崎 ⇔ 羽沢横浜国大：新川崎・武蔵小杉間
+    { id: 'art160-2::5-shin-kawasaki--musashi-kosugi', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'shin-kawasaki', branchStationName: '新川崎', turnaroundStationId: 'musashi-kosugi', turnaroundStationName: '武蔵小杉', intermediateStationIds: [], lineIds: ['tokaido'], oneWayKm: 2.7, company: 'east', isLocal: false, allowEndpointIds: ['shin-kawasaki', 'st-aqqxtt'] },
+    // ⑥⑦ 鶴見〜川崎以遠/国道以遠/大口以遠 ⇔ 羽沢横浜国大/新川崎/西大井/武蔵小杉以遠：鶴見・横浜 / 新子安・横浜 / 東神奈川・横浜間
+    { id: 'art160-2::6a-tsurumi--yokohama', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'tsurumi', branchStationName: '鶴見', turnaroundStationId: 'yokohama', turnaroundStationName: '横浜', intermediateStationIds: ['shin-koyasu', 'higashi-kanagawa'], lineIds: ['tokaido'], oneWayKm: 7.1, company: 'east', isLocal: false, allowEndpointIds: ['tsurumi'] },
+    { id: 'art160-2::6b-shin-koyasu--yokohama', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'shin-koyasu', branchStationName: '新子安', turnaroundStationId: 'yokohama', turnaroundStationName: '横浜', intermediateStationIds: ['higashi-kanagawa'], lineIds: ['tokaido'], oneWayKm: 4.0, company: 'east', isLocal: false, allowEndpointIds: ['shin-koyasu'] },
+    { id: 'art160-2::6c-higashi-kanagawa--yokohama', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'higashi-kanagawa', branchStationName: '東神奈川', turnaroundStationId: 'yokohama', turnaroundStationName: '横浜', intermediateStationIds: [], lineIds: ['tokaido'], oneWayKm: 1.6, company: 'east', isLocal: false, allowEndpointIds: ['higashi-kanagawa'] },
+    // ⑧ 武蔵白石/浜川崎以遠 ⇔ 大川：武蔵白石・安善間
+    { id: 'art160-2::8-musashi-shiraishi--anzen', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'st-e3qsx1', branchStationName: '武蔵白石', turnaroundStationId: 'anzen', turnaroundStationName: '安善', intermediateStationIds: [], lineIds: ['tsurumi-line'], oneWayKm: 0.6, company: 'east', isLocal: false, allowEndpointIds: ['st-e3qsx1', 'st-fogm'] },
+    // ⑨ 今宮/芦原橋以遠 ⇔ JR難波：今宮・新今宮間
+    { id: 'art160-2::9-imamiya--shin-imamiya', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'st-dwkk', branchStationName: '今宮', turnaroundStationId: 'st-fa3mc', turnaroundStationName: '新今宮', intermediateStationIds: [], lineIds: ['osaka-loop', 'kansai-west'], oneWayKm: 0.4, company: 'west', isLocal: false, allowEndpointIds: ['st-dwkk', 'st-237af'], sideANeighborNames: ['芦原橋'], sideBNeighborNames: ['JR難波'] },
+    // ⑩ 松島/愛宕以遠 ⇔ 高城町以遠：松島・塩釜間
+    { id: 'art160-2::10-matsushima--shiogama', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'st-i43c', branchStationName: '松島', turnaroundStationId: 'st-fu6r', turnaroundStationName: '塩釜', intermediateStationIds: [], lineIds: ['tohoku-main'], oneWayKm: 10.0, company: 'east', isLocal: false, allowEndpointIds: ['st-i43c'] },
+    // ⑪ 宇多津以遠 ⇔ 児島以遠：宇多津・坂出間
+    { id: 'art160-2::11-utazu--sakaide', type: 'specific-train-turnaround', isArticle160_2: true, branchStationId: 'st-dudjm', branchStationName: '宇多津', turnaroundStationId: 'st-faig', turnaroundStationName: '坂出', intermediateStationIds: [], lineIds: ['shikoku-yosan'], oneWayKm: 4.6, company: 'shikoku', isLocal: false, sideBNeighborNames: ['児島'] }
+  ];
+
+  // 7-4. 旅規第160条の5 小倉・門司港間の区間外乗車特例 (小倉駅以外の駅で途中出場不可)
+  const ARTICLE_160_5_EXEMPTIONS = [
+    { id: 'art160-5::moji--kokura', type: 'specific-train-turnaround', isArticle160_5: true, branchStationId: 'st-pw1k', branchStationName: '門司', turnaroundStationId: 'kokura', turnaroundStationName: '小倉', intermediateStationIds: [], lineIds: ['kyushu-kagoshima'], oneWayKm: 5.5, company: 'kyushu', isLocal: false, allowEndpointIds: ['st-mb73r'], explicitNonStopoverStationIds: ['st-pw1k'] },
+    { id: 'art160-5::moji--mojiko', type: 'specific-train-turnaround', isArticle160_5: true, branchStationId: 'st-pw1k', branchStationName: '門司', turnaroundStationId: 'st-mb73r', turnaroundStationName: '門司港', intermediateStationIds: ['st-dzv5s'], lineIds: ['kyushu-kagoshima'], oneWayKm: 5.5, company: 'kyushu', isLocal: false, allowEndpointIds: ['kokura'], explicitNonStopoverStationIds: ['st-pw1k', 'st-dzv5s', 'st-mb73r'] }
+  ];
+
+  // 重複を統合した特例区間マスタ (分岐駅通過45 + 特定列車15 + 第160条の2/5)
   const ALL_BRANCH_TURNAROUND_EXEMPTIONS = (() => {
     const map = new Map();
     const attachSets = (item) => {
@@ -767,7 +907,12 @@
         ...item,
         corridorStationIds,
         corridorStationSet: new Set(corridorStationIds),
-        nonStopoverStationIds: [...(item.intermediateStationIds || []), item.turnaroundStationId],
+        allowedEndpointSet: item.allowEndpointIds ? new Set(item.allowEndpointIds) : null,
+        sideANeighborSet: item.sideANeighborNames ? new Set(item.sideANeighborNames) : null,
+        sideBNeighborSet: item.sideBNeighborNames ? new Set(item.sideBNeighborNames) : null,
+        nonStopoverStationIds: item.explicitNonStopoverStationIds
+          ? [...item.explicitNonStopoverStationIds]
+          : [...(item.intermediateStationIds || []), item.turnaroundStationId],
         lineIdSet: new Set(item.lineIds || [])
       };
     };
@@ -780,6 +925,12 @@
       if (!map.has(key)) {
         map.set(key, attachSets(item));
       }
+    });
+    ARTICLE_160_2_EXEMPTIONS.forEach(item => {
+      map.set(item.id, attachSets(item));
+    });
+    ARTICLE_160_5_EXEMPTIONS.forEach(item => {
+      map.set(item.id, attachSets(item));
     });
     return Array.from(map.values());
   })();
@@ -1106,6 +1257,7 @@
     LOCAL_LINE_IDS,
     isLocalLineSegment,
     LOCAL_UNDER_10KM_TABLES,
+    calculateLocalOnlyOver10Fare,
     WEST_DENSHA_TOKUTEI_TABLE,
     calculateWestDenshaBaseFare,
     WEST_DENSHA_TOKUTEI_STATIONS,
@@ -1131,6 +1283,9 @@
     ARTICLE_69_CORRIDORS,
     BRANCH_PASS_EXEMPTIONS,
     SPECIFIC_TRAIN_TURNAROUND_EXEMPTIONS,
+    BRT_SOEDA_YOAKE_STATION_NAMES,
+    ARTICLE_160_2_EXEMPTIONS,
+    ARTICLE_160_5_EXEMPTIONS,
     ALL_BRANCH_TURNAROUND_EXEMPTIONS,
     SPECIAL_SECTION_FARES,
     findSpecialSectionFare

@@ -707,7 +707,14 @@
     const cumAddonSeto = new Int32Array(N + 1);
     const cumAddonMiyazaki = new Int32Array(N + 1);
     const cumRuleShinkansen = new Int32Array(N + 1);
+    const cumBrtHitahikosan = new Int32Array(N + 1);
+    const shinkIwakuniTokuyamaSegs = [];
     const normNodeNames = new Array(N + 1);
+
+    const BRT_SOEDA_YOAKE_NAMES = new Set([
+      '添田', '歓遊舎ひこさん', '豊前桝田', '彦山', '筑前岩屋',
+      '大行司', '宝珠山', '大鶴', '今山', '夜明'
+    ]);
 
     const westDenshaSet = (FareRulesData && FareRulesData.WEST_DENSHA_TOKUTEI_STATIONS) ? FareRulesData.WEST_DENSHA_TOKUTEI_STATIONS : null;
     for (let idx = 0; idx <= N; idx++) {
@@ -761,6 +768,13 @@
       cumAddonSeto[s + 1] = cumAddonSeto[s] + (((sFrom === 'st-ec9y' && sTo === 'st-dudjm') || (sFrom === 'st-dudjm' && sTo === 'st-ec9y')) ? 1 : 0);
       cumAddonMiyazaki[s + 1] = cumAddonMiyazaki[s] + (((sFrom === 'st-ke6x' && sTo === 'st-byia6t') || (sFrom === 'st-byia6t' && sTo === 'st-ke6x')) ? 1 : 0);
       cumRuleShinkansen[s + 1] = cumRuleShinkansen[s] + (isSegRuleShink ? 1 : 0);
+      const isBrtSeg = (seg.lineId === 'kyushu-hitahikosan' && BRT_SOEDA_YOAKE_NAMES.has(normNodeNames[s]) && BRT_SOEDA_YOAKE_NAMES.has(normNodeNames[s + 1]));
+      cumBrtHitahikosan[s + 1] = cumBrtHitahikosan[s] + (isBrtSeg ? 1 : 0);
+      if (seg.lineId === 'shinkansen-sanyo' &&
+          ((normNodeNames[s] === '新岩国' && normNodeNames[s + 1] === '徳山') ||
+           (normNodeNames[s] === '徳山' && normNodeNames[s + 1] === '新岩国'))) {
+        shinkIwakuniTokuyamaSegs.push({ idx: s, actualKm: tenths / 10 });
+      }
     }
 
     // 特定区間運賃インデックス (O(1) 判定用) & 重要候補分割ノード (keySplitIndices) 構築
@@ -865,6 +879,9 @@
     };
 
     function estimateSubFare(i, j) {
+      if ((cumBrtHitahikosan[j] - cumBrtHitahikosan[i]) > 0) return Infinity;
+      if ((nodeIds[i] === 'kita-senju' && nodeIds[j] === 'ayase') || (nodeIds[i] === 'ayase' && nodeIds[j] === 'kita-senju')) return Infinity;
+
       let totalKm = (cumTotal[j] - cumTotal[i]) / 10;
       if (totalKm <= 0) return 0;
 
@@ -876,6 +893,16 @@
       let hokkaidoKm = (cumHokkaido[j] - cumHokkaido[i]) / 10;
       let shikokuKm = (cumShikoku[j] - cumShikoku[i]) / 10;
       let kyushuKm = (cumKyushu[j] - cumKyushu[i]) / 10;
+
+      for (const shItem of shinkIwakuniTokuyamaSegs) {
+        if (shItem.idx > i && shItem.idx < j - 1) {
+          const shorten = Math.max(0, Math.round((shItem.actualKm - 47.1) * 10) / 10);
+          totalKm = Math.max(0, Math.round((totalKm - shorten) * 10) / 10);
+          trunkKm = Math.max(0, Math.round((trunkKm - (shItem.actualKm - 3.4)) * 10) / 10);
+          localKm = Math.round((localKm + 43.7) * 10) / 10;
+          westKm = Math.max(0, Math.round((westKm - shorten) * 10) / 10);
+        }
+      }
 
       const parentBranchEx = Array.isArray(routeResult.branchExemptions) ? routeResult.branchExemptions : [];
       if (parentBranchEx.length > 0) {
@@ -949,7 +976,7 @@
           ? rawStage4Km
           : Math.ceil((Math.round(trunkKm * 10) + Math.round(convertedLocalKm * 10)) / 10);
       } else if (trunkKm === 0 && localKm > 0) {
-        fareKm = (!isShikokuOrKyushuSingle && localKm <= 10) ? localKm : Math.ceil(convertedLocalKm);
+        fareKm = (!isShikokuOrKyushuSingle) ? localKm : Math.ceil(convertedLocalKm);
       } else {
         fareKm = trunkKm;
       }

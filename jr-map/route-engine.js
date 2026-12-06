@@ -2017,6 +2017,36 @@
     return CACHED_BRANCH_EXEMPTION_META;
   }
 
+  function isRuleEndpointsAllowedForRoute(rule, deptId, destId) {
+    if (!rule || !rule.corridorStationSet) return true;
+    const okSide = (stId) => {
+      if (!rule.corridorStationSet.has(stId)) return true;
+      return !!(rule.allowedEndpointSet && rule.allowedEndpointSet.has(stId));
+    };
+    return okSide(deptId) && okSide(destId);
+  }
+
+  function checkRuleSideNeighbors(rule, leftName, rightName) {
+    const hasSideA = !!(rule.sideANeighborSet && rule.sideANeighborSet.size > 0);
+    const hasSideB = !!(rule.sideBNeighborSet && rule.sideBNeighborSet.size > 0);
+    if (!hasSideA && !hasSideB) return true;
+    if (leftName !== null && rightName !== null) {
+      if (hasSideA && hasSideB) {
+        return (rule.sideANeighborSet.has(leftName) && rule.sideBNeighborSet.has(rightName)) ||
+               (rule.sideANeighborSet.has(rightName) && rule.sideBNeighborSet.has(leftName));
+      }
+      if (hasSideA) return rule.sideANeighborSet.has(leftName) || rule.sideANeighborSet.has(rightName);
+      return rule.sideBNeighborSet.has(leftName) || rule.sideBNeighborSet.has(rightName);
+    }
+    const outName = leftName || rightName;
+    if (!outName) return false;
+    if (hasSideA && hasSideB) {
+      return rule.sideBNeighborSet.has(outName);
+    }
+    if (hasSideA) return rule.sideANeighborSet.has(outName);
+    return rule.sideBNeighborSet.has(outName);
+  }
+
   function getLineCompanyLocal(lineId, lineName, fromSt, toSt, stations) {
     if (typeof window !== 'undefined' && window.JR_FARE_ENGINE && window.JR_FARE_ENGINE.getLineCompany) {
       return window.JR_FARE_ENGINE.getLineCompany(lineId, lineName, fromSt, toSt, stations);
@@ -2123,15 +2153,17 @@
       return { idKey, nameKey };
     };
 
-    // Pattern 1: 明示的な折り返しパターン (... -> L -> ... -> R -> ... -> L -> ...)
-    for (let i = 1; i <= allStationIds.length - 4; i++) {
+    // Pattern 1: 明示的な折り返しパターン ([... ->] L -> ... -> R -> ... -> L [-> ...])
+    for (let i = 0; i <= allStationIds.length - 3; i++) {
       const stL = allStationIds[i];
       const candidates = meta.byBranchId.get(stL);
       if (!candidates || candidates.length === 0) continue;
 
       for (const rule of candidates) {
-        if (rule.corridorStationSet.has(deptId) || rule.corridorStationSet.has(destId)) continue;
-        if (rule.corridorStationSet.has(allStationIds[i - 1])) continue;
+        if (!isRuleEndpointsAllowedForRoute(rule, deptId, destId)) continue;
+        const leftNeighborId = (i > 0) ? allStationIds[i - 1] : null;
+        if (leftNeighborId !== null && rule.corridorStationSet.has(leftNeighborId)) continue;
+        if (i === 0 && !(rule.allowedEndpointSet && rule.allowedEndpointSet.has(deptId))) continue;
 
         let p = i;
         while (
@@ -2144,9 +2176,15 @@
         const k = p;
         if (k <= i + 1) continue;
         if (allStationIds[k] !== rule.branchStationId) continue;
-        if (k + 1 >= allStationIds.length || rule.corridorStationSet.has(allStationIds[k + 1])) continue;
+        const rightNeighborId = (k + 1 < allStationIds.length) ? allStationIds[k + 1] : null;
+        if (rightNeighborId !== null && rule.corridorStationSet.has(rightNeighborId)) continue;
+        if (rightNeighborId === null && !(rule.allowedEndpointSet && rule.allowedEndpointSet.has(destId))) continue;
         // 発側と着側が同一駅（単なる単純往復）は除外
-        if (allStationIds[i - 1] === allStationIds[k + 1]) continue;
+        if (leftNeighborId !== null && rightNeighborId !== null && leftNeighborId === rightNeighborId) continue;
+
+        const leftName = leftNeighborId ? ((stations[leftNeighborId] && stations[leftNeighborId].name) || leftNeighborId) : null;
+        const rightName = rightNeighborId ? ((stations[rightNeighborId] && stations[rightNeighborId].name) || rightNeighborId) : null;
+        if (!checkRuleSideNeighbors(rule, leftName, rightName)) continue;
 
         // 折り返し区間内 [i+1 .. k-1] で R をちょうど1回通り、L を通らないこと
         let rIdx = -1;
@@ -2938,8 +2976,8 @@
       if (appearsLater) return;
       for (const rule of candidateRules) {
         if (rule.branchStationId !== followingStopL) continue;
-        if (rule.corridorStationSet.has(deptId) || rule.corridorStationSet.has(destId)) continue;
-        if (rule.corridorStationSet.has(originId)) continue;
+        if (!isRuleEndpointsAllowedForRoute(rule, deptId, destId)) continue;
+        if (rule.corridorStationSet.has(originId) && !(rule.allowedEndpointSet && rule.allowedEndpointSet.has(originId))) continue;
         targetSetToRelax.delete(rule.branchStationId);
         if (alsoDeleteFromSet) alsoDeleteFromSet.delete(rule.branchStationId);
         (rule.intermediateStationIds || []).forEach(stId => {
@@ -3057,7 +3095,7 @@
               const candidateRules = branchExemptionMeta.byTurnaroundId.get(origin) || [];
 
               for (const rule of candidateRules) {
-                if (rule.corridorStationSet.has(deptId) || rule.corridorStationSet.has(destId)) continue;
+                if (!isRuleEndpointsAllowedForRoute(rule, deptId, destId)) continue;
 
                 // Pattern 1: 累積経路末尾が outside -> L -> ... -> R (非新幹線)
                 let matchedPrevEntryIdx = -1;
@@ -3071,7 +3109,9 @@
                   }
                   if (matchedPrevEntryIdx >= 0) {
                     if (matchedPrevEntryIdx === 0) {
-                      matchedPrevEntryIdx = -1;
+                      if (!(rule.allowedEndpointSet && rule.allowedEndpointSet.has(deptId))) {
+                        matchedPrevEntryIdx = -1;
+                      }
                     } else {
                       const prevOutSt = combinedPrevSegs[matchedPrevEntryIdx - 1].from;
                       if (rule.corridorStationSet.has(prevOutSt)) {
@@ -4004,7 +4044,7 @@
         });
       }
 
-      // 2. 新在別線適用 (旅規第16条の2 第2項 15区間) & 3. 選択乗車可能区間 (旅規第157条第1項)
+      // 2. 新在別線適用 (旅規第16条の2 第2項 15区間) & 3. 選択乗車可能区間 (旅規第157条第1項・第16条の2第1項) & う回乗車 (旅規第158条)
       const allStationNames = new Set(allStationIds.map(id => stations[id]?.name || id));
       const hasNormStationName = (name) => {
         const n1 = String(name || '');
@@ -4012,8 +4052,16 @@
         const n3 = n1.replace(/ケ/g, 'ヶ');
         return allStationNames.has(n1) || allStationNames.has(n2) || allStationNames.has(n3);
       };
+      const frdForBadges = getFareRulesDataLocal();
+      const rule70NamesSet = (frdForBadges && frdForBadges.RULE_70_STATION_NAMES)
+        ? frdForBadges.RULE_70_STATION_NAMES
+        : new Set();
+      const isBothInRule70Zone = !!(rule70NamesSet.has(deptName) && rule70NamesSet.has(destName));
+
       const optionalRidingNames = [];
       const nonPara2OptionalNames = [];
+      const convOptionalRidingNames = [];
+      const detourRidingNames = [];
 
       SAME_LINE_PARALLEL_CORRIDORS.forEach(c => {
         const hasShinkansen = (corridorShinkansenMap.get(c.id) || 0) > 0;
@@ -4033,7 +4081,16 @@
         } else if ((hasShinkansen || hasConventional) && !(hasShinkansen && hasConventional)) {
           // 片側のみ通過（選択乗車可能区間: 当該区間の両端駅を両方通過している場合のみ対象）
           if (hasNormStationName(c.endpoints[0]) && hasNormStationName(c.endpoints[1])) {
-            if (c.isParagraph2) {
+            if (c.id === 'same-line::tohoku::tokyo-ueno' && isBothInRule70Zone) {
+              // 旅規第160条第2項: 第70条太線区間内相互発着時は東北新幹線(東京〜上野)う回不可
+              if (hasConventional) {
+                parallelRuleBadges.push({
+                  type: 'art160-2-no-shinkansen-detour',
+                  label: '東北新幹線う回不可（東京〜上野）',
+                  detail: '旅規第160条第2項により第70条太線区間内相互発着では東北新幹線（東京〜上野）へのう回乗車不可'
+                });
+              }
+            } else if (c.isParagraph2) {
               optionalRidingNames.push(corridorName);
             } else {
               nonPara2OptionalNames.push(corridorName);
@@ -4042,9 +4099,8 @@
         }
       });
 
-      // 旅規第157条第1項 在来線複線・別線選択乗車区間
-      const CONVENTIONAL_OPTIONAL_RIDING_CORRIDORS = [
-        { endpoints: ['横浜', '大船'], label: '横浜〜大船（東海道・根岸線）', lines: new Set(['tokaido', 'negishi-line', 'yokosuka-line']) },
+      // 旅規第158条 第69条特定区間の別経路う回乗車 (旧: 第157条誤分類の9区間)
+      const ARTICLE_158_DETOUR_CORRIDORS = [
         { endpoints: ['日暮里', '赤羽'], label: '日暮里〜赤羽（田端・尾久経由）', lines: new Set(['tohoku-main', 'keihin-tohoku']) },
         { endpoints: ['赤羽', '大宮'], label: '赤羽〜大宮（浦和・武蔵浦和経由）', lines: new Set(['tohoku-main', 'saikyo-line']) },
         { endpoints: ['品川', '鶴見'], label: '品川〜鶴見（川崎・武蔵小杉経由）', lines: new Set(['tokaido', 'yokosuka-line', 'keihin-tohoku']) },
@@ -4055,21 +4111,61 @@
         { endpoints: ['岩国', '櫛ヶ浜'], label: '岩国〜櫛ヶ浜（山陽・岩徳線）', lines: new Set(['sanyo-main', 'gantoku-line']) },
         { endpoints: ['大沼', '森'], label: '大沼〜森（大沼公園・渡島砂原経由）', lines: new Set(['hokkaido-hakodate', 'hokkaido-hakodate-sawara']) }
       ];
-      CONVENTIONAL_OPTIONAL_RIDING_CORRIDORS.forEach(corr => {
+      ARTICLE_158_DETOUR_CORRIDORS.forEach(corr => {
         if (hasNormStationName(corr.endpoints[0]) && hasNormStationName(corr.endpoints[1])) {
           if (fullSegments.some(seg => corr.lines.has(seg.lineId))) {
-            if (!optionalRidingNames.includes(corr.label)) {
-              optionalRidingNames.push(corr.label);
+            if (!detourRidingNames.includes(corr.label)) {
+              detourRidingNames.push(corr.label);
             }
           }
         }
       });
 
-      nonPara2OptionalNames.forEach(name => {
-        if (!optionalRidingNames.includes(name)) {
-          optionalRidingNames.push(name);
+      // 旅規第157条第1項 在来線複線・別線選択乗車区間
+      const CONVENTIONAL_OPTIONAL_RIDING_CORRIDORS = [
+        { endpoints: ['辰野', '塩尻'], label: '辰野〜塩尻（みどり湖・辰野経由）', lines: new Set(['chuo-main', 'chuo-tatsuno']) },
+        { endpoints: ['相生', '東岡山'], label: '相生〜東岡山（山陽・赤穂線）', lines: new Set(['sanyo-main', 'ako-line']) },
+        { endpoints: ['向井原', '伊予大洲'], label: '向井原〜伊予大洲（海回り・内子経由）', lines: new Set(['shikoku-yosan', 'shikoku-uchiko', 'shikoku-yosan-new']) },
+        { endpoints: ['居能', '小野田'], label: '居能〜小野田（宇部・小野田線）', lines: new Set(['onoda-line', 'sanyo-main', 'ube-line']) },
+        { endpoints: ['新山口', '宇部'], label: '新山口〜宇部（山陽・宇部線）', lines: new Set(['sanyo-main', 'ube-line']) },
+        { endpoints: ['喜々津', '浦上'], label: '喜々津〜浦上・長崎（現川・長与経由）', lines: new Set(['kyushu-nagasaki', 'kyushu-nagasaki-nagayo']) }
+      ];
+      CONVENTIONAL_OPTIONAL_RIDING_CORRIDORS.forEach(corr => {
+        if (hasNormStationName(corr.endpoints[0]) && hasNormStationName(corr.endpoints[1])) {
+          if (fullSegments.some(seg => corr.lines.has(seg.lineId))) {
+            if (!convOptionalRidingNames.includes(corr.label)) {
+              convOptionalRidingNames.push(corr.label);
+            }
+          }
         }
       });
+
+      // 旅規第157条第1項第23号: 名古屋〜岐阜・岐阜羽島（ただし {金山, 尾頭橋, 名古屋} ⇔ {岐阜, 岐阜羽島} 相互発着時は除外）
+      const nagoyaSide = new Set(['金山', '尾頭橋', '名古屋']);
+      const gifuSide = new Set(['岐阜', '岐阜羽島']);
+      const isMutualNagoyaGifuExcluded =
+        (nagoyaSide.has(deptName) && gifuSide.has(destName)) ||
+        (gifuSide.has(deptName) && nagoyaSide.has(destName));
+      if (!isMutualNagoyaGifuExcluded) {
+        const passedTokaidoGifu = hasNormStationName('名古屋') && hasNormStationName('岐阜') &&
+          fullSegments.some(seg => seg.lineId === 'tokai-tokaido');
+        const passedShinkGifuHashima = hasNormStationName('名古屋') && hasNormStationName('岐阜羽島') &&
+          fullSegments.some(seg => seg.lineId === 'shinkansen-tokaido');
+        if (passedTokaidoGifu || passedShinkGifuHashima) {
+          convOptionalRidingNames.push('名古屋〜岐阜・岐阜羽島');
+        }
+      }
+
+      if (convOptionalRidingNames.length > 0) {
+        const displayConvNames = convOptionalRidingNames.length > 3
+          ? `${convOptionalRidingNames.slice(0, 3).join('・')} 等`
+          : convOptionalRidingNames.join('・');
+        parallelRuleBadges.push({
+          type: 'optional-riding',
+          label: `選択乗車可（${displayConvNames}）`,
+          detail: '旅規第157条第1項により並行する新幹線・在来線または指定選択乗車経路のいずれかを選択乗車可能'
+        });
+      }
 
       if (optionalRidingNames.length > 0) {
         const displayNames = optionalRidingNames.length > 3
@@ -4079,6 +4175,28 @@
           type: 'optional-riding',
           label: `選択乗車可（${displayNames}）`,
           detail: '旅規第157条第1項により並行する新幹線・在来線または指定選択乗車経路のいずれかを選択乗車可能'
+        });
+      }
+
+      if (nonPara2OptionalNames.length > 0) {
+        const displaySameLineNames = nonPara2OptionalNames.length > 3
+          ? `${nonPara2OptionalNames.slice(0, 3).join('・')} 等`
+          : nonPara2OptionalNames.join('・');
+        parallelRuleBadges.push({
+          type: 'optional-riding',
+          label: `選択乗車可（${displaySameLineNames}）`,
+          detail: '旅規第16条の2第1項により新幹線・在来線を同一線路として利用可能'
+        });
+      }
+
+      if (detourRidingNames.length > 0) {
+        const displayDetourNames = detourRidingNames.length > 3
+          ? `${detourRidingNames.slice(0, 3).join('・')} 等`
+          : detourRidingNames.join('・');
+        parallelRuleBadges.push({
+          type: 'detour-riding',
+          label: `う回乗車可（${displayDetourNames}）`,
+          detail: '旅規第158条により第69条特定区間の別経路（かっこ内に○印のない側）をう回乗車可能'
         });
       }
     }

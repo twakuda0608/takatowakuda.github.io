@@ -7743,8 +7743,8 @@
 
     const deptMars = getStationMarsName(result.deptId || result.deptName);
     const destMars = getStationMarsName(result.destId || result.destName);
-    const deptPrint = formatStationText(fr.deptZoneApplied ? fr.displayDeptName : deptMars, fr.deptZoneApplied);
-    const destPrint = formatStationText(fr.destZoneApplied ? fr.displayDestName : destMars, fr.destZoneApplied);
+    const deptPrint = formatStationText((fr.deptZoneApplied || (fr.displayDeptName && fr.displayDeptName === '大阪・新大阪')) ? fr.displayDeptName : deptMars, fr.deptZoneApplied);
+    const destPrint = formatStationText((fr.destZoneApplied || (fr.displayDestName && fr.displayDestName === '大阪・新大阪')) ? fr.displayDestName : destMars, fr.destZoneApplied);
 
     const act = (result.actualKm !== undefined ? result.actualKm : result.totalKm);
     const effectiveKm = (result.totalKm !== undefined ? result.totalKm : act);
@@ -7988,8 +7988,8 @@
     const deptNameEl = document.getElementById('ticket-dept-name');
     const destNameEl = document.getElementById('ticket-dest-name');
 
-    const displayDept = fr.deptZoneApplied ? fr.displayDeptName : getStationMarsName(result.deptId || result.deptName);
-    const displayDest = fr.destZoneApplied ? fr.displayDestName : getStationMarsName(result.destId || result.destName);
+    const displayDept = (fr.deptZoneApplied || (fr.displayDeptName && fr.displayDeptName === '大阪・新大阪')) ? fr.displayDeptName : getStationMarsName(result.deptId || result.deptName);
+    const displayDest = (fr.destZoneApplied || (fr.displayDestName && fr.displayDestName === '大阪・新大阪')) ? fr.displayDestName : getStationMarsName(result.destId || result.destName);
 
     if (deptNameEl) deptNameEl.innerHTML = formatStationHtml(displayDept, fr.deptZoneApplied);
     if (destNameEl) destNameEl.innerHTML = formatStationHtml(displayDest, fr.destZoneApplied);
@@ -8411,8 +8411,8 @@
     }
 
     // 4. 発着駅名行 (3カラム構造: 発駅スロット x=168, 中央ブロック矢印 x=320, 着駅スロット x=472)
-    const displayDept = fr.deptZoneApplied ? fr.displayDeptName : getStationMarsName(result.deptId || result.deptName);
-    const displayDest = fr.destZoneApplied ? fr.displayDestName : getStationMarsName(result.destId || result.destName);
+    const displayDept = (fr.deptZoneApplied || (fr.displayDeptName && fr.displayDeptName === '大阪・新大阪')) ? fr.displayDeptName : getStationMarsName(result.deptId || result.deptName);
+    const displayDest = (fr.destZoneApplied || (fr.displayDestName && fr.displayDestName === '大阪・新大阪')) ? fr.displayDestName : getStationMarsName(result.destId || result.destName);
 
     function drawRoundedRectPath(c, x, y, w, h, r) {
       c.beginPath();
