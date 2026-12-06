@@ -112,14 +112,14 @@
         "isOneWayTrip": true,
         "totalKm": 136.8,
         "fareKm": 136.8,
-        "adultFare": 2860,
-        "childFare": 1430,
+        "adultFare": 3080,
+        "childFare": 1540,
         "validityDays": 2,
         "stopoverAllowed": true,
         "primaryCompany": "hokkaido",
         "marsString": "函館線"
       },
-      "note": "JR北海道 幹線単独運賃（札幌〜旭川 136.8km -> 121-140km帯 2860円）"
+      "note": "JR北海道 幹線単独運賃（2025年4月改定：札幌〜旭川 136.8km -> 121-140km帯 3080円）"
     },
     {
       "id": "active-shikoku-solo",
@@ -131,14 +131,14 @@
         "isOneWayTrip": true,
         "totalKm": 194.4,
         "fareKm": 194.4,
-        "adultFare": 3570,
-        "childFare": 1780,
+        "adultFare": 3960,
+        "childFare": 1980,
         "validityDays": 2,
         "stopoverAllowed": true,
         "primaryCompany": "shikoku",
         "marsString": "予讃"
       },
-      "note": "JR四国 幹線単独運賃（高松〜松山 194.4km -> 181-200km帯 3570円）"
+      "note": "JR四国 幹線単独運賃（2023年5月改定：高松〜松山 194.4km -> 181-200km帯 3960円）"
     },
     {
       "id": "active-kyushu-solo",
@@ -150,14 +150,14 @@
         "isOneWayTrip": true,
         "totalKm": 118.4,
         "fareKm": 118.4,
-        "adultFare": 2170,
-        "childFare": 1080,
+        "adultFare": 2420,
+        "childFare": 1210,
         "validityDays": 2,
         "stopoverAllowed": true,
         "primaryCompany": "kyushu",
         "marsString": "新幹線"
       },
-      "note": "JR九州 幹線単独運賃（博多〜熊本 118.4km -> 101-120km帯 2170円）"
+      "note": "JR九州 幹線単独運賃（2025年4月改定：博多〜熊本 118.4km -> 101-120km帯 2420円）"
     },
     {
       "id": "active-inter-east-central",
@@ -252,13 +252,9 @@
         "shinkansenSegments": [{ "from": "小倉（福岡県）", "to": "博多" }]
       },
       "expected": {
-        "isOneWayTrip": true,
-        "actualKm": 122.3,
-        "totalKm": 120.5,
-        "hasBranchShortening": true,
-        "badgeLabelsIncludes": ["完全別線適用（新下関〜博多）"]
+        "success": false
       },
-      "note": "山陽新幹線 新下関〜博多完全別線化（小倉〜博多新幹線＋後藤寺・日田彦山・日豊線一周、P1-Bで吉塚〜博多基準規程43条の2の1.8km控除反映 122.3→120.5km）"
+      "note": "公式規則（第16条の3・第68条第4項第3号）：新下関〜博多間の完全別線許可を撤廃したため、小倉〜博多新幹線と小倉着在来線(吉塚〜博多・西小倉〜小倉)を伴う一周片道乗車券は不成立"
     },
     {
       "id": "active-para2-valid-dest",
@@ -417,7 +413,7 @@
         "totalKm": 198.5,
         "actualKm": 200.1,
         "fareKm": 198.5,
-        "adultFare": 3520,
+        "adultFare": 4180,
         "marsString": "鹿児島線・日豊"
       },
       "note": "旅規第160条の6 特定列車折り返し特例（西小倉〜小倉 0.8km往復除外で一筆書き成立・198.5km）"
@@ -580,13 +576,14 @@
         "isOneWayTrip": true,
         "totalKm": 42.8,
         "fareKm": 42.8,
-        "adultFare": 570,
+        "adultFare": 580,
+        "barrierFreeFee": 10,
         "appliedSpecialFare": { "name": "大阪〜京都", "fare": 570 },
         "appliedRuleIdsIncludes": ["D-04"],
         "isSuburbanOnly": true,
         "marsString": "東海道"
       },
-      "note": "P2：JR西日本 特定区間運賃（京都〜大阪 42.8km -> 570円）"
+      "note": "公式規則（第79条＋第140条第1項第1号）：JR西日本 特定区間本体570円＋鉄道駅バリアフリー料金10円＝580円"
     },
     {
       "id": "active-mars-chuo-east-merge",
@@ -667,9 +664,9 @@
         "throughFare": 6380,
         "hasCheaperSplit": true,
         "cheapestSplitFare": 6230,
-        "splitCount": 3
+        "splitCount": 2
       },
-      "note": "分割購入DP（東京〜名古屋 3分割で6380円 -> 6230円）"
+      "note": "分割購入DP（2-8第86条第2号新横浜中心駅準拠により新横浜〜名古屋337.2km=5720円が確定し、新横浜2分割で510+5720=6230円）"
     },
     {
       "id": "active-art70-art69-no-double-deduction",
@@ -1085,9 +1082,10 @@
       "input": { "dept": "松本", "dest": "長野", "useShinkansen": false },
       "expected": {
         "isOneWayTrip": true,
-        "isSuburbanOnly": false
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "東京近郊区間"
       },
-      "note": "P1-A：shinonoi-lineを塩尻〜松本に限定したことで松本〜長野は東京近郊区間外となる"
+      "note": "公式規則（第156条第2号イ）：東京近郊区間に篠ノ井線（塩尻〜篠ノ井）および信越本線（篠ノ井〜長野）を含むため松本〜長野は東京近郊区間内"
     },
     {
       "id": "p1a-suburban-tokyo-shiojiri-matsumoto-inside",
@@ -1242,9 +1240,10 @@
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
         "fareKm": 9.6,
-        "adultFare": 190
+        "adultFare": 210,
+        "barrierFreeFee": 0
       },
-      "note": "P1-A：JR西日本電車特定区間内の地方交通線単独(桜井線9.6km)でも1.1倍せずC表(190円)を適用"
+      "note": "公式規則（第78条第2項）：桜井線は電車特定区間外のため地方交通線10km以下（JR西210円・BF対象外）"
     },
     {
       "id": "p1a-west-densha-wakayama-oji-takada",
@@ -1255,10 +1254,11 @@
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
-        "fareKm": 11.5,
-        "adultFare": 230
+        "fareKm": 13,
+        "adultFare": 240,
+        "barrierFreeFee": 0
       },
-      "note": "P1-A：JR西日本電車特定区間内の和歌山線(王寺〜高田11.5km)でも1.1倍せずC表11-15km帯(230円)を適用"
+      "note": "公式規則（第78条第2項）：和歌山線は電車特定区間外のため地方交通線換算（11.5*1.1=12.7->13km・240円・BF対象外）"
     },
     {
       "id": "p1a-west-densha-oji-sakurai",
@@ -1269,10 +1269,11 @@
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
-        "fareKm": 21.2,
-        "adultFare": 410
+        "fareKm": 24,
+        "adultFare": 420,
+        "barrierFreeFee": 0
       },
-      "note": "P1-A：JR西日本電車特定区間内の和歌山線11.5km＋桜井線9.7km=21.2kmで1.1倍せずC表21-25km帯(410円)を適用"
+      "note": "公式規則（第78条第2項）：和歌山線+桜井線は電車特定区間外のため地方交通線換算（21.2*1.1=23.3->24km・420円・BF対象外）"
     },
     {
       "id": "p1a-art69-osaka-tennoji-suburban",
@@ -1534,8 +1535,7 @@
       },
       "expected": {
         "isOneWayTrip": true,
-        "isSuburbanOnly": true,
-        "suburbanAreaName": "仙台近郊区間",
+        "isSuburbanOnly": false,
         "stopoverAllowed": false,
         "validityDays": 1,
         "trunkKm": 87.1,
@@ -1543,7 +1543,7 @@
         "fareKm": 87.1,
         "marsString": "奥羽"
       },
-      "note": "P1-B：山形新幹線 福島〜山形は在来線(奥羽本線)扱いのため仙台近郊区間完結＆マルス「奥羽」"
+      "note": "公式規則（第156条第2号ホ）：奥羽本線（福島〜新庄）は特別急行列車（山形新幹線）乗車時は仙台近郊区間から除外"
     },
     {
       "id": "p1b-a08-sendai-yamagata-via-fukushima-shortest",
@@ -1559,13 +1559,14 @@
       },
       "expected": {
         "isOneWayTrip": true,
-        "isSuburbanOnly": true,
-        "suburbanAreaName": "仙台近郊区間",
+        "isSuburbanOnly": false,
         "actualKm": 166.1,
-        "fareKm": 69,
-        "adultFare": 1230
+        "fareKm": 166.1,
+        "adultFare": 3190,
+        "stopoverAllowed": true,
+        "validityDays": 2
       },
-      "note": "P1-B：仙台→福島(東北本線)→山形(山形新幹線)も仙台近郊区間完結となり仙山線最短62.8km(地方換算69km・1230円)へ置換"
+      "note": "公式規則（第156条第2号ホ）：山形新幹線乗車時は仙台近郊区間外となり仙山線最短置換なし（実経路166.1km・3190円・途中下車可）"
     },
     {
       "id": "p1b-a08-tokyo-yamagata-mars",
@@ -1799,11 +1800,12 @@
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 30.3,
-        "adultFare": 470,
+        "adultFare": 480,
+        "barrierFreeFee": 10,
         "appliedSpecialFare": { "name": "名古屋〜岐阜", "fare": 470 },
         "appliedRuleIdsIncludes": ["D-04"]
       },
-      "note": "P2：JR東海 旅規第79条特定区間（名古屋〜岐阜 470円）"
+      "note": "公式規則（第79条＋第140条第1項第2号）：JR東海 特定区間本体470円＋鉄道駅バリアフリー料金10円＝480円"
     },
     {
       "id": "p2-d04-west-osaka-sannomiya",
@@ -1814,11 +1816,12 @@
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 30.6,
-        "adultFare": 410,
+        "adultFare": 420,
+        "barrierFreeFee": 10,
         "appliedSpecialFare": { "name": "大阪〜三ノ宮", "fare": 410 },
         "appliedRuleIdsIncludes": ["D-04"]
       },
-      "note": "P2：JR西日本 京阪神特定区間（大阪〜三ノ宮 410円）"
+      "note": "公式規則（第79条＋第140条第1項第1号）：JR西日本 京阪神特定区間本体410円＋鉄道駅バリアフリー料金10円＝420円"
     },
     {
       "id": "p2-d04-west-densha-fallback-nishinomiya",
@@ -1829,9 +1832,10 @@
       "expected": {
         "isOneWayTrip": true,
         "adultFare": 960,
+        "barrierFreeFee": 10,
         "appliedSpecialFare": null
       },
-      "note": "P2：特定区間以外の京阪神電車特定区間内（京都〜西宮）は従来通りC表960円"
+      "note": "公式規則（第78条＋第140条）：京都〜西宮 51-60km 電車特定区間950円＋BF10円＝960円"
     },
     {
       "id": "p2-d04-kyushu-hakata-kokura-no-special",
@@ -1842,10 +1846,10 @@
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 67.2,
-        "adultFare": 1310,
+        "adultFare": 1510,
         "appliedSpecialFare": null
       },
-      "note": "P2：JR九州 博多〜小倉在来線は特定区間運賃対象外（通常JR九州幹線1310円）"
+      "note": "公式規則（2025年4月改定）：JR九州 博多〜小倉在来線は特定区間運賃対象外（JR九州幹線61-70km 1510円）"
     },
     {
       "id": "p2-d03-local-under-10km-intercompany-oito",
@@ -1973,15 +1977,15 @@
       "command": "split",
       "input": { "dept": "京都", "dest": "三ノ宮", "useShinkansen": false },
       "expected": {
-        "throughFare": 1100,
+        "throughFare": 1110,
         "hasCheaperSplit": true,
-        "cheapestSplitFare": 980,
+        "cheapestSplitFare": 1000,
         "splitCount": 2,
         "splitStationNames": ["大阪"],
-        "ticketFares": [570, 410],
+        "ticketFares": [580, 420],
         "ticketMarsRouteCounts": [1, 1]
       },
-      "note": "P3：特定区間運賃をDP概算へ組み込み、京都〜三ノ宮(1100円)を大阪分割(570+410=980円)で最適化"
+      "note": "公式規則（第79条＋第140条）：京都〜三ノ宮(1100+10=1110円)を大阪分割(580+420=1000円)で最適化"
     },
     {
       "id": "p3-f01-split-special-fare-kyoto-kobe",
@@ -1990,14 +1994,14 @@
       "command": "split",
       "input": { "dept": "京都", "dest": "神戸", "useShinkansen": false },
       "expected": {
-        "throughFare": 1100,
+        "throughFare": 1110,
         "hasCheaperSplit": true,
-        "cheapestSplitFare": 1020,
+        "cheapestSplitFare": 1040,
         "splitCount": 2,
         "splitStationNames": ["大阪"],
-        "ticketFares": [570, 450]
+        "ticketFares": [580, 460]
       },
-      "note": "P3：京都〜神戸(1100円)を大阪分割(570+450=1020円)で最適化"
+      "note": "公式規則（第79条＋第140条）：京都〜神戸(1100+10=1110円)を大阪分割(580+460=1040円)で最適化"
     },
     {
       "id": "p3-f01-split-chiba-kofu-mars-sync",
@@ -2093,6 +2097,401 @@
         "anyPlanHasTagIncludes": "大都市近郊区間脱出"
       },
       "note": "着側特定都区市内ゾーン(東京都区内)内の東京で前途放棄する延長購入プラン(いわき→水戸→東京→品川)がpreferStopover時にstopoverTier=2評価されること"
+    },
+    {
+      "id": "p2-2026-sanyo-direct-cutoff-shinshimonoseki-kokura-moji",
+      "ruleId": "A-04",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "新下関",
+        "via": ["小倉（福岡県）"],
+        "dest": "門司",
+        "useShinkansen": true,
+        "searchMode": "oneway",
+        "shinkansenSegments": [{ "from": "新下関", "to": "小倉（福岡県）" }]
+      },
+      "expected": { "success": false },
+      "note": "2-1正常/打切り：新下関〜小倉を山陽新幹線・小倉〜門司を鹿児島本線で小倉直接乗継すると第16条の3・第68条第4項第3号により片道乗車券不成立"
+    },
+    {
+      "id": "p2-2026-sanyo-direct-cutoff-kokura-hakata-kagoshima",
+      "ruleId": "A-04",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "小倉（福岡県）",
+        "via": ["博多"],
+        "dest": "折尾",
+        "useShinkansen": true,
+        "searchMode": "oneway",
+        "shinkansenSegments": [{ "from": "小倉（福岡県）", "to": "博多" }]
+      },
+      "expected": { "success": false },
+      "note": "2-1打切り：小倉〜博多を山陽新幹線・博多〜折尾を鹿児島本線で博多直接乗継すると不成立"
+    },
+    {
+      "id": "p2-2026-sanyo-half-switch-ok",
+      "ruleId": "A-04",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "新下関",
+        "dest": "博多",
+        "useShinkansen": true,
+        "searchMode": "oneway",
+        "shinkansenSegments": [{ "from": "新下関", "to": "小倉（福岡県）" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "badgeLabelsExcludes": ["完全別線適用（新下関〜博多）"]
+      },
+      "note": "2-1境界：新下関〜小倉(新幹線)＋小倉〜博多(鹿児島本線)は小倉で前半・後半が分離するため一筆書き成立"
+    },
+    {
+      "id": "p2-2026-suburban-tokyo-shinonoi-nagano",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "長野", "dest": "新宿", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "isSuburbanOnly": true, "suburbanAreaName": "東京近郊区間" },
+      "note": "2-2東京：信越本線篠ノ井〜長野を含め東京近郊区間完結"
+    },
+    {
+      "id": "p2-2026-suburban-osaka-kisei-excluded",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "和歌山", "dest": "和歌山市", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "isSuburbanOnly": false },
+      "note": "2-2大阪：紀勢本線(和歌山〜和歌山市)は大阪近郊区間から除外"
+    },
+    {
+      "id": "p2-2026-suburban-osaka-bantan-excluded",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "姫路", "dest": "寺前", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "isSuburbanOnly": false },
+      "note": "2-2大阪：播但線(姫路〜寺前)は大阪近郊区間から除外"
+    },
+    {
+      "id": "p2-2026-suburban-fukuoka-sanyo-excluded",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "下関", "dest": "博多", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "isSuburbanOnly": false },
+      "note": "2-2福岡：山陽本線(下関〜門司)は福岡近郊区間から除外"
+    },
+    {
+      "id": "p2-2026-suburban-fukuoka-hitahikosan-soeda",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "博多", "dest": "添田", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "isSuburbanOnly": true, "suburbanAreaName": "福岡近郊区間" },
+      "note": "2-2福岡：日田彦山線 城野〜添田は福岡近郊区間内"
+    },
+    {
+      "id": "p2-2026-suburban-fukuoka-hakataminami-inside",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "博多南", "dest": "小倉（福岡県）", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "isSuburbanOnly": true, "suburbanAreaName": "福岡近郊区間" },
+      "note": "2-2福岡：博多南線は福岡近郊区間内"
+    },
+    {
+      "id": "p2-2026-suburban-niigata-ojiya-murakami",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "小千谷", "dest": "村上（新潟県）", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "isSuburbanOnly": true, "suburbanAreaName": "新潟近郊区間" },
+      "note": "2-2新潟：上越線小千谷〜宮内・羽越本線新津〜村上は新潟近郊区間内"
+    },
+    {
+      "id": "p2-2026-suburban-niigata-beyond-ojiya-outside",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "越後川口", "dest": "宮内", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "isSuburbanOnly": false },
+      "note": "2-2新潟境界：越後川口は小千谷以南のため新潟近郊区間外"
+    },
+    {
+      "id": "p2-2026-suburban-sendai-ou-conv-inside",
+      "ruleId": "B-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "福島（福島県）", "dest": "新庄", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "isSuburbanOnly": true, "suburbanAreaName": "仙台近郊区間" },
+      "note": "2-2仙台：奥羽本線(福島〜新庄)在来線は仙台近郊区間内"
+    },
+    {
+      "id": "p2-2026-addon-chitose-airport",
+      "ruleId": "D-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "南千歳", "dest": "新千歳空港", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 230, "childFare": 110, "addonFare": 20 },
+      "note": "2-3加算運賃：南千歳〜新千歳空港 2.6km(幹線210円+加算20円=230円、小児110円)"
+    },
+    {
+      "id": "p2-2026-addon-hineno-rinku",
+      "ruleId": "D-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "日根野", "dest": "りんくうタウン", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 340, "childFare": 170, "addonFare": 160, "barrierFreeFee": 10 },
+      "note": "2-3加算運賃：日根野〜りんくうタウン 4.2km(電特170円+BF10円+加算160円=340円)"
+    },
+    {
+      "id": "p2-2026-addon-rinku-kanku",
+      "ruleId": "D-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "りんくうタウン", "dest": "関西空港", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 370, "childFare": 180, "addonFare": 170, "barrierFreeFee": 10 },
+      "note": "2-3加算運賃：りんくうタウン〜関西空港 6.9km(電特190円+BF10円+加算170円=370円)"
+    },
+    {
+      "id": "p2-2026-addon-shinosaka-kanku-no-double",
+      "ruleId": "D-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "新大阪", "dest": "関西空港", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 1340, "childFare": 670, "addonFare": 220, "barrierFreeFee": 10 },
+      "note": "2-3加算運賃：新大阪〜関西空港 60.5km(電特1110円+BF10円+関空加算220円重複なし=1340円)"
+    },
+    {
+      "id": "p2-2026-addon-seto-ohashi-okayama-takamatsu",
+      "ruleId": "D-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "岡山", "dest": "高松（香川県）", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 1600, "addonFare": 110 },
+      "note": "2-3加算運賃：岡山〜高松(本州四国跨線1340円+四国加算150円+児島〜宇多津110円=1600円)"
+    },
+    {
+      "id": "p2-2026-addon-miyazaki-airport",
+      "ruleId": "D-05",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "田吉", "dest": "宮崎空港", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 330, "childFare": 160, "addonFare": 130 },
+      "note": "2-3加算運賃：田吉〜宮崎空港 1.4km(擬制2km/九州幹線3km帯200円+加算130円=330円)"
+    },
+    {
+      "id": "p2-2026-west-osaka-loop-unified",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "大阪", "dest": "天王寺", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 240, "barrierFreeFee": 10 },
+      "note": "2-5大阪環状線統合：大阪〜天王寺(環状外回り最短10.7km -> 電特11-15km 230円+BF10円=240円)"
+    },
+    {
+      "id": "p2-2026-west-densha-over100km-yasu-aboshi",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "野洲", "dest": "網干", "useShinkansen": false, "fareType": "student" },
+      "expected": { "isOneWayTrip": true, "adultFare": 2870, "studentFare": 2290, "barrierFreeFee": 10 },
+      "note": "2-4/2-5：野洲〜網干172.6km(100km超も第78条賃率15.50円計算2860円+BF10円=2870円、学割2290円)"
+    },
+    {
+      "id": "p2-2026-west-kosei-beyond-katata-no-densha",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "山科", "dest": "近江舞子", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "barrierFreeFee": 0 },
+      "note": "2-5境界：湖西線は山科〜堅田までが電車特定区間のため近江舞子発着はBF対象外"
+    },
+    {
+      "id": "p2-2026-west-art80-kyoto-shinkobe",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "京都",
+        "via": ["新大阪"],
+        "dest": "新神戸",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "新大阪", "to": "新神戸" }]
+      },
+      "expected": { "isOneWayTrip": true, "adultFare": 1110, "barrierFreeFee": 10 },
+      "note": "2-5第80条第1項：京都〜新神戸は京都〜神戸の第79条特定額1100円+BF10円=1110円"
+    },
+    {
+      "id": "p2-2026-west-art80-p2-takatsuki-shinkobe",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "高槻",
+        "via": ["新大阪"],
+        "dest": "新神戸",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "新大阪", "to": "新神戸" }]
+      },
+      "expected": { "isOneWayTrip": true, "adultFare": 830, "barrierFreeFee": 10 },
+      "note": "2-5第80条第2項：高槻〜新神戸は高槻〜神戸の第79条特定額820円+BF10円=830円"
+    },
+    {
+      "id": "p2-2026-west-art80-p2-ibaraki-shinkobe",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "茨木",
+        "via": ["新大阪"],
+        "dest": "新神戸",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "新大阪", "to": "新神戸" }]
+      },
+      "expected": { "isOneWayTrip": true, "adultFare": 730, "barrierFreeFee": 10 },
+      "note": "2-5第80条第2項：茨木〜新神戸は茨木〜神戸の第79条特定額720円+BF10円=730円"
+    },
+    {
+      "id": "p2-2026-west-art80-p2-nagaokakyo-shinkobe",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "長岡京",
+        "via": ["新大阪"],
+        "dest": "新神戸",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "新大阪", "to": "新神戸" }]
+      },
+      "expected": { "isOneWayTrip": true, "adultFare": 1110, "barrierFreeFee": 10 },
+      "note": "2-5第80条第2項：長岡京〜新神戸は長岡京〜神戸の第79条特定額1100円+BF10円=1110円"
+    },
+    {
+      "id": "p2-2026-tokaido-shinkansen-tokyo-shinagawa",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "品川", "dest": "東京", "useShinkansen": true, "shinkansenSegments": [{ "from": "品川", "to": "東京" }] },
+      "expected": { "isOneWayTrip": true, "adultFare": 180, "childFare": 90, "barrierFreeFee": 10 },
+      "note": "2-6/2-4：東海道新幹線東京〜品川は第79条の2特定運賃170円+JR東海BF10円=180円（小児90円）"
+    },
+    {
+      "id": "p2-2026-central-bf-anti-inversion-nagoya-toyohashi",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "名古屋", "dest": "豊橋", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 1340 },
+      "note": "2-4第79条第2項：名古屋〜豊橋(72.4km: 1340+BF10=1350円)は区間外二川(79.3km: 1340円)との逆転防止により1340円"
+    },
+    {
+      "id": "p2-2026-east-no-bf",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "横浜", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "barrierFreeFee": 0 },
+      "note": "2-4境界：JR東日本は2026年3月改定でバリアフリー料金廃止のため0円"
+    },
+    {
+      "id": "p2-2026-hokkaido-long-rate-hakodate-abashiri",
+      "ruleId": "D-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "函館", "dest": "網走", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 11440 },
+      "note": "2-7JR北海道：函館〜網走(幹線423.2+地方234.0*1.1=680.6->681km帯・公式長距離賃率11440円)"
+    },
+    {
+      "id": "p2-2026-shikoku-local-tokushima-chuden",
+      "ruleId": "D-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "徳島", "dest": "中田（徳島県）", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 330 },
+      "note": "2-7JR四国第84条の4第2号：徳島〜中田9.2km(擬制10.1->11km帯330円)"
+    },
+    {
+      "id": "p2-2026-kyushu-art84-5-210",
+      "ruleId": "D-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "肥後長浜", "dest": "網田", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 210 },
+      "note": "2-7JR九州第84条の5第2号イ：肥後長浜〜網田3.0km(擬制3.3->4km・営業3kmは特例210円)"
+    },
+    {
+      "id": "p2-2026-kyushu-art84-5-320",
+      "ruleId": "D-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "鹿児島中央", "dest": "慈眼寺", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 320 },
+      "note": "2-7JR九州第84条の5第2号ロ：鹿児島中央〜慈眼寺9.2km(擬制10.1->11km・営業10kmは特例320円)"
+    },
+    {
+      "id": "p2-2026-kyushu-art77-10-p2-haiki-sonogi",
+      "ruleId": "D-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "早岐", "dest": "彼杵", "useShinkansen": false },
+      "expected": { "isOneWayTrip": true, "adultFare": 470 },
+      "note": "2-7JR九州第77条の10第2項：早岐〜彼杵19.6km(擬制21.6->22kmは特定額470円)"
+    },
+    {
+      "id": "p2-2026-kobe-dojo-excluded",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "道場", "useShinkansen": true },
+      "expected": { "isOneWayTrip": true, "destZoneApplied": false, "displayDestName": "道場" },
+      "note": "2-8神戸市内：道場は神戸市内ゾーン対象外のため単駅表示"
+    },
+    {
+      "id": "p2-2026-yokohama-shinyokohama-center",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "名古屋",
+        "dest": "桜木町",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "名古屋", "to": "新横浜" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "destZoneApplied": true,
+        "displayDestName": "横浜市内",
+        "fareKm": 337.2,
+        "adultFare": 5720
+      },
+      "note": "2-8横浜市内第86条第2号：新横浜で東海道新幹線と連絡する場合は中心駅を新横浜(337.2km・5720円)として計算"
+    },
+    {
+      "id": "p2-2026-zone-explicit-shinkansen-ueno-single",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "長野",
+        "via": ["塩尻"],
+        "dest": "上野",
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "東京", "to": "上野" }]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 299.1,
+        "fareKm": 299.1,
+        "adultFare": 5390,
+        "destZoneApplied": false,
+        "displayDestName": "上野"
+      },
+      "note": "2-8第86条単駅特例：明示新幹線区間(東京〜上野)が着側ゾーン内完結で非中心駅を結ぶため単駅発着"
     }
   ]
 }

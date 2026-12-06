@@ -624,22 +624,14 @@
     return adj;
   }
 
-  // 2026年3月14日改定: 東海道新幹線（東京〜熱海間）および山陽新幹線（新下関〜博多間）は並行在来線と完全別線
+  // 2026年3月14日改定: 東海道新幹線（東京〜熱海間）は並行在来線と完全別線
   const TOKAIDO_SHINKANSEN_SEPARATE_STATIONS = new Set(['tokyo', 'shinagawa', 'shin-yokohama', 'odawara', 'atami']);
-  const SANYO_SHINKANSEN_SEPARATE_STATIONS = new Set(['shin-shimonoseki', 'kokura', 'hakata']);
   const TOKAIDO_CONV_SEPARATE_NAMES = new Set([
     '東京', '有楽町', '新橋', '浜松町', '田町', '高輪ゲートウェイ', '品川',
     '大井町', '大森', '蒲田', '川崎', '鶴見', '新子安', '東神奈川', '横浜',
     '保土ケ谷', '東戸塚', '戸塚', '大船', '藤沢', '辻堂', '茅ケ崎', '平塚',
     '大磯', '二宮', '国府津', '鴨宮', '小田原', '早川', '根府川', '真鶴', '湯河原', '熱海',
     '西大井', '武蔵小杉', '新川崎'
-  ]);
-  const SANYO_CONV_SEPARATE_NAMES = new Set([
-    '新下関', '幡生', '下関', '門司港', '小森江', '門司', '小倉', '西小倉',
-    '九州工大前', '戸畑', '枝光', 'スペースワールド', '八幡', '黒崎', '陣原', '折尾',
-    '水巻', '遠賀川', '海老津', '教育大前', '赤間', '東郷', '東福間', '福間',
-    '千鳥', '古賀', 'ししぶ', '新宮中央', '福工大前', '九産大前', '香椎', '千早',
-    '箱崎', '吉塚', '博多'
   ]);
 
   function isSeparateShinkansen(seg) {
@@ -649,11 +641,6 @@
     if (seg.lineId === 'shinkansen-tokaido' &&
       TOKAIDO_SHINKANSEN_SEPARATE_STATIONS.has(f) &&
       TOKAIDO_SHINKANSEN_SEPARATE_STATIONS.has(t)) {
-      return true;
-    }
-    if (seg.lineId === 'shinkansen-sanyo' &&
-      SANYO_SHINKANSEN_SEPARATE_STATIONS.has(f) &&
-      SANYO_SHINKANSEN_SEPARATE_STATIONS.has(t)) {
       return true;
     }
     return false;
@@ -667,11 +654,6 @@
       TOKAIDO_SHINKANSEN_SEPARATE_STATIONS.has(f) &&
       TOKAIDO_SHINKANSEN_SEPARATE_STATIONS.has(t)) {
       return 'tokaido-shinkansen';
-    }
-    if (seg.lineId === 'shinkansen-sanyo' &&
-      SANYO_SHINKANSEN_SEPARATE_STATIONS.has(f) &&
-      SANYO_SHINKANSEN_SEPARATE_STATIONS.has(t)) {
-      return 'sanyo-shinkansen-west';
     }
     return null;
   }
@@ -1761,7 +1743,7 @@
       { id: 'same-line::tokaido::maibara-kyoto', endpoints: ['米原', '京都'], isParagraph2: false, sLine: 'shinkansen-tokaido', sSts: ['米原', '京都'], cLines: ['tokaido-west'], cSts: getStationNames('tokaido-west', '米原', '京都') },
       { id: 'same-line::tokaido::kyoto-shinosaka', endpoints: ['京都', '新大阪'], isParagraph2: false, sLine: 'shinkansen-tokaido', sSts: ['京都', '新大阪'], cLines: ['tokaido-west'], cSts: getStationNames('tokaido-west', '京都', '新大阪') },
 
-      // 2. 山陽新幹線 (新大阪〜新下関: 旅規第16条の2 第1項・第2項 / ※新下関〜博多は完全別線のため含めない)
+      // 2. 山陽新幹線 (新大阪〜博多: 新大阪〜新下関は旅規第16条の2、新下関〜小倉・小倉〜博多は第16条の3・第68条第4項第3号により各区間内の直接乗継・同一線重複を禁止)
       { id: 'same-line::sanyo::shinosaka-nishiakashi', endpoints: ['新大阪', '西明石'], isParagraph2: true, sLine: 'shinkansen-sanyo', sSts: ['新大阪', '新神戸', '西明石'], cLines: ['tokaido-west', 'sanyo-main'], cSts: [...getStationNames('tokaido-west', '新大阪', '神戸'), ...getStationNames('sanyo-main', '神戸', '西明石')] },
       { id: 'same-line::sanyo::nishiakashi-himeji', endpoints: ['西明石', '姫路'], isParagraph2: false, sLine: 'shinkansen-sanyo', sSts: ['西明石', '姫路'], cLines: ['sanyo-main'], cSts: getStationNames('sanyo-main', '西明石', '姫路') },
       { id: 'same-line::sanyo::himeji-aioi', endpoints: ['姫路', '相生'], isParagraph2: false, sLine: 'shinkansen-sanyo', sSts: ['姫路', '相生'], cLines: ['sanyo-main'], cSts: getStationNames('sanyo-main', '姫路', '相生') },
@@ -1774,6 +1756,8 @@
       { id: 'same-line::sanyo::tokuyama-shinyamaguchi', endpoints: ['徳山', '新山口'], isParagraph2: false, sLine: 'shinkansen-sanyo', sSts: ['徳山', '新山口'], cLines: ['sanyo-main'], cSts: getStationNames('sanyo-main', '徳山', '新山口') },
       { id: 'same-line::sanyo::shinyamaguchi-asa', endpoints: ['新山口', '厚狭'], isParagraph2: false, sLine: 'shinkansen-sanyo', sSts: ['新山口', '厚狭'], cLines: ['sanyo-main'], cSts: getStationNames('sanyo-main', '新山口', '厚狭') },
       { id: 'same-line::sanyo::asa-shinshimonoseki', endpoints: ['厚狭', '新下関'], isParagraph2: false, sLine: 'shinkansen-sanyo', sSts: ['厚狭', '新下関'], cLines: ['sanyo-main'], cSts: getStationNames('sanyo-main', '厚狭', '新下関') },
+      { id: 'same-line::sanyo::shinshimonoseki-kokura', endpoints: ['新下関', '小倉'], isParagraph2: false, sLine: 'shinkansen-sanyo', sSts: ['新下関', '小倉'], cLines: ['sanyo-main', 'kyushu-sanyo', 'kyushu-kagoshima'], cSts: ['新下関', '幡生', '下関', '門司', '小倉'] },
+      { id: 'same-line::sanyo::kokura-hakata', endpoints: ['小倉', '博多'], isParagraph2: false, sLine: 'shinkansen-sanyo', sSts: ['小倉', '博多'], cLines: ['kyushu-kagoshima'], cSts: getStationNames('kyushu-kagoshima', '小倉', '博多') },
 
       // 3. 東北新幹線 (東京〜盛岡)
       {
@@ -4004,7 +3988,7 @@
     // 適用特例バッジ (parallelRuleBadges) の生成
     const parallelRuleBadges = [];
     if (!hasDuplicate) {
-      // 1. 完全別線区間 (東京〜熱海、新下関〜博多)
+      // 1. 完全別線区間 (東京〜熱海)
       const hasTokaidoShinkansenSep = fullSegments.some(s => getSeparateShinkansenTrackType(s) === 'tokaido-shinkansen');
       const hasTokaidoConvSep = fullSegments.some(s => {
         if (s.lineId !== 'tokaido') return false;
@@ -4016,21 +4000,6 @@
         parallelRuleBadges.push({
           type: 'full-separate',
           label: '完全別線適用（東京〜熱海）',
-          detail: '運賃水準差により新幹線と在来線が完全別線扱い（選択乗車不可）'
-        });
-      }
-
-      const hasSanyoShinkansenSep = fullSegments.some(s => getSeparateShinkansenTrackType(s) === 'sanyo-shinkansen-west');
-      const hasSanyoConvSep = fullSegments.some(s => {
-        if (s.lineId !== 'sanyo-main' && s.lineId !== 'kyushu-kagoshima' && s.lineId !== 'kyushu-sanyo') return false;
-        const n1 = stations[s.from]?.name || s.from;
-        const n2 = stations[s.to]?.name || s.to;
-        return SANYO_CONV_SEPARATE_NAMES.has(n1) || SANYO_CONV_SEPARATE_NAMES.has(n2);
-      });
-      if (hasSanyoShinkansenSep && hasSanyoConvSep) {
-        parallelRuleBadges.push({
-          type: 'full-separate',
-          label: '完全別線適用（新下関〜博多）',
           detail: '運賃水準差により新幹線と在来線が完全別線扱い（選択乗車不可）'
         });
       }

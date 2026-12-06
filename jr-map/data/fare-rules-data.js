@@ -183,8 +183,8 @@
 
   // 2. 運賃表 (Fare Tables) 定義
 
-  // A. 各社 地方交通線 10km以下初乗り運賃テーブル (旅規第84条第1項第2号準拠)
-  // ※11km以上は換算キロ（Math.ceil(localKm * 1.1)）で各社幹線運賃表を参照
+  // A. 各社 地方交通線 10km以下初乗り運賃テーブル (旅規第84条〜第84条の5準拠)
+  // ※四国(第84条の4)・九州(第84条の5)は擬制キロ制＋特例計算、北海道は2025年4月改定適用
   const LOCAL_UNDER_10KM_TABLES = {
     east: [
       { maxKm: 3, ticket: 160 },
@@ -202,9 +202,9 @@
       { maxKm: 10, ticket: 210 }
     ],
     hokkaido: [
-      { maxKm: 3, ticket: 200 },
-      { maxKm: 6, ticket: 250 },
-      { maxKm: 10, ticket: 300 }
+      { maxKm: 3, ticket: 210 },
+      { maxKm: 6, ticket: 270 },
+      { maxKm: 10, ticket: 320 }
     ],
     shikoku: [
       { maxKm: 3, ticket: 190 },
@@ -212,81 +212,77 @@
       { maxKm: 10, ticket: 280 }
     ],
     kyushu: [
-      { maxKm: 3, ticket: 170 },
-      { maxKm: 6, ticket: 210 },
-      { maxKm: 10, ticket: 230 }
+      { maxKm: 3, ticket: 200 },
+      { maxKm: 6, ticket: 240 },
+      { maxKm: 10, ticket: 270 }
     ]
   };
 
-  // B. JR西日本 電車特定区間 (C表)
+  // B. JR西日本 電車特定区間 本体運賃表 (旅規第78条・2025年4月改定統合版、BF 10円を除く本体額)
+  // ※101km以上は第78条第1項公式賃率(300km以下 15.50円、600km以下 12.30円＋第77条端数処理)で計算
+  // ※大阪環状線単独表(旧D表)は2025年4月改定で電車特定区間へ統合廃止済み
   const WEST_DENSHA_TOKUTEI_TABLE = [
     { maxKm: 3, ticket: 140 }, { maxKm: 6, ticket: 170 }, { maxKm: 10, ticket: 190 },
-    { maxKm: 15, ticket: 230 }, { maxKm: 20, ticket: 320 }, { maxKm: 25, ticket: 410 },
-    { maxKm: 30, ticket: 490 }, { maxKm: 35, ticket: 580 }, { maxKm: 40, ticket: 670 },
-    { maxKm: 45, ticket: 750 }, { maxKm: 50, ticket: 840 }, { maxKm: 60, ticket: 960 },
-    { maxKm: 70, ticket: 1140 }, { maxKm: 80, ticket: 1300 }, { maxKm: 90, ticket: 1470 },
+    { maxKm: 15, ticket: 230 }, { maxKm: 20, ticket: 310 }, { maxKm: 25, ticket: 400 },
+    { maxKm: 30, ticket: 480 }, { maxKm: 35, ticket: 570 }, { maxKm: 40, ticket: 650 },
+    { maxKm: 45, ticket: 740 }, { maxKm: 50, ticket: 830 }, { maxKm: 60, ticket: 950 },
+    { maxKm: 70, ticket: 1110 }, { maxKm: 80, ticket: 1290 }, { maxKm: 90, ticket: 1450 },
     { maxKm: 100, ticket: 1630 }
   ];
 
-  // C. JR西日本 大阪環状線内 (D表)
-  const WEST_OSAKA_LOOP_TABLE = [
-    { maxKm: 3, ticket: 140 }, { maxKm: 6, ticket: 170 }, { maxKm: 10, ticket: 190 },
-    { maxKm: 15, ticket: 220 }, { maxKm: 20, ticket: 250 }, { maxKm: 25, ticket: 280 }
-  ];
-
-  // D. JR北海道 幹線単独運賃表 (1000kmまで完備)
+  // D. JR北海道 幹線単独運賃表 (2025年4月1日改定・第77条の2・別表第2号イ準拠 1000kmまで完備)
   const HOKKAIDO_MAIN_FARE_TABLE = [
-    { maxKm: 3, ticket: 200 }, { maxKm: 6, ticket: 250 }, { maxKm: 10, ticket: 290 },
-    { maxKm: 15, ticket: 340 }, { maxKm: 20, ticket: 440 }, { maxKm: 25, ticket: 540 },
-    { maxKm: 30, ticket: 640 }, { maxKm: 35, ticket: 750 }, { maxKm: 40, ticket: 860 },
-    { maxKm: 45, ticket: 970 }, { maxKm: 50, ticket: 1070 }, { maxKm: 60, ticket: 1290 },
-    { maxKm: 70, ticket: 1480 }, { maxKm: 80, ticket: 1680 }, { maxKm: 90, ticket: 1890 },
-    { maxKm: 100, ticket: 2100 }, { maxKm: 120, ticket: 2490 }, { maxKm: 140, ticket: 2860 },
-    { maxKm: 160, ticket: 3240 }, { maxKm: 180, ticket: 3630 }, { maxKm: 200, ticket: 4070 },
-    { maxKm: 220, ticket: 4400 }, { maxKm: 240, ticket: 4840 }, { maxKm: 260, ticket: 5170 },
-    { maxKm: 280, ticket: 5610 }, { maxKm: 300, ticket: 5940 }, { maxKm: 320, ticket: 6380 },
-    { maxKm: 340, ticket: 6710 }, { maxKm: 360, ticket: 7040 }, { maxKm: 380, ticket: 7370 },
-    { maxKm: 400, ticket: 7700 }, { maxKm: 420, ticket: 8030 }, { maxKm: 440, ticket: 8360 },
-    { maxKm: 460, ticket: 8690 }, { maxKm: 480, ticket: 9020 }, { maxKm: 500, ticket: 9350 },
-    { maxKm: 520, ticket: 9680 }, { maxKm: 540, ticket: 10010 }, { maxKm: 560, ticket: 10340 },
-    { maxKm: 580, ticket: 10670 }, { maxKm: 600, ticket: 11000 },
-    { maxKm: 640, ticket: 11440 }, { maxKm: 680, ticket: 11770 }, { maxKm: 720, ticket: 12210 },
-    { maxKm: 760, ticket: 12540 }, { maxKm: 800, ticket: 12980 }, { maxKm: 840, ticket: 13310 },
-    { maxKm: 880, ticket: 13640 }, { maxKm: 920, ticket: 14080 }, { maxKm: 960, ticket: 14410 },
-    { maxKm: 1000, ticket: 14740 }
+    { maxKm: 3, ticket: 210 }, { maxKm: 6, ticket: 270 }, { maxKm: 10, ticket: 310 },
+    { maxKm: 15, ticket: 360 }, { maxKm: 20, ticket: 470 }, { maxKm: 25, ticket: 580 },
+    { maxKm: 30, ticket: 680 }, { maxKm: 35, ticket: 800 }, { maxKm: 40, ticket: 920 },
+    { maxKm: 45, ticket: 1040 }, { maxKm: 50, ticket: 1210 }, { maxKm: 60, ticket: 1380 },
+    { maxKm: 70, ticket: 1590 }, { maxKm: 80, ticket: 1800 }, { maxKm: 90, ticket: 2020 },
+    { maxKm: 100, ticket: 2240 }, { maxKm: 120, ticket: 2530 }, { maxKm: 140, ticket: 3080 },
+    { maxKm: 160, ticket: 3520 }, { maxKm: 180, ticket: 3960 }, { maxKm: 200, ticket: 4400 },
+    { maxKm: 220, ticket: 4840 }, { maxKm: 240, ticket: 5170 }, { maxKm: 260, ticket: 5610 },
+    { maxKm: 280, ticket: 5940 }, { maxKm: 300, ticket: 6270 }, { maxKm: 320, ticket: 6600 },
+    { maxKm: 340, ticket: 6820 }, { maxKm: 360, ticket: 7150 }, { maxKm: 380, ticket: 7480 },
+    { maxKm: 400, ticket: 7700 }, { maxKm: 420, ticket: 8030 }, { maxKm: 440, ticket: 8250 },
+    { maxKm: 460, ticket: 8580 }, { maxKm: 480, ticket: 8800 }, { maxKm: 500, ticket: 9130 },
+    { maxKm: 520, ticket: 9460 }, { maxKm: 540, ticket: 9680 }, { maxKm: 560, ticket: 10010 },
+    { maxKm: 580, ticket: 10230 }, { maxKm: 600, ticket: 10560 },
+    { maxKm: 640, ticket: 10890 }, { maxKm: 680, ticket: 11110 }, { maxKm: 720, ticket: 11440 },
+    { maxKm: 760, ticket: 11770 }, { maxKm: 800, ticket: 12100 }, { maxKm: 840, ticket: 12430 },
+    { maxKm: 880, ticket: 12650 }, { maxKm: 920, ticket: 12980 }, { maxKm: 960, ticket: 13310 },
+    { maxKm: 1000, ticket: 13640 }
   ];
 
-  // E. JR四国 幹線単独運賃表 (400kmまで完備)
+  // E. JR四国 幹線単独運賃表 (2023年5月20日改定・第77条の4準拠 400kmまで完備)
   const SHIKOKU_MAIN_FARE_TABLE = [
-    { maxKm: 3, ticket: 190 }, { maxKm: 6, ticket: 240 }, { maxKm: 10, ticket: 260 },
-    { maxKm: 15, ticket: 300 }, { maxKm: 20, ticket: 400 }, { maxKm: 25, ticket: 500 },
-    { maxKm: 30, ticket: 600 }, { maxKm: 35, ticket: 690 }, { maxKm: 40, ticket: 790 },
-    { maxKm: 45, ticket: 880 }, { maxKm: 50, ticket: 990 }, { maxKm: 60, ticket: 1160 },
-    { maxKm: 70, ticket: 1350 }, { maxKm: 80, ticket: 1520 }, { maxKm: 90, ticket: 1720 },
-    { maxKm: 100, ticket: 1910 }, { maxKm: 120, ticket: 2240 }, { maxKm: 140, ticket: 2570 },
-    { maxKm: 160, ticket: 2900 }, { maxKm: 180, ticket: 3240 }, { maxKm: 200, ticket: 3570 },
-    { maxKm: 220, ticket: 3840 }, { maxKm: 240, ticket: 4160 }, { maxKm: 260, ticket: 4440 },
-    { maxKm: 280, ticket: 4760 }, { maxKm: 300, ticket: 5040 },
-    { maxKm: 320, ticket: 5360 }, { maxKm: 340, ticket: 5590 }, { maxKm: 360, ticket: 5910 },
-    { maxKm: 380, ticket: 6230 }, { maxKm: 400, ticket: 6450 }
+    { maxKm: 3, ticket: 190 }, { maxKm: 6, ticket: 240 }, { maxKm: 10, ticket: 280 },
+    { maxKm: 15, ticket: 330 }, { maxKm: 20, ticket: 430 }, { maxKm: 25, ticket: 530 },
+    { maxKm: 30, ticket: 630 }, { maxKm: 35, ticket: 740 }, { maxKm: 40, ticket: 850 },
+    { maxKm: 45, ticket: 980 }, { maxKm: 50, ticket: 1080 }, { maxKm: 60, ticket: 1240 },
+    { maxKm: 70, ticket: 1430 }, { maxKm: 80, ticket: 1640 }, { maxKm: 90, ticket: 1830 },
+    { maxKm: 100, ticket: 2010 }, { maxKm: 120, ticket: 2310 }, { maxKm: 140, ticket: 2750 },
+    { maxKm: 160, ticket: 3190 }, { maxKm: 180, ticket: 3630 }, { maxKm: 200, ticket: 3960 },
+    { maxKm: 220, ticket: 4400 }, { maxKm: 240, ticket: 4730 }, { maxKm: 260, ticket: 5170 },
+    { maxKm: 280, ticket: 5500 }, { maxKm: 300, ticket: 5830 },
+    { maxKm: 320, ticket: 6160 }, { maxKm: 340, ticket: 6380 }, { maxKm: 360, ticket: 6710 },
+    { maxKm: 380, ticket: 7040 }, { maxKm: 400, ticket: 7260 }
   ];
 
-  // F. JR九州 幹線単独運賃表 (600kmまで完備・公式準拠)
+  // F. JR九州 幹線単独運賃表 (2025年4月1日改定・第77条の5・別表第2号イの3準拠 600kmまで完備)
   const KYUSHU_MAIN_FARE_TABLE = [
-    { maxKm: 3, ticket: 170 }, { maxKm: 6, ticket: 210 }, { maxKm: 10, ticket: 230 },
-    { maxKm: 15, ticket: 280 }, { maxKm: 20, ticket: 380 }, { maxKm: 25, ticket: 480 },
-    { maxKm: 30, ticket: 570 }, { maxKm: 35, ticket: 660 }, { maxKm: 40, ticket: 760 },
-    { maxKm: 45, ticket: 860 }, { maxKm: 50, ticket: 950 }, { maxKm: 60, ticket: 1130 },
-    { maxKm: 70, ticket: 1310 }, { maxKm: 80, ticket: 1500 }, { maxKm: 90, ticket: 1680 },
-    { maxKm: 100, ticket: 1850 }, { maxKm: 120, ticket: 2170 }, { maxKm: 140, ticket: 2530 },
-    { maxKm: 160, ticket: 2860 }, { maxKm: 180, ticket: 3200 }, { maxKm: 200, ticket: 3520 },
-    { maxKm: 220, ticket: 3790 }, { maxKm: 240, ticket: 4110 }, { maxKm: 260, ticket: 4370 },
-    { maxKm: 280, ticket: 4700 }, { maxKm: 300, ticket: 4960 }, { maxKm: 320, ticket: 5290 },
-    { maxKm: 340, ticket: 5610 }, { maxKm: 360, ticket: 5940 }, { maxKm: 380, ticket: 6270 },
-    { maxKm: 400, ticket: 6490 }, { maxKm: 420, ticket: 6820 }, { maxKm: 440, ticket: 7040 },
-    { maxKm: 460, ticket: 7370 }, { maxKm: 480, ticket: 7590 }, { maxKm: 500, ticket: 7920 },
-    { maxKm: 520, ticket: 8250 }, { maxKm: 540, ticket: 8470 }, { maxKm: 560, ticket: 8800 },
-    { maxKm: 580, ticket: 9020 }, { maxKm: 600, ticket: 9350 }
+    { maxKm: 3, ticket: 200 }, { maxKm: 6, ticket: 240 }, { maxKm: 10, ticket: 270 },
+    { maxKm: 15, ticket: 340 }, { maxKm: 20, ticket: 450 }, { maxKm: 25, ticket: 560 },
+    { maxKm: 30, ticket: 660 }, { maxKm: 35, ticket: 760 }, { maxKm: 40, ticket: 870 },
+    { maxKm: 45, ticket: 990 }, { maxKm: 50, ticket: 1090 }, { maxKm: 60, ticket: 1300 },
+    { maxKm: 70, ticket: 1510 }, { maxKm: 80, ticket: 1720 }, { maxKm: 90, ticket: 1930 },
+    { maxKm: 100, ticket: 2140 }, { maxKm: 120, ticket: 2420 }, { maxKm: 140, ticket: 2860 },
+    { maxKm: 160, ticket: 3300 }, { maxKm: 180, ticket: 3740 }, { maxKm: 200, ticket: 4180 },
+    { maxKm: 220, ticket: 4510 }, { maxKm: 240, ticket: 4950 }, { maxKm: 260, ticket: 5390 },
+    { maxKm: 280, ticket: 5830 }, { maxKm: 300, ticket: 6270 }, { maxKm: 320, ticket: 6600 },
+    { maxKm: 340, ticket: 6820 }, { maxKm: 360, ticket: 7150 }, { maxKm: 380, ticket: 7480 },
+    { maxKm: 400, ticket: 7700 }, { maxKm: 420, ticket: 8030 }, { maxKm: 440, ticket: 8250 },
+    { maxKm: 460, ticket: 8580 }, { maxKm: 480, ticket: 8800 }, { maxKm: 500, ticket: 9130 },
+    { maxKm: 520, ticket: 9460 }, { maxKm: 540, ticket: 9680 }, { maxKm: 560, ticket: 10010 },
+    { maxKm: 580, ticket: 10230 }, { maxKm: 600, ticket: 10560 }
   ];
 
   // G. 三島会社 跨線加算額表 (本州3社と跨る場合、三島会社区間の営業キロに応じて加算)
@@ -305,14 +301,16 @@
     { maxKm: 100, addOn: 170 }, { maxKm: 150, addOn: 200 }, { maxKm: 99999, addOn: 220 }
   ];
 
-  // 3. JR西日本 電車特定区間 対象駅セット (旅規第78条第1項第2号準拠)
+  // 3. JR西日本 電車特定区間 対象駅セット (旅規第78条第2項準拠・2025年4月改定拡大版)
   const WEST_DENSHA_TOKUTEI_STATIONS = new Set([
-    // 東海道・山陽本線: 京都〜西明石
+    // 東海道・山陽本線: 野洲〜神戸〜網干
+    '野洲', '守山', '栗東', '草津', '南草津', '瀬田', '石山', '膳所', '大津', '山科',
     '京都', '西大路', '桂川', '向日町', '長岡京', '山崎', '島本', '高槻', '摂津富田', 'JR総持寺',
     '茨木', '千里丘', '岸辺', '吹田', '東淀川', '新大阪', '大阪', '塚本', '尼崎', '立花',
     '甲子園口', '西宮', 'さくら夙川', '芦屋', '甲南山手', '摂津本山', '住吉', '六甲道', '摩耶', '灘',
     '三ノ宮', '元町', '神戸', '兵庫', '新長田', '鷹取', '須磨海浜公園', '須磨', '塩屋', '垂水',
-    '舞子', '朝霧', '明石', '西明石',
+    '舞子', '朝霧', '明石', '西明石', '大久保', '魚住', '土山', '東加古川', '加古川', '宝殿',
+    '曽根', 'ひめじ別所', '御着', '東姫路', '姫路', '英賀保', 'はりま勝原', '網干',
 
     // 山陽本線(和田岬線): 兵庫〜和田岬
     '和田岬',
@@ -327,16 +325,15 @@
     // JR東西線: 全線
     '大阪城北詰', '大阪天満宮', '北新地', '新福島', '海老江', '御幣島', '加島',
 
-    // 片町線 (学研都市線: 京橋〜木津)
+    // 片町線 (学研都市線: 松井山手〜京橋)
     '鴫野', '放出', '徳庵', '鴻池新田', '住道', '野崎', '四条畷', '忍ケ丘', '忍ヶ丘', '東寝屋川', '寝屋川公園',
-    '星田', '河内磐船', '津田', '藤阪', '長尾', '松井山手', '大住', '京田辺', '同志社前', 'JR三山木',
-    '下狛', '祝園', '西木津', '木津',
+    '星田', '河内磐船', '津田', '藤阪', '長尾', '松井山手',
 
     // おおさか東線: 新大阪〜久宝寺
     '南吹田', 'JR淡路', '城北公園通', 'JR野江', '高井田中央', 'JR河内永和',
     'JR俊徳道', 'JR長瀬', '衣摺加美北', '新加美', '久宝寺',
 
-    // 関西本線 (大和路線: JR難波〜奈良)
+    // 関西本線 (大和路線: 奈良〜JR難波)
     'JR難波', '東部市場前', '平野', '加美', '八尾', '志紀',
     '柏原', '高井田', '河内堅上', '三郷', '王寺', '法隆寺', '大和小泉', '郡山', '奈良',
 
@@ -349,35 +346,27 @@
     // 関西空港線 (日根野〜関西空港: 全線)
     'りんくうタウン', '関西空港',
 
-    // 奈良線 (京都〜木津: 全線)
+    // 奈良線 (城陽〜京都)
     '東福寺', '稲荷', 'JR藤森', '桃山', '六地蔵', '木幡', '黄檗', '宇治', 'JR小倉',
-    '新田', '城陽', '長池', '山城青谷', '山城多賀', '玉水', '棚倉', '上狛',
+    '新田', '城陽',
 
     // 福知山線 (JR宝塚線: 尼崎〜新三田)
     '塚口', '猪名寺', '伊丹', '北伊丹', '川西池田', '中山寺', '宝塚', '生瀬', '西宮名塩',
     '武田尾', '道場', '三田', '新三田',
 
-    // 山陰本線 (嵯峨野線: 京都〜園部)
+    // 山陰本線 (嵯峨野線: 京都〜亀岡)
     '梅小路京都西', '丹波口', '二条', '円町', '花園', '太秦', '嵯峨嵐山', '保津峡', '馬堀',
-    '亀岡', '並河', '千代川', '八木', '吉富', '園部',
+    '亀岡',
 
-    // 湖西線 (山科〜近江舞子)
-    '山科', '大津京', '唐崎', '比叡山坂本', 'おごと温泉', '堅田', '小野', '和邇', '蓬莱',
-    '志賀', '比良', '近江舞子',
-
-    // 和歌山線 (王寺〜高田)
-    '畠田', '志都美', '香芝', 'JR五位堂', '高田',
-
-    // 桜井線 (万葉まほろば線: 奈良〜高田)
-    '京終', '帯解', '櫟本', '天理', '長柄', '柳本', '巻向', '三輪', '桜井', '香久山', '畝傍', '金橋'
+    // 湖西線 (山科〜堅田)
+    '大津京', '唐崎', '比叡山坂本', 'おごと温泉', '堅田'
   ]);
 
-  // JR西日本 電車特定区間 対象在来線IDセット (新幹線除外用)
+  // JR西日本 電車特定区間 対象在来線IDセット (第78条第2項準拠・桜井線/和歌山線は対象外)
   const WEST_DENSHA_TOKUTEI_LINES = new Set([
     'tokaido-west', 'sanyo-main', 'sanyo-wadamisaki', 'osaka-loop', 'sakurajima-line',
     'jr-tozai', 'katamachi-line', 'osaka-higashi', 'kansai-west', 'hanwa-line',
-    'kanku-line', 'nara-line', 'fukuchiyama-line', 'sanin-main', 'kosei-line',
-    'wakayama-line', 'sakurai-line'
+    'kanku-line', 'nara-line', 'fukuchiyama-line', 'sanin-main', 'kosei-line'
   ]);
 
   // 旅規第70条特定区間 (東京付近太線区間) 駅セット (Single Source of Truth)
@@ -518,7 +507,7 @@
       stationNames: new Set([
         '神戸', '元町', '三ノ宮', '灘', '摩耶', '六甲道', '住吉', '摂津本山', '甲南山手',
         '兵庫', '新長田', '鷹取', '須磨海浜公園', '須磨', '塩屋', '垂水', '舞子',
-        '新神戸', '道場'
+        '新神戸'
       ])
     },
 
@@ -823,19 +812,259 @@
     { id: 'spec::central::kanayama-owariichinomiya', company: 'central', name: '金山〜尾張一宮', a: '金山', b: '尾張一宮', adultFare: 370, allowedLines: ['tokai-tokaido'] },
     { id: 'spec::central::kanayama-gifu', company: 'central', name: '金山〜岐阜', a: '金山', b: '岐阜', adultFare: 540, allowedLines: ['tokai-tokaido'] },
 
-    // JR西日本（京阪神 旅規第79条・2025年4月改定据置区間）
+    // JR西日本（京阪神 旅規第79条・別表第2号イの7・第80条連携区間、BF除く本体額）
     { id: 'spec::west::osaka-kyoto', company: 'west', name: '大阪〜京都', a: '大阪', b: '京都', adultFare: 570, allowedLines: ['tokaido-west'] },
     { id: 'spec::west::shinosaka-kyoto', company: 'west', name: '新大阪〜京都', a: '新大阪', b: '京都', adultFare: 570, allowedLines: ['tokaido-west'] },
     { id: 'spec::west::osaka-sannomiya', company: 'west', name: '大阪〜三ノ宮', a: '大阪', b: '三ノ宮', adultFare: 410, allowedLines: ['tokaido-west'] },
     { id: 'spec::west::osaka-kobe', company: 'west', name: '大阪〜神戸', a: '大阪', b: '神戸', adultFare: 450, allowedLines: ['tokaido-west'] },
     { id: 'spec::west::kyoto-sannomiya', company: 'west', name: '京都〜三ノ宮', a: '京都', b: '三ノ宮', adultFare: 1100, allowedLines: ['tokaido-west'] },
-    { id: 'spec::west::kyoto-kobe', company: 'west', name: '京都〜神戸', a: '京都', b: '神戸', adultFare: 1100, allowedLines: ['tokaido-west'] }
+    { id: 'spec::west::kyoto-kobe', company: 'west', name: '京都〜神戸', a: '京都', b: '神戸', adultFare: 1100, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::senrioka-kobe', company: 'west', name: '千里丘〜神戸', a: '千里丘', b: '神戸', adultFare: 720, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::kishibe-kobe', company: 'west', name: '岸辺〜神戸', a: '岸辺', b: '神戸', adultFare: 720, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::suita-kobe', company: 'west', name: '吹田〜神戸', a: '吹田', b: '神戸', adultFare: 720, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::ibaraki-kobe', company: 'west', name: '茨木〜神戸', a: '茨木', b: '神戸', adultFare: 720, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::jrsojiji-kobe', company: 'west', name: 'JR総持寺〜神戸', a: 'JR総持寺', b: '神戸', adultFare: 820, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::settsutonda-kobe', company: 'west', name: '摂津富田〜神戸', a: '摂津富田', b: '神戸', adultFare: 820, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::takatsuki-kobe', company: 'west', name: '高槻〜神戸', a: '高槻', b: '神戸', adultFare: 820, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::yamazaki-kobe', company: 'west', name: '山崎〜神戸', a: '山崎', b: '神戸', adultFare: 820, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::nagaokakyo-kobe', company: 'west', name: '長岡京〜神戸', a: '長岡京', b: '神戸', adultFare: 1100, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::mukomachi-kobe', company: 'west', name: '向日町〜神戸', a: '向日町', b: '神戸', adultFare: 1100, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::katsuragawa-kobe', company: 'west', name: '桂川〜神戸', a: '桂川', b: '神戸', adultFare: 1100, allowedLines: ['tokaido-west'] },
+    { id: 'spec::west::nishioji-kobe', company: 'west', name: '西大路〜神戸', a: '西大路', b: '神戸', adultFare: 1100, allowedLines: ['tokaido-west'] }
   ];
 
   const SPECIAL_SECTION_FARES = RAW_SPECIAL_SECTION_FARES.map(item => ({
     ...item,
     allowedLineSet: new Set(item.allowedLines)
   }));
+
+  // 8. 加算普通旅客運賃区間マスタ (旅規第85条の2・第85条の3準拠 6区間)
+  const ADDON_FARE_SECTIONS = [
+    { id: 'addon::chitose-airport', name: '南千歳・新千歳空港', fromId: 'st-cm78n', toId: 'st-1hea2id', addOn: 20 },
+    { id: 'addon::hineno-rinku', name: '日根野・りんくうタウン', fromId: 'st-fftcq', toId: 'st-ms9ics', addOn: 160 },
+    { id: 'addon::hineno-kanku', name: '日根野・関西空港', fromId: 'st-fftcq', toId: 'st-jg5rrm', stationIds: ['st-fftcq', 'st-ms9ics', 'st-jg5rrm'], addOn: 220 },
+    { id: 'addon::rinku-kanku', name: 'りんくうタウン・関西空港', fromId: 'st-ms9ics', toId: 'st-jg5rrm', addOn: 170 },
+    { id: 'addon::kojima-utazu', name: '児島・宇多津', fromId: 'st-ec9y', toId: 'st-dudjm', addOn: 110 },
+    { id: 'addon::tayoshi-miyazaki-airport', name: '田吉・宮崎空港', fromId: 'st-ke6x', toId: 'st-byia6t', addOn: 130 }
+  ];
+
+  function calculateSegmentAddonFare(segs) {
+    if (!Array.isArray(segs) || segs.length === 0) return { totalAddon: 0, items: [] };
+    let hasChitose = false;
+    let hasHinenoRinku = false;
+    let hasRinkuKanku = false;
+    let hasSeto = false;
+    let hasMiyazaki = false;
+
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (!s) continue;
+      const a = s.from || s.fromId;
+      const b = s.to || s.toId;
+      if ((a === 'st-cm78n' && b === 'st-1hea2id') || (a === 'st-1hea2id' && b === 'st-cm78n')) hasChitose = true;
+      else if ((a === 'st-fftcq' && b === 'st-ms9ics') || (a === 'st-ms9ics' && b === 'st-fftcq')) hasHinenoRinku = true;
+      else if ((a === 'st-ms9ics' && b === 'st-jg5rrm') || (a === 'st-jg5rrm' && b === 'st-ms9ics')) hasRinkuKanku = true;
+      else if ((a === 'st-ec9y' && b === 'st-dudjm') || (a === 'st-dudjm' && b === 'st-ec9y')) hasSeto = true;
+      else if ((a === 'st-ke6x' && b === 'st-byia6t') || (a === 'st-byia6t' && b === 'st-ke6x')) hasMiyazaki = true;
+    }
+
+    const items = [];
+    if (hasChitose) items.push({ id: 'addon::chitose-airport', name: '南千歳・新千歳空港', addOn: 20 });
+    if (hasHinenoRinku && hasRinkuKanku) {
+      items.push({ id: 'addon::hineno-kanku', name: '日根野・関西空港', addOn: 220 });
+    } else if (hasHinenoRinku) {
+      items.push({ id: 'addon::hineno-rinku', name: '日根野・りんくうタウン', addOn: 160 });
+    } else if (hasRinkuKanku) {
+      items.push({ id: 'addon::rinku-kanku', name: 'りんくうタウン・関西空港', addOn: 170 });
+    }
+    if (hasSeto) items.push({ id: 'addon::kojima-utazu', name: '児島・宇多津', addOn: 110 });
+    if (hasMiyazaki) items.push({ id: 'addon::tayoshi-miyazaki-airport', name: '田吉・宮崎空港', addOn: 130 });
+
+    let totalAddon = 0;
+    for (let i = 0; i < items.length; i++) totalAddon += items[i].addOn;
+    return { totalAddon, items };
+  }
+
+  // 9. JR西日本 電車特定区間(第78条) / 新幹線並行(第80条) / 第79条の2 / バリアフリー料金(第140条) 共通ヘルパー
+  const ARTICLE_80_TOKAIDO_SHINK_STATIONS = new Set(['京都', '新大阪']);
+  const ARTICLE_80_SANYO_SHINK_STATIONS = new Set(['新大阪', '新神戸', '西明石', '姫路']);
+  const ARTICLE_80_P2_STATION_NAMES = new Set([
+    '千里丘', '岸辺', '吹田', '茨木', 'JR総持寺', '摂津富田', '高槻', '山崎', '長岡京', '向日町', '桂川', '西大路'
+  ]);
+
+  function calculateWestDenshaBaseFare(roundedKm) {
+    if (roundedKm <= 0) return 0;
+    for (const row of WEST_DENSHA_TOKUTEI_TABLE) {
+      if (roundedKm <= row.maxKm) return row.ticket;
+    }
+    if (roundedKm <= 300) {
+      const step = Math.ceil((roundedKm - 100) / 20);
+      const midKm = 100 + (step * 20 - 10);
+      const calcBase = midKm * 15.50;
+      return Math.round(Math.round(calcBase / 100) * 100 * 1.10);
+    }
+    const step = Math.ceil((roundedKm - 300) / 20);
+    const midKm = 300 + (step * 20 - 10);
+    const calcBase = (300 * 15.50) + ((midKm - 300) * 12.30);
+    return Math.round(Math.round(calcBase / 100) * 100 * 1.10);
+  }
+
+  function isWestDenshaConvSegment(seg, stations) {
+    if (!seg || !seg.lineId) return false;
+    if (seg.isShinkansen || seg.lineId.startsWith('shinkansen-')) return false;
+    if (!WEST_DENSHA_TOKUTEI_LINES.has(seg.lineId)) return false;
+    const fId = seg.from || seg.fromId;
+    const tId = seg.to || seg.toId;
+    const fName = stations[fId] ? stations[fId].name : fId;
+    const tName = stations[tId] ? stations[tId].name : tId;
+    return WEST_DENSHA_TOKUTEI_STATIONS.has(fName) && WEST_DENSHA_TOKUTEI_STATIONS.has(tName);
+  }
+
+  function isArticle80ShinkSegment(seg, stations) {
+    if (!seg || !seg.lineId) return false;
+    const fId = seg.from || seg.fromId;
+    const tId = seg.to || seg.toId;
+    const fName = stations[fId] ? stations[fId].name : fId;
+    const tName = stations[tId] ? stations[tId].name : tId;
+    if (seg.lineId === 'shinkansen-tokaido') {
+      return ARTICLE_80_TOKAIDO_SHINK_STATIONS.has(fName) && ARTICLE_80_TOKAIDO_SHINK_STATIONS.has(tName);
+    }
+    if (seg.lineId === 'shinkansen-sanyo') {
+      return ARTICLE_80_SANYO_SHINK_STATIONS.has(fName) && ARTICLE_80_SANYO_SHINK_STATIONS.has(tName);
+    }
+    return false;
+  }
+
+  function evaluateWestDenshaAndArt80(segs, deptName, destName, isLoopRoute, stations) {
+    if (isLoopRoute || !Array.isArray(segs) || segs.length === 0) {
+      return { isDenshaTokuteiOnly: false, isArticle80Applied: false };
+    }
+    let hasArt80Shink = false;
+    for (let i = 0; i < segs.length; i++) {
+      const seg = segs[i];
+      if (seg && (seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-')))) {
+        if (!isArticle80ShinkSegment(seg, stations)) {
+          return { isDenshaTokuteiOnly: false, isArticle80Applied: false };
+        }
+        hasArt80Shink = true;
+      } else if (!isWestDenshaConvSegment(seg, stations)) {
+        return { isDenshaTokuteiOnly: false, isArticle80Applied: false };
+      }
+    }
+    if (!hasArt80Shink) {
+      return { isDenshaTokuteiOnly: true, isArticle80Applied: false };
+    }
+    const endOk = (n) => (n === '新神戸' || WEST_DENSHA_TOKUTEI_STATIONS.has(n));
+    if (!endOk(deptName) || !endOk(destName)) {
+      return { isDenshaTokuteiOnly: false, isArticle80Applied: false };
+    }
+    return { isDenshaTokuteiOnly: true, isArticle80Applied: true };
+  }
+
+  function findArticle80SpecialFare(deptName, destName) {
+    const norm = (s) => String(s || '').replace(/ヶ/g, 'ケ');
+    const dN = norm(deptName);
+    const aN = norm(destName);
+    // 第80条第2項（千里丘〜西大路 ⇔ 新神戸）及び第80条第1項（京都 ⇔ 新神戸 = 京都〜神戸）
+    let matchDept = dN;
+    let matchDest = aN;
+    if (dN === '新神戸' && (aN === '京都' || ARTICLE_80_P2_STATION_NAMES.has(aN))) {
+      matchDept = '神戸';
+    } else if (aN === '新神戸' && (dN === '京都' || ARTICLE_80_P2_STATION_NAMES.has(dN))) {
+      matchDest = '神戸';
+    }
+    for (const entry of SPECIAL_SECTION_FARES) {
+      if (entry.company !== 'west') continue;
+      const eA = norm(entry.a);
+      const eB = norm(entry.b);
+      if ((matchDept === eA && matchDest === eB) || (matchDept === eB && matchDest === eA)) {
+        return {
+          id: entry.id,
+          company: 'west',
+          name: (dN !== matchDept || aN !== matchDest) ? `${dN}〜${aN}（第80条）` : entry.name,
+          fare: entry.adultFare,
+          ruleId: 'D-04'
+        };
+      }
+    }
+    return null;
+  }
+
+  function isTokyoShinagawaShinkansenSegments(segs) {
+    if (!Array.isArray(segs) || segs.length === 0) return false;
+    return segs.every(s => {
+      if (!s || s.lineId !== 'shinkansen-tokaido') return false;
+      const f = s.from || s.fromId;
+      const t = s.to || s.toId;
+      return (f === 'tokyo' || f === 'shinagawa') && (t === 'tokyo' || t === 'shinagawa') && f !== t;
+    });
+  }
+
+  // JR東海 第140条第1項第2号 鉄道駅バリアフリー料金対象区間
+  const CENTRAL_BF_TOKAIDO_LINE_STATIONS = new Set([
+    '豊橋', '西小坂井', '愛知御津', '三河大塚', '三河三谷', '蒲郡', '三河塩津', '三ケ根', '三ヶ根', '幸田', '相見',
+    '岡崎', '西岡崎', '安城', '三河安城', '東刈谷', '野田新町', '刈谷', '逢妻', '大府', '共和', '南大高',
+    '大高', '笠寺', '熱田', '金山', '尾頭橋', '名古屋', '枇杷島', '清洲', '稲沢', '尾張一宮', '木曽川',
+    '岐阜', '西岐阜', '穂積', '大垣'
+  ]);
+  const CENTRAL_BF_CHUO_STATIONS = new Set([
+    '多治見', '古虎渓', '定光寺', '高蔵寺', '神領', '春日井', '勝川', '新守山', '大曽根', '千種', '鶴舞', '金山', '名古屋'
+  ]);
+  const CENTRAL_BF_KANSAI_STATIONS = new Set([
+    '名古屋', '八田', '春田', '蟹江', '永和', '弥富', '長島', '桑名', '朝日', '富田', '富田浜', '四日市'
+  ]);
+
+  function isCentralBarrierFreeSegment(seg, stations) {
+    if (!seg || !seg.lineId) return false;
+    const fId = seg.from || seg.fromId;
+    const tId = seg.to || seg.toId;
+    const fName = stations[fId] ? stations[fId].name : fId;
+    const tName = stations[tId] ? stations[tId].name : tId;
+    if (seg.lineId === 'shinkansen-tokaido') {
+      return ((fName === '東京' && tName === '品川') || (fName === '品川' && tName === '東京') ||
+        (fName === '名古屋' && tName === '岐阜羽島') || (fName === '岐阜羽島' && tName === '名古屋'));
+    }
+    if (seg.lineId === 'tokai-taketoyo') return true;
+    if (seg.lineId === 'tokai-tokaido') {
+      return CENTRAL_BF_TOKAIDO_LINE_STATIONS.has(fName) && CENTRAL_BF_TOKAIDO_LINE_STATIONS.has(tName);
+    }
+    if (seg.lineId === 'tokai-chuo') {
+      return CENTRAL_BF_CHUO_STATIONS.has(fName) && CENTRAL_BF_CHUO_STATIONS.has(tName);
+    }
+    if (seg.lineId === 'tokai-kansai') {
+      return CENTRAL_BF_KANSAI_STATIONS.has(fName) && CENTRAL_BF_KANSAI_STATIONS.has(tName);
+    }
+    return false;
+  }
+
+  function isCentralBarrierFreeSegments(segs, isLoopRoute, stations) {
+    if (isLoopRoute || !Array.isArray(segs) || segs.length === 0) return false;
+    return segs.every(seg => isCentralBarrierFreeSegment(seg, stations));
+  }
+
+  // JR九州 第77条の10第2項 地方交通線内相互発着 特定額表
+  function lookupKyushuLocalOver10SpecialFare(giseiCeil, salesCeil) {
+    if (giseiCeil === 11) return 320;
+    if (giseiCeil === 16) return 360;
+    if (giseiCeil === 17 && salesCeil === 15) return 360;
+    if (giseiCeil === 21 || giseiCeil === 22) return 470;
+    if (giseiCeil === 26 && salesCeil === 23) return 580;
+    if (giseiCeil === 31 && salesCeil === 28) return 700;
+    if (giseiCeil === 36 && salesCeil === 32) return 840;
+    if (giseiCeil === 41 && salesCeil === 37) return 940;
+    if (giseiCeil === 46 && salesCeil === 41) return 1070;
+    if (giseiCeil === 51 && salesCeil === 46) return 1170;
+    if (giseiCeil === 61 && salesCeil === 55) return 1380;
+    if (giseiCeil === 71 && salesCeil === 64) return 1610;
+    if (giseiCeil === 81 && salesCeil === 73) return 1730;
+    if (giseiCeil === 91 && salesCeil === 82) return 1950;
+    if (giseiCeil === 101 && salesCeil === 91) return 2130;
+    if (giseiCeil === 121) return 2670;
+    if (giseiCeil === 141 && salesCeil === 128) return 3150;
+    if (giseiCeil === 161 && salesCeil === 146) return 3580;
+    if (giseiCeil === 181 && salesCeil === 164) return 4120;
+    return null;
+  }
 
   /**
    * 特定区間運賃の適用検索（発着駅・経由路線・ゾーン非適用・会社非跨ぎ・新幹線非利用の厳格一致のみ）
@@ -878,9 +1107,19 @@
     isLocalLineSegment,
     LOCAL_UNDER_10KM_TABLES,
     WEST_DENSHA_TOKUTEI_TABLE,
-    WEST_OSAKA_LOOP_TABLE,
+    calculateWestDenshaBaseFare,
     WEST_DENSHA_TOKUTEI_STATIONS,
     WEST_DENSHA_TOKUTEI_LINES,
+    evaluateWestDenshaAndArt80,
+    isWestDenshaConvSegment,
+    isArticle80ShinkSegment,
+    findArticle80SpecialFare,
+    isTokyoShinagawaShinkansenSegments,
+    isCentralBarrierFreeSegment,
+    isCentralBarrierFreeSegments,
+    ADDON_FARE_SECTIONS,
+    calculateSegmentAddonFare,
+    lookupKyushuLocalOver10SpecialFare,
     RULE_70_STATION_NAMES,
     HOKKAIDO_MAIN_FARE_TABLE,
     HOKKAIDO_ADDON_TABLE,

@@ -61,7 +61,7 @@
     'shibuya', 'ikebukuro', 'ueno', 'shinagawa', 'tachikawa', 'hachioji', 'kawasaki',
     'ofuna', 'funabashi', 'kashiwa', 'oyama', 'kumagaya', 'kisarazu', 'atami', 'otsuki', 'shizuoka', 'kyoto',
     'matsumoto', 'nagaoka', 'hachinohe', 'ichinoseki', 'hirosaki', 'aizu-wakamatsu', 'iwaki', 'yonezawa', 'shinjo', 'kitakami', 'kofu',
-    'shin-kobe', 'himeji', 'shin-yamaguchi', 'kokura', 'shin-tosu', 'takeo-onsen', 'shin-takaoka', 'kurobe-unazukionsen', 'kaga-onsen', 'komatsu', 'itoigawa', 'joetsumyoko'
+    'shin-kobe', 'himeji', 'shin-yamaguchi', 'kokura', 'shin-tosu', 'takeo-onsen', 'shin-takaoka', 'kurobe-unazukionsen', 'kaga-onsen', 'komatsu', 'itoigawa', 'st-afiv4v'
   ]);
 
   const TIER2_STATION_NAMES = new Set([
@@ -6462,24 +6462,24 @@
     'mihara', 'higashi-hiroshima', 'hiroshima', 'shin-iwakuni', 'tokuyama',
     'shin-yamaguchi', 'asa', 'shin-shimonoseki', 'kokura', 'hakata',
     'shin-tosu', 'kurume', 'chikugo-funagoya', 'shin-omuta', 'shin-tamana',
-    'kumamoto', 'shin-yatsushiro', 'shin-minamata', 'izumi', 'sendai-kagoshima', 'kagoshima-chuo'
+    'kumamoto', 'shin-yatsushiro', 'shin-minamata', 'izumi', 'st-gevc-1', 'kagoshima-chuo'
   ];
 
   const TOHOKU_ORDER = [
     'tokyo', 'ueno', 'omiya', 'oyama', 'utsunomiya', 'nasushiobara', 'shin-shirakawa',
-    'koriyama', 'fukushima', 'st-fg858s', 'sendai', 'furukawa', 'kurikoma-kogen',
-    'ichinoseki', 'mizusawa-esashi', 'kitakami', 'morioka', 'iwate-numakunai',
-    'ninohe', 'hachinohe', 'shichinohe-towada', 'shin-aomori'
+    'koriyama', 'fukushima', 'st-fg858s', 'sendai', 'st-es8p', 'st-dx8jzh',
+    'ichinoseki', 'st-e3qtyh', 'kitakami', 'morioka', 'st-91cprs',
+    'st-dwdo', 'hachinohe', 'st-xn012o', 'shin-aomori'
   ];
 
   const JOETSU_ORDER = [
-    'tokyo', 'ueno', 'omiya', 'kumagaya', 'honjowaseda', 'takasaki', 'jomo-kogen',
-    'echigo-yuzawa', 'urasa', 'nagaoka', 'tsubamesanjo', 'niigata'
+    'tokyo', 'ueno', 'omiya', 'kumagaya', 'honjowaseda', 'takasaki', 'jomokogen',
+    'echigo-yuzawa', 'st-j1ka', 'nagaoka', 'st-h22od', 'niigata'
   ];
 
   const HOKURIKU_ORDER = [
-    'tokyo', 'ueno', 'omiya', 'kumagaya', 'honjowaseda', 'takasaki', 'annaka-haruna',
-    'karuizawa', 'sakudaira', 'ueda', 'nagano', 'iiyama', 'joetsumyoko',
+    'tokyo', 'ueno', 'omiya', 'kumagaya', 'honjowaseda', 'takasaki', 'annakaharuna',
+    'karuizawa', 'sakudaira', 'ueda', 'nagano', 'iiyama', 'st-afiv4v',
     'itoigawa', 'kurobe-unazukionsen', 'toyama', 'shin-takaoka', 'kanazawa',
     'komatsu', 'kaga-onsen', 'awara-onsen', 'fukui', 'echizen-takefu', 'tsuruga'
   ];
@@ -8224,6 +8224,23 @@
           text: `特定区間運賃（${fr.appliedSpecialFare.name}）`,
           detail: `特定区間運賃（${(fr.appliedSpecialFare.fare || 0).toLocaleString()}円）を適用`,
           cls: 'tag-success'
+        });
+      }
+      if (fr.addonFare && fr.addonFare > 0) {
+        const addonDetail = Array.isArray(fr.appliedAddonFares) && fr.appliedAddonFares.length > 0
+          ? fr.appliedAddonFares.map(a => `${a.name} +${a.addOn}円`).join('・')
+          : `+${fr.addonFare}円`;
+        tags.push({
+          text: `加算運賃（+${fr.addonFare}円）`,
+          detail: `加算普通旅客運賃（${addonDetail}）を合算`,
+          cls: 'tag-primary'
+        });
+      }
+      if (fr.barrierFreeFee && fr.barrierFreeFee > 0) {
+        tags.push({
+          text: `バリアフリー料金（+${fr.barrierFreeFee}円）`,
+          detail: `鉄道駅バリアフリー料金（${fr.barrierFreeFee}円）をあわせ収受`,
+          cls: 'tag-primary'
         });
       }
       if (fr.hasBranchShortening) {

@@ -45,8 +45,8 @@ window.JR_LINES = LINES;
 window.JR_CATEGORIES = CATEGORIES;
 
 require(path.resolve(ROOT_DIR, 'data', 'official-kilos.js'));
-require(path.resolve(ROOT_DIR, 'data', 'fare-rules-data.js'));
-require(path.resolve(ROOT_DIR, 'fare-engine.js'));
+const FareRulesData = require(path.resolve(ROOT_DIR, 'data', 'fare-rules-data.js'));
+const FareEngine = require(path.resolve(ROOT_DIR, 'fare-engine.js'));
 const RouteEngine = require(path.resolve(ROOT_DIR, 'route-engine.js'));
 const OptimizerEngine = require(path.resolve(ROOT_DIR, 'optimizer-engine.js'));
 
@@ -335,6 +335,7 @@ function assertCase(tc, execOut) {
 
     const fareRulesFields = [
       'fareKm', 'adultFare', 'childFare', 'studentFare', 'isStudentEligible',
+      'addonFare', 'barrierFreeFee',
       'stopoverAllowed', 'validityDays', 'displayDeptName', 'displayDestName',
       'deptZoneApplied', 'destZoneApplied', 'article69Applied', 'hasBranchShortening',
       'isSuburbanOnly', 'suburbanAreaName', 'isInterCompany', 'primaryCompany',
@@ -408,6 +409,14 @@ function assertCase(tc, execOut) {
       for (const sub of exp.badgeLabelsIncludes) {
         if (!labels.some(l => l.includes(sub))) {
           mismatches.push(`badgeLabelsIncludes: missing "${sub}" in [${labels.join(', ')}]`);
+        }
+      }
+    }
+    if (Array.isArray(exp.badgeLabelsExcludes)) {
+      const labels = (res.parallelRuleBadges || []).map(b => b.label || '');
+      for (const sub of exp.badgeLabelsExcludes) {
+        if (labels.some(l => l.includes(sub))) {
+          mismatches.push(`badgeLabelsExcludes: unexpectedly found "${sub}" in [${labels.join(', ')}]`);
         }
       }
     }
@@ -492,11 +501,104 @@ function assertCase(tc, execOut) {
 }
 
 // -------------------------------------------------------
+// 駅ID実在検証（主要ルール・新幹線バイパス定義の自動整合チェック）
+// -------------------------------------------------------
+function validateHardcodedStationIds() {
+  const errors = [];
+  const checkId = (source, id) => {
+    if (!id || !STATIONS[id]) {
+      errors.push(`${source}: unknown station ID "${id}"`);
+    }
+  };
+
+  // 1. data/fare-rules-data.js の分岐・折り返し特例 / 加算運賃区間
+  const exemptionLists = [
+    ['fare-rules-data.BRANCH_PASS_EXEMPTIONS', FareRulesData.BRANCH_PASS_EXEMPTIONS || []],
+    ['fare-rules-data.SPECIFIC_TRAIN_TURNAROUND_EXEMPTIONS', FareRulesData.SPECIFIC_TRAIN_TURNAROUND_EXEMPTIONS || []]
+  ];
+  for (const [srcName, list] of exemptionLists) {
+    for (const item of list) {
+      checkId(`${srcName}(${item.id}).branchStationId`, item.branchStationId);
+      checkId(`${srcName}(${item.id}).turnaroundStationId`, item.turnaroundStationId);
+      (item.intermediateStationIds || []).forEach(id => checkId(`${srcName}(${item.id}).intermediate`, id));
+      (item.shinkansenBypassConfigs || []).forEach(cfg => {
+        checkId(`${srcName}(${item.id}).adjStationId`, cfg.adjStationId);
+        (cfg.passedMainNeighborIds || []).forEach(id => checkId(`${srcName}(${item.id}).passedMainNeighbor`, id));
+      });
+    }
+  }
+  if (Array.isArray(FareRulesData.ADDON_FARE_SECTIONS)) {
+    for (const sec of FareRulesData.ADDON_FARE_SECTIONS) {
+      checkId(`fare-rules-data.ADDON_FARE_SECTIONS(${sec.id}).fromId`, sec.fromId);
+      checkId(`fare-rules-data.ADDON_FARE_SECTIONS(${sec.id}).toId`, sec.toId);
+      if (Array.isArray(sec.stationIds)) {
+        sec.stationIds.forEach(id => checkId(`fare-rules-data.ADDON_FARE_SECTIONS(${sec.id}).stationIds`, id));
+      }
+    }
+  }
+
+  // 2. fare-engine.js の境界駅・中心駅定義
+  const borderTable = FareEngine.BORDER_TO_CENTER_KILOS || {};
+  for (const key of Object.keys(borderTable)) {
+    const parts = key.split('::');
+    if (parts.length === 2) checkId(`fare-engine.BORDER_TO_CENTER_KILOS(${key})`, parts[1]);
+  }
+  for (const [zid, zone] of Object.entries(FareRulesData.SPECIFIC_CITY_ZONES || {})) {
+    if (zone && zone.centerId) checkId(`SPECIFIC_CITY_ZONES.${zid}.centerId`, zone.centerId);
+  }
+
+  // 3. route-engine.js / optimizer-engine.js / app.js の新幹線バイパス・代表駅配列
+  const extractStringsFromBlocks = (fileName, patterns) => {
+    const src = fs.readFileSync(path.resolve(ROOT_DIR, fileName), 'utf8');
+    for (const { label, regex, mode } of patterns) {
+      const m = src.match(regex);
+      if (!m) {
+        errors.push(`${fileName}:${label}: definition block not found for ID audit`);
+        continue;
+      }
+      if (mode === 'pairs') {
+        const pairRe = /(?:fromId|toId)\s*:\s*'([^']+)'/g;
+        let sm;
+        while ((sm = pairRe.exec(m[0])) !== null) {
+          checkId(`${fileName}.${label}`, sm[1]);
+        }
+      } else {
+        const strRe = /'([^']+)'/g;
+        let sm;
+        while ((sm = strRe.exec(m[0])) !== null) {
+          const val = sm[1];
+          if (val.startsWith('shinkansen-') || val === 'tokaido-shinkansen') continue;
+          checkId(`${fileName}.${label}`, val);
+        }
+      }
+    }
+  };
+
+  extractStringsFromBlocks('route-engine.js', [
+    { label: 'SHARED_SHINKANSEN_EXCLUDE_STATIONS', regex: /const SHARED_SHINKANSEN_EXCLUDE_STATIONS\s*=\s*\{[\s\S]*?\n\s*\};/ },
+    { label: 'TOKAIDO_SHINKANSEN_SEPARATE_STATIONS', regex: /const TOKAIDO_SHINKANSEN_SEPARATE_STATIONS\s*=\s*new Set\(\[[\s\S]*?\]\);/ }
+  ]);
+  extractStringsFromBlocks('optimizer-engine.js', [
+    { label: 'SUBURBAN_BYPASS_SHINKANSEN_PAIRS', mode: 'pairs', regex: /const SUBURBAN_BYPASS_SHINKANSEN_PAIRS\s*=\s*\[[\s\S]*?\n\s*\];/ },
+    { label: 'TOKAIDO_SHINKANSEN_SEPARATE_SET', regex: /const TOKAIDO_SHINKANSEN_SEPARATE_SET\s*=\s*new Set\(\[[\s\S]*?\]\);/ }
+  ]);
+  extractStringsFromBlocks('app.js', [
+    { label: 'TOKAIDO_SANYO_ORDER', regex: /const TOKAIDO_SANYO_ORDER\s*=\s*\[[\s\S]*?\];/ },
+    { label: 'TOHOKU_ORDER', regex: /const TOHOKU_ORDER\s*=\s*\[[\s\S]*?\];/ },
+    { label: 'JOETSU_ORDER', regex: /const JOETSU_ORDER\s*=\s*\[[\s\S]*?\];/ },
+    { label: 'HOKURIKU_ORDER', regex: /const HOKURIKU_ORDER\s*=\s*\[[\s\S]*?\];/ }
+  ]);
+
+  return errors;
+}
+
+// -------------------------------------------------------
 // メイン実行
 // -------------------------------------------------------
 function main() {
   const t0 = Date.now();
   const filters = parseCliArgs(process.argv.slice(2));
+  const idAuditErrors = validateHardcodedStationIds();
 
   if (!fs.existsSync(CASES_PATH)) {
     console.error(`テストケースファイルが見つかりません: ${CASES_PATH}`);
@@ -589,7 +691,12 @@ function main() {
     });
   }
 
-  if (activeFailures.length > 0) {
+  if (idAuditErrors.length > 0) {
+    console.log('\n--- Hardcoded Station ID Integrity Errors ---');
+    idAuditErrors.forEach(msg => console.log(`  * ${msg}`));
+  }
+
+  if (activeFailures.length > 0 || idAuditErrors.length > 0) {
     console.log('\n--- Active Failures ---');
     activeFailures.forEach(({ tc, mismatches }) => {
       console.log(`  * ${tc.id} [${tc.ruleId}]: ${mismatches.join(' | ')}`);

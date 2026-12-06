@@ -68,8 +68,8 @@
     { fromId: 'sendai', toId: 'st-fg858s', name: '仙台〜白石蔵王' },
     { fromId: 'st-fg858s', toId: 'sendai', name: '白石蔵王〜仙台' },
     // 新潟近郊
-    { fromId: 'niigata', toId: 'tsubamesanjo', name: '新潟〜燕三条' },
-    { fromId: 'tsubamesanjo', toId: 'niigata', name: '燕三条〜新潟' }
+    { fromId: 'niigata', toId: 'st-h22od', name: '新潟〜燕三条' },
+    { fromId: 'st-h22od', toId: 'niigata', name: '燕三条〜新潟' }
   ];
 
   // 2駅間の直線距離（km）計算
@@ -80,21 +80,16 @@
     return Math.sqrt(dLat * dLat + dLng * dLng);
   }
 
-  // 2026年3月14日改定: 東海道新幹線（東京〜熱海間）および山陽新幹線（新下関〜博多間）は並行在来線と完全別線
+  // 2026年3月14日改定: 東海道新幹線（東京〜熱海間）は並行在来線と完全別線
   const TOKAIDO_SHINKANSEN_SEPARATE_SET = new Set(['tokyo', 'shinagawa', 'shin-yokohama', 'odawara', 'atami']);
-  const SANYO_SHINKANSEN_SEPARATE_SET = new Set(['shin-shimonoseki', 'kokura', 'hakata']);
 
   /**
    * 新幹線バイパス区間が完全別線（並行在来線代用不可・要特急券）か判定
    * - 東海道新幹線（東京〜熱海間）
-   * - 山陽新幹線（新下関〜博多間）
    */
   function isSeparateShinkansenBypassPair(fromId, toId) {
     if (!fromId || !toId) return false;
     if (TOKAIDO_SHINKANSEN_SEPARATE_SET.has(fromId) && TOKAIDO_SHINKANSEN_SEPARATE_SET.has(toId)) {
-      return true;
-    }
-    if (SANYO_SHINKANSEN_SEPARATE_SET.has(fromId) && SANYO_SHINKANSEN_SEPARATE_SET.has(toId)) {
       return true;
     }
     return false;
@@ -703,20 +698,22 @@
     const cumHokkaido = new Int32Array(N + 1);
     const cumShikoku = new Int32Array(N + 1);
     const cumKyushu = new Int32Array(N + 1);
-    const cumOsakaLoop = new Int32Array(N + 1);
-    const cumDenshaTokutei = new Int32Array(N + 1);
-    const cumWestDenshaLines = new Int32Array(N + 1);
+    const cumCentralBF = new Int32Array(N + 1);
+    const cumWestDenshaConv = new Int32Array(N + 1);
+    const cumWestArt80Shink = new Int32Array(N + 1);
+    const cumAddonChitose = new Int32Array(N + 1);
+    const cumAddonHinenoRinku = new Int32Array(N + 1);
+    const cumAddonRinkuKanku = new Int32Array(N + 1);
+    const cumAddonSeto = new Int32Array(N + 1);
+    const cumAddonMiyazaki = new Int32Array(N + 1);
     const cumRuleShinkansen = new Int32Array(N + 1);
     const normNodeNames = new Array(N + 1);
 
     const westDenshaSet = (FareRulesData && FareRulesData.WEST_DENSHA_TOKUTEI_STATIONS) ? FareRulesData.WEST_DENSHA_TOKUTEI_STATIONS : null;
-    const westDenshaLineSet = (FareRulesData && FareRulesData.WEST_DENSHA_TOKUTEI_LINES) ? FareRulesData.WEST_DENSHA_TOKUTEI_LINES : null;
     for (let idx = 0; idx <= N; idx++) {
       const stId = nodeIds[idx];
       const stName = (stations[stId] && stations[stId].name) ? stations[stId].name : stId;
       normNodeNames[idx] = String(stName).replace(/ヶ/g, 'ケ');
-      const inDensha = (westDenshaSet && westDenshaSet.has(stName)) ? 1 : 0;
-      cumDenshaTokutei[idx] = (idx > 0 ? cumDenshaTokutei[idx - 1] : 0) + inDensha;
     }
 
     const segCompanies = new Array(N);
@@ -733,7 +730,18 @@
       const isSegRuleShink = (FareRulesData && FareRulesData.isRuleShinkansenSegment)
         ? FareRulesData.isRuleShinkansenSegment(seg)
         : !!(seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-')));
-      const inWestDenshaLine = !isSegRuleShink && seg.lineId && (!westDenshaLineSet || westDenshaLineSet.has(seg.lineId));
+      const inWestConv = (FareRulesData && FareRulesData.isWestDenshaConvSegment)
+        ? FareRulesData.isWestDenshaConvSegment(seg, stations)
+        : false;
+      const inWestArt80Shink = (FareRulesData && FareRulesData.isArticle80ShinkSegment)
+        ? FareRulesData.isArticle80ShinkSegment(seg, stations)
+        : false;
+      const inCentralBF = (FareRulesData && FareRulesData.isCentralBarrierFreeSegment)
+        ? FareRulesData.isCentralBarrierFreeSegment(seg, stations)
+        : false;
+
+      const sFrom = seg.from || seg.fromId;
+      const sTo = seg.to || seg.toId;
 
       cumTotal[s + 1] = cumTotal[s] + tenths;
       cumTrunk[s + 1] = cumTrunk[s] + (isLocal ? 0 : tenths);
@@ -744,8 +752,14 @@
       cumHokkaido[s + 1] = cumHokkaido[s] + (comp === 'hokkaido' ? tenths : 0);
       cumShikoku[s + 1] = cumShikoku[s] + (comp === 'shikoku' ? tenths : 0);
       cumKyushu[s + 1] = cumKyushu[s] + (comp === 'kyushu' ? tenths : 0);
-      cumOsakaLoop[s + 1] = cumOsakaLoop[s] + (seg.lineId === 'osaka-loop' ? 1 : 0);
-      cumWestDenshaLines[s + 1] = cumWestDenshaLines[s] + (inWestDenshaLine ? 1 : 0);
+      cumCentralBF[s + 1] = cumCentralBF[s] + (inCentralBF ? 1 : 0);
+      cumWestDenshaConv[s + 1] = cumWestDenshaConv[s] + (inWestConv ? 1 : 0);
+      cumWestArt80Shink[s + 1] = cumWestArt80Shink[s] + (inWestArt80Shink ? 1 : 0);
+      cumAddonChitose[s + 1] = cumAddonChitose[s] + (((sFrom === 'st-cm78n' && sTo === 'st-1hea2id') || (sFrom === 'st-1hea2id' && sTo === 'st-cm78n')) ? 1 : 0);
+      cumAddonHinenoRinku[s + 1] = cumAddonHinenoRinku[s] + (((sFrom === 'st-fftcq' && sTo === 'st-ms9ics') || (sFrom === 'st-ms9ics' && sTo === 'st-fftcq')) ? 1 : 0);
+      cumAddonRinkuKanku[s + 1] = cumAddonRinkuKanku[s] + (((sFrom === 'st-ms9ics' && sTo === 'st-jg5rrm') || (sFrom === 'st-jg5rrm' && sTo === 'st-ms9ics')) ? 1 : 0);
+      cumAddonSeto[s + 1] = cumAddonSeto[s] + (((sFrom === 'st-ec9y' && sTo === 'st-dudjm') || (sFrom === 'st-dudjm' && sTo === 'st-ec9y')) ? 1 : 0);
+      cumAddonMiyazaki[s + 1] = cumAddonMiyazaki[s] + (((sFrom === 'st-ke6x' && sTo === 'st-byia6t') || (sFrom === 'st-byia6t' && sTo === 'st-ke6x')) ? 1 : 0);
       cumRuleShinkansen[s + 1] = cumRuleShinkansen[s] + (isSegRuleShink ? 1 : 0);
     }
 
@@ -902,34 +916,46 @@
 
       const rawStage4Km = Math.round((trunkKm + localKm) * 10) / 10;
       const segCount = j - i;
+      const isLoopSub = (nodeIds[i] === nodeIds[j]);
       const subHasRuleShinkansen = (cumRuleShinkansen[j] - cumRuleShinkansen[i]) > 0;
       const isLocalOnly = (trunkKm === 0 && localKm > 0);
-      const isMixedUnder10km = (trunkKm > 0 && localKm > 0 && rawStage4Km <= 10.0);
-      const isOsakaLoopOnly = (cumOsakaLoop[j] - cumOsakaLoop[i] === segCount) && rawStage4Km <= 25;
-      const denshaCount = cumDenshaTokutei[j] - (i > 0 ? cumDenshaTokutei[i - 1] : 0);
-      const isDenshaTokuteiOnly = (
-        primaryCompany === 'west' &&
-        !isInterCompany &&
-        rawStage4Km <= 100 &&
-        !subHasRuleShinkansen &&
-        (cumWestDenshaLines[j] - cumWestDenshaLines[i] === segCount) &&
-        !!westDenshaSet &&
-        denshaCount === (segCount + 1)
-      );
+      const isShikokuOrKyushuSingle = (!isInterCompany && (primaryCompany === 'shikoku' || primaryCompany === 'kyushu'));
+      const isMixedUnder10km = (trunkKm > 0 && localKm > 0 && rawStage4Km <= 10.0 && !isShikokuOrKyushuSingle);
+      const isMixedGisei = (trunkKm > 0 && localKm > 0 && isShikokuOrKyushuSingle);
 
+      const westConvCnt = cumWestDenshaConv[j] - cumWestDenshaConv[i];
+      const westArt80ShinkCnt = cumWestArt80Shink[j] - cumWestArt80Shink[i];
+      let isDenshaTokuteiOnly = false;
+      let isArt80Sub = false;
+      if (!isLoopSub && segCount > 0 && (westConvCnt + westArt80ShinkCnt) === segCount) {
+        if (westArt80ShinkCnt === 0) {
+          isDenshaTokuteiOnly = true;
+        } else if (westDenshaSet) {
+          const dN = normNodeNames[i];
+          const aN = normNodeNames[j];
+          if ((dN === '新神戸' || westDenshaSet.has(dN)) && (aN === '新神戸' || westDenshaSet.has(aN))) {
+            isDenshaTokuteiOnly = true;
+            isArt80Sub = true;
+          }
+        }
+      }
+
+      const convertedLocalKm = Math.round(localKm * 1.1 * 10) / 10;
       let fareKm = rawStage4Km;
-      if (isOsakaLoopOnly || isDenshaTokuteiOnly) {
+      if (isDenshaTokuteiOnly) {
         fareKm = rawStage4Km;
       } else if (trunkKm > 0 && localKm > 0) {
-        fareKm = isMixedUnder10km ? rawStage4Km : Math.ceil(trunkKm + localKm * 1.1);
+        fareKm = isMixedUnder10km
+          ? rawStage4Km
+          : Math.ceil((Math.round(trunkKm * 10) + Math.round(convertedLocalKm * 10)) / 10);
       } else if (trunkKm === 0 && localKm > 0) {
-        fareKm = (localKm <= 10) ? localKm : Math.ceil(localKm * 1.1);
+        fareKm = (!isShikokuOrKyushuSingle && localKm <= 10) ? localKm : Math.ceil(convertedLocalKm);
       } else {
         fareKm = trunkKm;
       }
 
-      fareOptsScratch.company = primaryCompany;
-      fareOptsScratch.isInterCompany = isInterCompany;
+      fareOptsScratch.company = isDenshaTokuteiOnly ? 'west' : primaryCompany;
+      fareOptsScratch.isInterCompany = isDenshaTokuteiOnly ? false : isInterCompany;
       fareOptsScratch.eastKm = eastKm;
       fareOptsScratch.centralKm = centralKm;
       fareOptsScratch.hokkaidoKm = hokkaidoKm;
@@ -937,15 +963,23 @@
       fareOptsScratch.kyushuKm = kyushuKm;
       fareOptsScratch.isLocalOnly = isLocalOnly;
       fareOptsScratch.isMixedUnder10km = isMixedUnder10km;
-      fareOptsScratch.isOsakaLoopOnly = isOsakaLoopOnly;
+      fareOptsScratch.isMixedGisei = isMixedGisei;
+      fareOptsScratch.salesKmRounded = Math.ceil(rawStage4Km);
       fareOptsScratch.isDenshaTokuteiOnly = isDenshaTokuteiOnly;
 
       let adultFare = (FareEngine && FareEngine.calculateBaseFare)
         ? FareEngine.calculateBaseFare(fareKm, fareOptsScratch)
         : 0;
 
-      // D-04: 特定区間運賃反映 (ゾーン非適用域 <=100km / 非跨線 / 新幹線非利用 / 発着・経由路線厳格一致)
-      if (!isInterCompany && !subHasRuleShinkansen && nodeIds[i] !== nodeIds[j]) {
+      // D-04 / 第79条の2 / 第80条: 特定区間運賃反映
+      if (!isLoopSub && ((nodeIds[i] === 'tokyo' && nodeIds[j] === 'shinagawa') || (nodeIds[i] === 'shinagawa' && nodeIds[j] === 'tokyo')) &&
+          FareRulesData && FareRulesData.isTokyoShinagawaShinkansenSegments &&
+          FareRulesData.isTokyoShinagawaShinkansenSegments(segs.slice(i, j))) {
+        if (170 < adultFare) adultFare = 170;
+      } else if (isArt80Sub && FareRulesData && FareRulesData.findArticle80SpecialFare) {
+        const sp80 = FareRulesData.findArticle80SpecialFare(normNodeNames[i], normNodeNames[j]);
+        if (sp80 && sp80.fare < adultFare) adultFare = sp80.fare;
+      } else if (!isInterCompany && !subHasRuleShinkansen && !isLoopSub) {
         const dNorm = normNodeNames[i];
         const aNorm = normNodeNames[j];
         if (specialEndpointSet.has(dNorm) && specialEndpointSet.has(aNorm)) {
@@ -968,6 +1002,22 @@
             }
           }
         }
+      }
+
+      // D-05: 加算普通旅客運賃反映
+      if (cumAddonChitose[j] - cumAddonChitose[i] > 0) adultFare += 20;
+      const hasHR = (cumAddonHinenoRinku[j] - cumAddonHinenoRinku[i]) > 0;
+      const hasRK = (cumAddonRinkuKanku[j] - cumAddonRinkuKanku[i]) > 0;
+      if (hasHR && hasRK) adultFare += 220;
+      else if (hasHR) adultFare += 160;
+      else if (hasRK) adultFare += 170;
+      if (cumAddonSeto[j] - cumAddonSeto[i] > 0) adultFare += 110;
+      if (cumAddonMiyazaki[j] - cumAddonMiyazaki[i] > 0) adultFare += 130;
+
+      // 第140条: 鉄道駅バリアフリー料金 (+10円)
+      const isCentralBFSub = (!isLoopSub && !isInterCompany && primaryCompany === 'central' && segCount > 0 && (cumCentralBF[j] - cumCentralBF[i]) === segCount);
+      if (isDenshaTokuteiOnly || isCentralBFSub) {
+        adultFare += 10;
       }
 
       if (fareType === 'child') {
@@ -1420,7 +1470,7 @@
       const st = stations[id];
       if (!st) return false;
       return (st.lat >= 37.0 && st.lat <= 38.5 && st.lng >= 138.5 && st.lng <= 139.5);
-    }) || allNodes.some(id => ['niigata', 'tsubamesanjo', 'nagaoka'].includes(id));
+    }) || allNodes.some(id => ['niigata', 'st-h22od', 'nagaoka'].includes(id));
 
     const maxLegCost = Math.min(Math.max(baseRoute.totalKm * 1.8, 220), baseRoute.totalKm > 350 ? 280 : 400);
     const baseFare = getTicketPrice(baseRoute.fareRules, options.fareType || 'adult');
@@ -1444,7 +1494,7 @@
       if (['kokura', 'hakata'].includes(pair.fromId) && !hasKyushuArea) continue;
       if (['shin-osaka', 'kyoto', 'shin-kobe'].includes(pair.fromId) && !hasKansaiArea) continue;
       if (['sendai', 'st-fg858s'].includes(pair.fromId) && !hasSendaiArea) continue;
-      if (['niigata', 'tsubamesanjo'].includes(pair.fromId) && !hasNiigataArea) continue;
+      if (['niigata', 'st-h22od'].includes(pair.fromId) && !hasNiigataArea) continue;
       if (['tokyo', 'ueno', 'shinagawa', 'omiya', 'shin-yokohama'].includes(pair.fromId) && !hasTokyoArea) continue;
 
       if (nodeIndexMap.has(pair.fromId) && nodeIndexMap.has(pair.toId)) {
@@ -1533,8 +1583,8 @@
       }
       if (hasNiigataArea) {
         insertCandidatePatterns.push(
-          { fromId: 'niigata', toId: 'tsubamesanjo', name: '新潟〜燕三条', insertVias: ['niigata', 'tsubamesanjo'] },
-          { fromId: 'tsubamesanjo', toId: 'niigata', name: '燕三条〜新潟', insertVias: ['tsubamesanjo', 'niigata'] }
+          { fromId: 'niigata', toId: 'st-h22od', name: '新潟〜燕三条', insertVias: ['niigata', 'st-h22od'] },
+          { fromId: 'st-h22od', toId: 'niigata', name: '燕三条〜新潟', insertVias: ['st-h22od', 'niigata'] }
         );
       }
 
