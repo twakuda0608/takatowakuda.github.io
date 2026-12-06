@@ -628,8 +628,8 @@
     'yokohama::tsurumi': 7.1,
     'yokohama::totsuka': 12.1,
     'yokohama::st-aqqxtt': 31.5, // 羽沢横浜国大
-    'yokohama::nagatsuta': 19.5,
-    'yokohama::shin-yokohama': 7.7,
+    'yokohama::nagatsuta': 19.7,
+    'yokohama::shin-yokohama': 7.9,
     'yokohama::yako': 13.2,
     // 名古屋市内 (nagoya) - 中心駅: 名古屋
     'nagoya::nagoya': 0,
@@ -651,7 +651,7 @@
     'osaka::st-fay72': 15.3, // 新加美
     'osaka::st-fmt93': 17.6, // 杉本町
     'osaka::st-er5a': 16.1, // 加美
-    // 神戸市内 (kobe) - 中心駅: 三ノ宮 (新神戸は旅規第86条により三ノ宮と同距離扱い = 0km)
+    // 神戸市内 (kobe) - 中心駅: 神戸 (新神戸は旅規第86条により神戸と同距離扱い = 0km)
     'kobe::shin-kobe': 0,
     'kobe::st-f4sq3j': 12.5, // 甲南山手
     'kobe::st-edhy': 1.8, // 兵庫
@@ -1435,6 +1435,8 @@
         const fName = s.fromName || (stations[fId] ? stations[fId].name : fId);
         const tName = s.toName || (stations[tId] ? stations[tId].name : tId);
         if (!fName || !tName) return false;
+        // 第86条第2項・第87条第2項: 東京〜品川間の東海道新幹線は東海道本線とみなしゾーン判定を妨げない
+        if ((fName === '東京' && tName === '品川') || (fName === '品川' && tName === '東京')) return false;
         if (!isStationInZoneLocal(fId, fName, zone) || !isStationInZoneLocal(tId, tName, zone)) return false;
         return (fId === endId || tId === endId || fName === endName || tName === endName);
       });
@@ -1763,9 +1765,15 @@
 
     // C. 異なるゾーンまたは片側ゾーン発着
     if (!deptApplied && !destApplied) {
-      if (!isSameCityZone && deptCityZone && !isZoneReentry(deptCityZone, true, false) && !hasExplicitShinkansenWhollyInZone(deptCityZone, 'dept')) {
+      const deptCityEligible = !isSameCityZone && !!deptCityZone && !isZoneReentry(deptCityZone, true, false) && !hasExplicitShinkansenWhollyInZone(deptCityZone, 'dept');
+      const destCityEligible = !isSameCityZone && !!destCityZone && !isZoneReentry(destCityZone, false, true) && !hasExplicitShinkansenWhollyInZone(destCityZone, 'dest');
+
+      if (deptCityEligible && destCityEligible) {
+        // 異なる特定都区市内相互発着は中心駅間営業キロが200kmを超える場合に限り両端適用（第86条第1項）
         const dInfo = calcDeptBorder(deptCityZone);
-        if (dInfo.deptCenterKm > 200.0) {
+        const aInfo = calcDestBorder(destCityZone);
+        const bothCenterKm = totalKm + dInfo.deptDelta + aInfo.destDelta;
+        if (bothCenterKm > 200.0) {
           deptApplied = true;
           candidateDeptZone = deptCityZone;
           displayDeptName = deptCityZone.displayName;
@@ -1773,8 +1781,42 @@
           deptBorderStationId = dInfo.deptBorderStationId;
           deptBorderSegIdx = dInfo.deptBorderSegIdx;
           distDeptToBorder = dInfo.distDeptToBorder;
+
+          destApplied = true;
+          candidateDestZone = destCityZone;
+          displayDestName = destCityZone.displayName;
+          destDelta = aInfo.destDelta;
+          destBorderStationId = aInfo.destBorderStationId;
+          destBorderSegIdx = aInfo.destBorderSegIdx;
+          distBorderToDest = aInfo.distBorderToDest;
+        }
+      } else {
+        if (deptCityEligible) {
+          const dInfo = calcDeptBorder(deptCityZone);
+          if (dInfo.deptCenterKm > 200.0) {
+            deptApplied = true;
+            candidateDeptZone = deptCityZone;
+            displayDeptName = deptCityZone.displayName;
+            deptDelta = dInfo.deptDelta;
+            deptBorderStationId = dInfo.deptBorderStationId;
+            deptBorderSegIdx = dInfo.deptBorderSegIdx;
+            distDeptToBorder = dInfo.distDeptToBorder;
+          }
+        }
+        if (destCityEligible) {
+          const aInfo = calcDestBorder(destCityZone);
+          if (aInfo.destCenterKm > 200.0) {
+            destApplied = true;
+            candidateDestZone = destCityZone;
+            displayDestName = destCityZone.displayName;
+            destDelta = aInfo.destDelta;
+            destBorderStationId = aInfo.destBorderStationId;
+            destBorderSegIdx = aInfo.destBorderSegIdx;
+            distBorderToDest = aInfo.distBorderToDest;
+          }
         }
       }
+
       // 同一特定都区市内（東京都区内）でも200km以下不成立かつ片側のみ山手線内の場合は第87条判定へフォールバック可能
       if (!deptApplied && !isSameYamanote && isDeptYamanote && !isZoneReentry(yamanoteZone, true, false) && !hasExplicitShinkansenWhollyInZone(yamanoteZone, 'dept')) {
         const yInfo = calcDeptBorder(yamanoteZone);
@@ -1786,19 +1828,6 @@
           deptBorderStationId = yInfo.deptBorderStationId;
           deptBorderSegIdx = yInfo.deptBorderSegIdx;
           distDeptToBorder = yInfo.distDeptToBorder;
-        }
-      }
-
-      if (!isSameCityZone && destCityZone && !isZoneReentry(destCityZone, false, true) && !hasExplicitShinkansenWhollyInZone(destCityZone, 'dest')) {
-        const aInfo = calcDestBorder(destCityZone);
-        if (aInfo.destCenterKm > 200.0) {
-          destApplied = true;
-          candidateDestZone = destCityZone;
-          displayDestName = destCityZone.displayName;
-          destDelta = aInfo.destDelta;
-          destBorderStationId = aInfo.destBorderStationId;
-          destBorderSegIdx = aInfo.destBorderSegIdx;
-          distBorderToDest = aInfo.distBorderToDest;
         }
       }
       if (!destApplied && !isSameYamanote && isDestYamanote && !isZoneReentry(yamanoteZone, false, true) && !hasExplicitShinkansenWhollyInZone(yamanoteZone, 'dest')) {
@@ -1883,11 +1912,18 @@
       }
     } else {
       // 幹地混在
-      if (roundedTotal <= 10 && FareRulesData && FareRulesData.LOCAL_UNDER_10KM_TABLES) {
-        if (company === 'kyushu') {
+      if (company === 'kyushu') {
+        if (giseiTotalKm <= 10) {
+          // 第85条第1項第4号ハただし書: 運賃計算キロ10km以下に限り第84条の5第2号 − 第84条第1号
           aloneFare = calculateKyushuBaseFare(giseiTotalKm);
-          honshuRefFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
-        } else if (company === 'shikoku') {
+          honshuRefFare = calculateCentralWestBaseFare(giseiTotalKm);
+        } else {
+          // 第85条第1項第4号ロ: 11km以上は第81条の5 − 第81条
+          aloneFare = calculateBaseFare(giseiTotalKm, { company, isInterCompany: false, isLocalOnly: false, isMixedGisei: true });
+          honshuRefFare = calculateCentralWestBaseFare(giseiTotalKm);
+        }
+      } else if (roundedTotal <= 10 && FareRulesData && FareRulesData.LOCAL_UNDER_10KM_TABLES) {
+        if (company === 'shikoku') {
           aloneFare = calculateShikokuBaseFare(giseiTotalKm);
           honshuRefFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
         } else {
@@ -1933,7 +1969,7 @@
       let baseAmount;
       if (useLocalUnder10Base) {
         baseAmount = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES[under10BaseCompany] || FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedKm);
-      } else if (isLocalOnly && roundedKm > 10 && !hokkaidoKm && !shikokuKm && !kyushuKm && FareRulesData && typeof FareRulesData.calculateLocalOnlyOver10Fare === 'function') {
+      } else if (isLocalOnly && roundedKm > 10 && FareRulesData && typeof FareRulesData.calculateLocalOnlyOver10Fare === 'function') {
         baseAmount = FareRulesData.calculateLocalOnlyOver10Fare(under10BaseCompany, roundedKm);
       } else {
         baseAmount = calculateCentralWestBaseFare(roundedKm);
@@ -2529,9 +2565,13 @@
       if (deptIsOsakaPair !== destIsOsakaPair) {
         const hNodeIdx = workingStationIds.indexOf(himejiId);
         if (hNodeIdx > 0 && hNodeIdx < workingStationIds.length - 1) {
+          const betweenSegs = deptIsOsakaPair ? workingSegments.slice(0, hNodeIdx) : workingSegments.slice(hNodeIdx);
+          const isArt88Corridor = betweenSegs.length > 0 && betweenSegs.every(s => (
+            s && (s.lineId === 'tokaido-west' || s.lineId === 'sanyo-main' || s.lineId === 'shinkansen-sanyo')
+          ));
           const beyondStId = deptIsOsakaPair ? workingStationIds[hNodeIdx + 1] : workingStationIds[hNodeIdx - 1];
           const beyondName = stations[beyondStId] ? stations[beyondStId].name : beyondStId;
-          if (beyondName !== '東姫路' && beyondName !== '西明石') {
+          if (isArt88Corridor && beyondName !== '東姫路' && beyondName !== '西明石') {
             const osakaHimejiLeg = findShortestLegCompat(graph, osakaId, himejiId, { allowShinkansen: false, useShinkansen: false });
             if (osakaHimejiLeg && osakaHimejiLeg.length > 0) {
               article88Applied = true;
@@ -2859,7 +2899,7 @@
           ruleId: 'D-04'
         };
       } else if (isArticle80Applied && typeof FareRulesData.findArticle80SpecialFare === 'function') {
-        specialFareCandidate = FareRulesData.findArticle80SpecialFare(deptName, destName);
+        specialFareCandidate = FareRulesData.findArticle80SpecialFare(deptName, destName, workingSegments, stations);
       } else if (typeof FareRulesData.findSpecialSectionFare === 'function') {
         specialFareCandidate = FareRulesData.findSpecialSectionFare(deptName, destName, {
           workingSegments,
@@ -2901,8 +2941,10 @@
     if (isCentralBF && barrierFreeFee > 0 && graph && workingSegments.length > 0 && FareRulesData && FareRulesData.isCentralBarrierFreeSegment) {
       const candidateOutFares = [];
       const visitedInBf = new Set(workingStationIds);
-      const bfQueue = [{ id: destId, extTenths: 0, prevId: workingSegments[workingSegments.length - 1].from }];
+      const bfQueue = [{ id: destId, extTrunkTenths: 0, extLocalTenths: 0, prevId: workingSegments[workingSegments.length - 1].from }];
       let ops = 0;
+      const baseTrunkTenths = Math.round(calcTrunkKm * 10);
+      const baseLocalTenths = Math.round(calcLocalKm * 10);
       while (bfQueue.length > 0 && ops < 200) {
         ops++;
         const cur = bfQueue.shift();
@@ -2913,14 +2955,32 @@
           if (eComp !== 'central') continue;
           const edgeObj = { from: cur.id, to: e.to, lineId: e.lineId, isShinkansen: e.isShinkansen };
           const edgeTenths = Math.round((e.dist || 0) * 10);
-          const nextTenths = cur.extTenths + edgeTenths;
+          const isLocalEdge = !!(FareRulesData.isLocalLineSegment && FareRulesData.isLocalLineSegment(e.lineId, cur.id, e.to, stations));
+          const nextTrunkTenths = cur.extTrunkTenths + (isLocalEdge ? 0 : edgeTenths);
+          const nextLocalTenths = cur.extLocalTenths + (isLocalEdge ? edgeTenths : 0);
           if (!FareRulesData.isCentralBarrierFreeSegment(edgeObj, stations)) {
-            const extTotalKm = Math.ceil((Math.round(rawStage4Km * 10) + Math.round(calcLocalKm * 0.1 * 10) + nextTenths) / 10);
-            const outFare = calculateCentralWestBaseFare(extTotalKm);
+            const totalTrunkTenths = baseTrunkTenths + nextTrunkTenths;
+            const totalLocalTenths = baseLocalTenths + nextLocalTenths;
+            let extTotalKm;
+            if (totalTrunkTenths > 0 && totalLocalTenths > 0) {
+              if (totalTrunkTenths + totalLocalTenths <= 100) {
+                extTotalKm = Math.ceil((totalTrunkTenths + totalLocalTenths) / 10);
+              } else {
+                const convLocalTenths = Math.round((totalLocalTenths * 11) / 10);
+                extTotalKm = Math.ceil((totalTrunkTenths + convLocalTenths) / 10);
+              }
+            } else if (totalLocalTenths > 0) {
+              extTotalKm = Math.ceil(totalLocalTenths / 10);
+            } else {
+              extTotalKm = Math.ceil(totalTrunkTenths / 10);
+            }
+            const outFare = (totalTrunkTenths === 0 && totalLocalTenths > 0 && extTotalKm > 10 && FareRulesData.calculateLocalOnlyOver10Fare)
+              ? FareRulesData.calculateLocalOnlyOver10Fare('central', extTotalKm)
+              : calculateCentralWestBaseFare(extTotalKm);
             candidateOutFares.push(outFare);
           } else {
             visitedInBf.add(e.to);
-            bfQueue.push({ id: e.to, extTenths: nextTenths, prevId: cur.id });
+            bfQueue.push({ id: e.to, extTrunkTenths: nextTrunkTenths, extLocalTenths: nextLocalTenths, prevId: cur.id });
           }
         }
       }
@@ -3007,9 +3067,9 @@
     // 10. 有効期間日数 (旅規第154条: 営業キロまたは中心駅営業キロ)
     const validityDays = calculateValidityDays(evalBasisKm, suburbanInfo.isSuburbanOnly);
 
-    // 11. 途中下車可否 (旅規第156条: 実営業キロ)
+    // 11. 途中下車可否 (旅規第156条第1号: 運賃計算上の営業キロまたは中心駅営業キロ)
     const stopoverInfo = evaluateStopover(
-      actualRouteTotalKm,
+      evalBasisKm,
       suburbanInfo.isSuburbanOnly,
       isLoopRoute,
       suburbanInfo.hasShinkansen,

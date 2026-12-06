@@ -43,6 +43,7 @@
     'kesennuma-line',    // 気仙沼線
 
     // JR東海
+    'tokai-takayama',    // 高山本線 (岐阜〜猪谷)
     'tokai-taita',       // 太多線
     'tokai-meisho',      // 名松線
     'tokai-sangu',       // 参宮線
@@ -439,7 +440,7 @@
     '柏原', '高井田', '河内堅上', '三郷', '王寺', '法隆寺', '大和小泉', '郡山', '奈良',
 
     // 阪和線 (天王寺〜和歌山、鳳〜東羽衣: 全線)
-    '美章園', '南田辺', '鶴ヶ丘', '長居', '我孫子町', '杉本町', '浅香', '堺市', '三国ヶ丘',
+    '美章園', '南田辺', '鶴ケ丘', '鶴ヶ丘', '長居', '我孫子町', '杉本町', '浅香', '堺市', '三国ケ丘', '三国ヶ丘',
     '百舌鳥', '上野芝', '津久野', '鳳', '富木', '北信太', '信太山', '和泉府中', '久米田', '下松',
     '東岸和田', '東貝塚', '和泉橋本', '東佐野', '熊取', '日根野', '長滝', '新家', '和泉砂川',
     '和泉鳥取', '山中渓', '紀伊', '六十谷', '紀伊中ノ島', '和歌山', '東羽衣',
@@ -1096,6 +1097,13 @@
     return Math.round(Math.round(calcBase / 100) * 100 * 1.10);
   }
 
+  const normStationKe = (s) => String(s || '').replace(/ヶ/g, 'ケ');
+  const WEST_DENSHA_TOKUTEI_STATIONS_NORM = new Set(Array.from(WEST_DENSHA_TOKUTEI_STATIONS, normStationKe));
+  const isInWestDenshaStations = (name) => (
+    WEST_DENSHA_TOKUTEI_STATIONS.has(name) || WEST_DENSHA_TOKUTEI_STATIONS_NORM.has(normStationKe(name))
+  );
+  const ART80_CORRIDOR_LINES = new Set(['tokaido-west', 'sanyo-main', 'shinkansen-tokaido', 'shinkansen-sanyo']);
+
   function isWestDenshaConvSegment(seg, stations) {
     if (!seg || !seg.lineId) return false;
     if (seg.isShinkansen || seg.lineId.startsWith('shinkansen-')) return false;
@@ -1104,7 +1112,7 @@
     const tId = seg.to || seg.toId;
     const fName = stations[fId] ? stations[fId].name : fId;
     const tName = stations[tId] ? stations[tId].name : tId;
-    return WEST_DENSHA_TOKUTEI_STATIONS.has(fName) && WEST_DENSHA_TOKUTEI_STATIONS.has(tName);
+    return isInWestDenshaStations(fName) && isInWestDenshaStations(tName);
   }
 
   function isArticle80ShinkSegment(seg, stations) {
@@ -1141,15 +1149,20 @@
     if (!hasArt80Shink) {
       return { isDenshaTokuteiOnly: true, isArticle80Applied: false };
     }
-    const endOk = (n) => (n === '新神戸' || WEST_DENSHA_TOKUTEI_STATIONS.has(n));
+    const endOk = (n) => (normStationKe(n) === '新神戸' || isInWestDenshaStations(n));
     if (!endOk(deptName) || !endOk(destName)) {
       return { isDenshaTokuteiOnly: false, isArticle80Applied: false };
     }
     return { isDenshaTokuteiOnly: true, isArticle80Applied: true };
   }
 
-  function findArticle80SpecialFare(deptName, destName) {
-    const norm = (s) => String(s || '').replace(/ヶ/g, 'ケ');
+  function findArticle80SpecialFare(deptName, destName, workingSegments) {
+    // 旅規第80条: 東海道・山陽本線または東海道・山陽新幹線（京都〜新神戸）経路に限定（他線う回には非適用）
+    if (Array.isArray(workingSegments) && workingSegments.length > 0) {
+      const allOnCorridor = workingSegments.every(s => s && ART80_CORRIDOR_LINES.has(s.lineId));
+      if (!allOnCorridor) return null;
+    }
+    const norm = normStationKe;
     const dN = norm(deptName);
     const aN = norm(destName);
     // 第80条第2項（千里丘〜西大路 ⇔ 新神戸）及び第80条第1項（京都 ⇔ 新神戸 = 京都〜神戸）

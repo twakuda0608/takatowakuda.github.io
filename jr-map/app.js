@@ -10417,12 +10417,12 @@
           ? '<span class="cheapest-ticket-badge badge-stopover">途中下車可</span>'
           : '';
 
-        const isRound = (t.quantity === 2 || t.role === 'branch-roundtrip' || t.role === 'round_trip' || (t.typeName && t.typeName.includes('往復')));
+        const isRound = (t.quantity === 2 || t.role === 'branch-roundtrip' || t.role === 'round_trip' || (t.typeName && (t.typeName.includes('片道×2') || t.typeName.includes('2枚'))));
         const isExt = (t.role === 'extension' || (t.typeName && t.typeName.includes('延長')));
 
         let typeBadgeHtml = '';
         if (isRound) {
-          typeBadgeHtml = '<span class="cheapest-ticket-badge badge-roundtrip">往復×2</span>';
+          typeBadgeHtml = '<span class="cheapest-ticket-badge badge-roundtrip">片道×2</span>';
         } else if (isExt) {
           typeBadgeHtml = '<span class="cheapest-ticket-badge badge-extension">延長</span>';
         }

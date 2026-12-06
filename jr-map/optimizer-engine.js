@@ -82,17 +82,26 @@
 
   // 2026年3月14日改定: 東海道新幹線（東京〜熱海間）は並行在来線と完全別線
   const TOKAIDO_SHINKANSEN_SEPARATE_SET = new Set(['tokyo', 'shinagawa', 'shin-yokohama', 'odawara', 'atami']);
+  // 第16条の3（新下関〜博多：JR西日本新幹線とJR九州在来線は別社・非選択）及び新幹線単独駅連絡等の完全別線ペア
+  const SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS = new Set([
+    'hakata::kokura',
+    'shin-kobe::shin-osaka',
+    'sendai::st-fg858s',
+    'niigata::st-h22od'
+  ]);
 
   /**
    * 新幹線バイパス区間が完全別線（並行在来線代用不可・要特急券）か判定
    * - 東海道新幹線（東京〜熱海間）
+   * - 第16条の3（小倉〜博多間）・新幹線単独駅（新神戸・白石蔵王・燕三条等）連絡
    */
   function isSeparateShinkansenBypassPair(fromId, toId) {
     if (!fromId || !toId) return false;
     if (TOKAIDO_SHINKANSEN_SEPARATE_SET.has(fromId) && TOKAIDO_SHINKANSEN_SEPARATE_SET.has(toId)) {
       return true;
     }
-    return false;
+    const pairKey = fromId < toId ? `${fromId}::${toId}` : `${toId}::${fromId}`;
+    return SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS.has(pairKey);
   }
 
   /**
@@ -1060,7 +1069,7 @@
           FareRulesData.isTokyoShinagawaShinkansenSegments(segs.slice(i, j))) {
         if (170 < adultFare) adultFare = 170;
       } else if (isArt80Sub && FareRulesData && FareRulesData.findArticle80SpecialFare) {
-        const sp80 = FareRulesData.findArticle80SpecialFare(normNodeNames[i], normNodeNames[j]);
+        const sp80 = FareRulesData.findArticle80SpecialFare(normNodeNames[i], normNodeNames[j], segs.slice(i, j), stations);
         if (sp80 && sp80.fare < adultFare) adultFare = sp80.fare;
       } else if (!isInterCompany && !subHasRuleShinkansen && !isLoopSub) {
         const dNorm = normNodeNames[i];
@@ -2795,7 +2804,7 @@
                     tags.unshift('新幹線1区間組み込み（近郊区間脱出）');
                   }
 
-                  let note = `${jName}駅で途中下車し、${jName}⇄${vName}は別途往復乗車券（${branchRoundFare}円）を購入するとお得になります。`;
+                  let note = `${jName}駅で途中下車し、${jName}⇄${vName}は別途片道乗車券（2枚）（${branchRoundFare}円）を購入するとお得になります。`;
                   if (isBypassed && bypassDetails) {
                     note += ` ${bypassDetails.summaryNote}`;
                   }
@@ -2825,7 +2834,7 @@
                       },
                       {
                         role: 'branch-roundtrip',
-                        label: `乗車券②（別途往復：${jName} ⇄ ${vName}）`,
+                        label: `乗車券②（別途片道×2：${jName} ⇄ ${vName}）`,
                         quantity: 2,
                         unitFare: branchOneWayFare,
                         subtotalFare: branchRoundFare,
@@ -2917,7 +2926,7 @@
                       tags.unshift('新幹線1区間組み込み（近郊区間脱出）');
                     }
 
-                    let note = `${jName}で途中下車し、${jName}⇄${vName}は別途往復乗車券（${branchRoundFare}円）を購入すると最安になります。`;
+                    let note = `${jName}で途中下車し、${jName}⇄${vName}は別途片道乗車券（2枚）（${branchRoundFare}円）を購入すると最安になります。`;
                     if (isBypassed && bypassDetails) {
                       note += ` ${bypassDetails.summaryNote}`;
                     }
@@ -2947,7 +2956,7 @@
                         },
                         {
                           role: 'branch-roundtrip',
-                          label: `乗車券②（別途往復：${jName} ⇄ ${vName}）`,
+                          label: `乗車券②（別途片道×2：${jName} ⇄ ${vName}）`,
                           quantity: 2,
                           unitFare: branchOneWayFare,
                           subtotalFare: branchRoundFare,
@@ -3283,7 +3292,7 @@
         const res = ticket.routeResult;
         ticket.ticketId = `ticket-${idx + 1}-${tIdx + 1}`;
         ticket.fare = ticket.subtotalFare || ticket.unitFare || 0;
-        ticket.typeName = ticket.label || (ticket.role === 'round_trip' || ticket.role === 'branch-roundtrip' ? '往復乗車券' : '普通乗車券');
+        ticket.typeName = ticket.label || (ticket.role === 'round_trip' || ticket.role === 'branch-roundtrip' ? '片道乗車券（2枚）' : '普通乗車券');
         ticket.deptId = res ? res.deptId : '';
         ticket.destId = res ? res.destId : '';
         ticket.deptName = res ? res.deptName : (stations[ticket.deptId] ? stations[ticket.deptId].name : '');

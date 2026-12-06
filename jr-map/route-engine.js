@@ -2993,6 +2993,41 @@
       }
     }
 
+    // 旅規第16条の2 第2項（条件付き別線15区間）判定ヘルパー (cond1: 途中駅発着 / cond2: 途中駅他線接続)
+    function evaluateParagraph2Conditions(c, dName, aName, segs, stMap) {
+      const endSet = new Set(c.endpoints);
+      const intermediateStations = new Set();
+      c.shinkansenStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
+      c.conventionalStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
+
+      const cond1 = intermediateStations.has(dName) || intermediateStations.has(aName);
+      let cond2 = false;
+      const isSegInCorridor = (seg) => {
+        if (!seg) return false;
+        const n1 = stMap[seg.from] ? stMap[seg.from].name : seg.from;
+        const n2 = stMap[seg.to] ? stMap[seg.to].name : seg.to;
+        if (c.shinkansenLines.has(seg.lineId) && c.shinkansenStations.has(n1) && c.shinkansenStations.has(n2)) return true;
+        if (c.conventionalLines.has(seg.lineId) && c.conventionalStations.has(n1) && c.conventionalStations.has(n2)) return true;
+        return false;
+      };
+
+      for (let k = 0; k < segs.length - 1; k++) {
+        const s1 = segs[k];
+        const s2 = segs[k + 1];
+        const transSt = stMap[s1.to];
+        const transName = transSt ? transSt.name : s1.to;
+        if (intermediateStations.has(transName)) {
+          const in1 = isSegInCorridor(s1);
+          const in2 = isSegInCorridor(s2);
+          if ((in1 && !in2) || (!in1 && in2)) {
+            cond2 = true;
+            break;
+          }
+        }
+      }
+      return { cond1, cond2, isSeparate: (cond1 || cond2) };
+    }
+
     while (attemptCount < MAX_BACKTRACK_ATTEMPTS) {
       attemptCount++;
       const currentVisitedStations = new Set();
@@ -3284,20 +3319,30 @@
 
           if (!hasDup) {
             const corrSMap = new Map();
-            testFullSegments.forEach(seg => {
+            const corrCMap = new Map();
+            testFullSegments.forEach((seg, segIdx) => {
               const n1 = stations[seg.from]?.name || seg.from;
               const n2 = stations[seg.to]?.name || seg.to;
               SAME_LINE_PARALLEL_CORRIDORS.forEach(c => {
                 const isMatchS = c.shinkansenLines ? c.shinkansenLines.has(seg.lineId) : (seg.lineId === c.shinkansenLine);
                 if (isMatchS && c.shinkansenStations.has(n1) && c.shinkansenStations.has(n2)) {
                   corrSMap.set(c.id, (corrSMap.get(c.id) || 0) + 1);
+                } else if (!testExemption.exemptedConvSegIndices.has(segIdx) && c.conventionalLines.has(seg.lineId) && c.conventionalStations.has(n1) && c.conventionalStations.has(n2)) {
+                  corrCMap.set(c.id, (corrCMap.get(c.id) || 0) + 1);
                 }
               });
             });
 
             for (const c of SAME_LINE_PARALLEL_CORRIDORS) {
-              if (c.isParagraph2) continue;
               const hasS = (corrSMap.get(c.id) || 0) > 0;
+              const hasC = (corrCMap.get(c.id) || 0) > 0;
+              if (!hasS && !hasC) continue;
+              const isSameLine = !c.isParagraph2 || !evaluateParagraph2Conditions(c, deptName, destName, testFullSegments, stations).isSeparate;
+              if (!isSameLine) continue;
+              if (hasS && hasC) {
+                hasDup = true;
+                break;
+              }
               if (hasS && c.conventionalIntermediateStationIds) {
                 for (const stId of c.conventionalIntermediateStationIds) {
                   if (testExemption.exemptedCorridorStations.has(c.id + '::' + stId)) continue;
@@ -3431,9 +3476,16 @@
         }
 
         if (!conflictResolved) {
-          // 路線・エッジ・ノードレベルで共通がない場合、原則同一線コリドー（!isParagraph2）の反対側通過による衝突を検出
+          // 路線・エッジ・ノードレベルで共通がない場合、同一線コリドーの反対側通過による衝突を検出（第2項区間でも条件不成立時は対象）
+          const candSegmentsForP2 = [];
+          for (let q = 0; q < currentLegs.length; q++) {
+            if (q === stuckLegIdx) continue;
+            if (currentLegs[q]) currentLegs[q].forEach(s => candSegmentsForP2.push(s));
+          }
+          if (idealLeg) idealLeg.forEach(s => candSegmentsForP2.push(s));
+
           for (const c of SAME_LINE_PARALLEL_CORRIDORS) {
-            if (c.isParagraph2) continue;
+            if (c.isParagraph2 && evaluateParagraph2Conditions(c, deptName, destName, candSegmentsForP2, stations).isSeparate) continue;
             const idealUsage = getLegCorridorUsage(idealLeg, c);
             if (!idealUsage.usedShinkansen && !idealUsage.usedConventional) continue;
 
@@ -3523,41 +3575,6 @@
     exemptionResult.exemptedConvSegIndices.forEach(idx => {
       if (fullSegments[idx]) exemptedConvSegSet.add(fullSegments[idx]);
     });
-
-    // 旅規第16条の2 第2項（条件付き別線15区間）判定ヘルパー (cond1: 途中駅発着 / cond2: 途中駅他線接続)
-    function evaluateParagraph2Conditions(c, dName, aName, segs, stMap) {
-      const endSet = new Set(c.endpoints);
-      const intermediateStations = new Set();
-      c.shinkansenStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
-      c.conventionalStations.forEach(name => { if (!endSet.has(name)) intermediateStations.add(name); });
-
-      const cond1 = intermediateStations.has(dName) || intermediateStations.has(aName);
-      let cond2 = false;
-      const isSegInCorridor = (seg) => {
-        if (!seg) return false;
-        const n1 = stMap[seg.from] ? stMap[seg.from].name : seg.from;
-        const n2 = stMap[seg.to] ? stMap[seg.to].name : seg.to;
-        if (c.shinkansenLines.has(seg.lineId) && c.shinkansenStations.has(n1) && c.shinkansenStations.has(n2)) return true;
-        if (c.conventionalLines.has(seg.lineId) && c.conventionalStations.has(n1) && c.conventionalStations.has(n2)) return true;
-        return false;
-      };
-
-      for (let k = 0; k < segs.length - 1; k++) {
-        const s1 = segs[k];
-        const s2 = segs[k + 1];
-        const transSt = stMap[s1.to];
-        const transName = transSt ? transSt.name : s1.to;
-        if (intermediateStations.has(transName)) {
-          const in1 = isSegInCorridor(s1);
-          const in2 = isSegInCorridor(s2);
-          if ((in1 && !in2) || (!in1 && in2)) {
-            cond2 = true;
-            break;
-          }
-        }
-      }
-      return { cond1, cond2, isSeparate: (cond1 || cond2) };
-    }
 
     // エッジごとの通過回数集計 (無向エッジとして同一区間の往復または重複通過を検出)
     // 2026年3月改定対応:
@@ -4092,6 +4109,13 @@
               }
             } else if (c.isParagraph2) {
               optionalRidingNames.push(corridorName);
+            } else if (
+              c.id === 'same-line::sanyo::shinshimonoseki-kokura' ||
+              c.id === 'same-line::sanyo::kokura-hakata' ||
+              c.id.startsWith('same-line::yamagata::') ||
+              c.id.startsWith('same-line::akita::')
+            ) {
+              // 第16条の3（新下関〜博多：他社別線・選択乗車対象外）およびミニ新幹線（同一線路・選択乗車対象外）は「選択乗車可」バッジを付与しない
             } else {
               nonPara2OptionalNames.push(corridorName);
             }

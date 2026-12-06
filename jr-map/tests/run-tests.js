@@ -495,6 +495,19 @@ function assertCase(tc, execOut) {
         mismatches.push(`noPlanHasTagIncludes: unexpectedly found tag "${hit}"`);
       }
     }
+    if (exp.noPlanSummaryNoteIncludes !== undefined) {
+      const notes = (res.plans || []).map(p => p.summaryNote || '');
+      const hit = notes.find(n => n.includes(exp.noPlanSummaryNoteIncludes));
+      if (hit) {
+        mismatches.push(`noPlanSummaryNoteIncludes: unexpectedly found "${exp.noPlanSummaryNoteIncludes}" in "${hit}"`);
+      }
+    }
+    if (exp.anyPlanSummaryNoteIncludes !== undefined) {
+      const notes = (res.plans || []).map(p => p.summaryNote || '');
+      if (!notes.some(n => n.includes(exp.anyPlanSummaryNoteIncludes))) {
+        mismatches.push(`anyPlanSummaryNoteIncludes: missing "${exp.anyPlanSummaryNoteIncludes}"`);
+      }
+    }
     if (exp.extensionPlanStopoverTier !== undefined) {
       const extPlan = (res.plans || []).find(p => Array.isArray(p.tickets) && p.tickets.some(t => t.role === 'extension'));
       if (!extPlan) {
@@ -602,6 +615,36 @@ function validateHardcodedStationIds() {
   return errors;
 }
 
+function validateBorderToCenterKilos() {
+  const errors = [];
+  if (!RouteEngine || !RouteEngine.buildGraph || !FareEngine || !FareEngine.BORDER_TO_CENTER_KILOS || !FareRulesData || !FareRulesData.SPECIFIC_CITY_ZONES) {
+    return errors;
+  }
+  const graph = RouteEngine.buildGraph(LINES, STATIONS);
+  const zones = FareRulesData.SPECIFIC_CITY_ZONES;
+  for (const [key, tableVal] of Object.entries(FareEngine.BORDER_TO_CENTER_KILOS)) {
+    const [zId, stId] = key.split('::');
+    const zone = zones[zId];
+    if (!zone) {
+      errors.push(`BORDER_TO_CENTER_KILOS:${key}: unknown zone "${zId}"`);
+      continue;
+    }
+    if (key === 'kobe::shin-kobe' || stId === zone.centerId) {
+      if (tableVal !== 0) {
+        errors.push(`BORDER_TO_CENTER_KILOS:${key}: expected 0, got ${tableVal}`);
+      }
+      continue;
+    }
+    const leg = RouteEngine.findLeg(graph, stId, zone.centerId, { useShinkansen: false });
+    const actual = leg ? Math.round(leg.reduce((s, x) => s + x.dist, 0) * 10) / 10 : null;
+    if (actual !== tableVal) {
+      const stName = STATIONS[stId] ? STATIONS[stId].name : stId;
+      errors.push(`BORDER_TO_CENTER_KILOS:${key} (${stName}): table=${tableVal}, graph=${actual}`);
+    }
+  }
+  return errors;
+}
+
 function validateExemptionOneWayKms() {
   const errors = [];
   if (!RouteEngine || !RouteEngine.buildGraph || !FareRulesData) return errors;
@@ -647,6 +690,36 @@ function validateExemptionOneWayKms() {
   return errors;
 }
 
+function validateBorderToCenterKilos() {
+  const errors = [];
+  if (!RouteEngine || !RouteEngine.buildGraph || !FareEngine || !FareEngine.BORDER_TO_CENTER_KILOS || !FareRulesData || !FareRulesData.SPECIFIC_CITY_ZONES) {
+    return errors;
+  }
+  const graph = RouteEngine.buildGraph(LINES, STATIONS);
+  const zones = FareRulesData.SPECIFIC_CITY_ZONES;
+  for (const [key, tableVal] of Object.entries(FareEngine.BORDER_TO_CENTER_KILOS)) {
+    const [zId, stId] = key.split('::');
+    const zone = zones[zId];
+    if (!zone) {
+      errors.push(`BORDER_TO_CENTER_KILOS:${key}: unknown zone "${zId}"`);
+      continue;
+    }
+    if (key === 'kobe::shin-kobe' || stId === zone.centerId) {
+      if (tableVal !== 0) {
+        errors.push(`BORDER_TO_CENTER_KILOS:${key}: expected 0, got ${tableVal}`);
+      }
+      continue;
+    }
+    const leg = RouteEngine.findLeg(graph, stId, zone.centerId, { useShinkansen: false });
+    const actual = leg ? Math.round(leg.reduce((s, x) => s + x.dist, 0) * 10) / 10 : null;
+    if (actual !== tableVal) {
+      const stName = STATIONS[stId] ? STATIONS[stId].name : stId;
+      errors.push(`BORDER_TO_CENTER_KILOS:${key} (${stName}): table=${tableVal}, graph=${actual}`);
+    }
+  }
+  return errors;
+}
+
 // -------------------------------------------------------
 // メイン実行
 // -------------------------------------------------------
@@ -655,7 +728,8 @@ function main() {
   const filters = parseCliArgs(process.argv.slice(2));
   const idAuditErrors = [
     ...validateHardcodedStationIds(),
-    ...validateExemptionOneWayKms()
+    ...validateExemptionOneWayKms(),
+    ...validateBorderToCenterKilos()
   ];
 
   if (!fs.existsSync(CASES_PATH)) {

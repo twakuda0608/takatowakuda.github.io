@@ -1075,7 +1075,7 @@
         "article69Applied": false,
         "fareKm": 43
       },
-      "note": "P1-A境界：東京〜蘇我は京葉線経由時は最短側のため第69条迂回フラグは立たず43.0km"
+      "note": "P1-A境界：端駅発着（東京発・蘇我着）のため第69条非該当（43.0km）"
     },
     {
       "id": "p1a-suburban-tokyo-matsumoto-nagano-outside",
@@ -3138,7 +3138,7 @@
     },
     {
       "id": "audit-bug2-validity-200-3km",
-      "ruleId": "E-02",
+      "ruleId": "E-01",
       "status": "active",
       "command": "route",
       "input": { "dept": "東京", "dest": "藤枝", "useShinkansen": false },
@@ -3152,7 +3152,7 @@
     },
     {
       "id": "audit-bug2-validity-200-0km-boundary",
-      "ruleId": "E-02",
+      "ruleId": "E-01",
       "status": "active",
       "command": "route",
       "input": { "dept": "博多", "dest": "新水俣", "useShinkansen": true },
@@ -3273,6 +3273,146 @@
         "branchShortenKm": 2.4
       },
       "note": "第160条の2第9号：今宮〜新今宮（公式1.2km・往復2.4km控除）"
+    },
+    {
+      "id": "audit-p2-diff-zone-200km-border",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "杉本町", "via": ["大阪", "米原", "名古屋"], "dest": "新守山", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 220.3,
+        "fareKm": 220.3,
+        "deptZoneApplied": false,
+        "destZoneApplied": false
+      },
+      "note": "第86条第1項：実乗220.3kmだが異なる特定都区市内相互（大阪市内〜名古屋市内）中心駅間190.4km<=200kmのため双方不適用"
+    },
+    {
+      "id": "audit-p2-art16-3-badge-kokura-hakata",
+      "ruleId": "A-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "小倉", "dest": "博多", "useShinkansen": true },
+      "expected": {
+        "isOneWayTrip": true,
+        "badgeLabelsExcludes": ["選択乗車可"]
+      },
+      "note": "第16条の3：小倉〜博多間には第16条の2第1項の選択乗車可バッジを出さない"
+    },
+    {
+      "id": "audit-p2-mini-shinkansen-no-optional-badge",
+      "ruleId": "A-08",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "福島（福島県）", "dest": "米沢", "useShinkansen": true },
+      "expected": {
+        "isOneWayTrip": true,
+        "badgeLabelsExcludes": ["選択乗車可"]
+      },
+      "note": "第16条の2：ミニ新幹線（福島〜米沢）には選択乗車可バッジを出さない"
+    },
+    {
+      "id": "audit-p2-stopover-evalbasis-under-100km",
+      "ruleId": "E-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "新大阪", "via": ["姫路"], "dest": "香呂", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 102.4,
+        "fareKm": 100,
+        "stopoverAllowed": false
+      },
+      "note": "第156条第1号：実乗102.4kmだが第88条適用後の運賃計算営業キロが100km以下（98.0km）のため途中下車不可"
+    },
+    {
+      "id": "audit-p2-art80-no-detour-overapply",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "京都", "via": ["放出", "京橋", "大阪", "三ノ宮"], "dest": "新神戸", "useShinkansen": true, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "appliedSpecialFare": null
+      },
+      "note": "第80条：おおさか東線等を通る大回り経路には第80条特定区間運賃を誤適用しない"
+    },
+    {
+      "id": "audit-p2-art88-no-detour-overapply",
+      "ruleId": "C-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "新大阪", "via": ["宝塚", "谷川", "加古川", "姫路"], "dest": "上郡", "useShinkansen": false, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 184.9,
+        "fareKm": 190,
+        "displayDeptName": "新大阪"
+      },
+      "note": "第88条：福知山線・加古川線経由の大回り経路では大阪〜姫路最短へ差し替えない"
+    },
+    {
+      "id": "audit-p2-para2-oneway-backtrack-nagoya-maibara",
+      "ruleId": "A-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "名古屋", "via": ["米原"], "dest": "名古屋", "useShinkansen": true, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true
+      },
+      "note": "第16条の2第2項：onewayバックトラックにより別線条件不成立を回避し、関西線・草津線経由の一筆書き一周を成立させる"
+    },
+    {
+      "id": "audit-p2-para2-oneway-backtrack-shinosaka-nishiakashi",
+      "ruleId": "A-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "新大阪", "via": ["西明石"], "dest": "新大阪", "useShinkansen": true, "searchMode": "oneway" },
+      "expected": {
+        "isOneWayTrip": true
+      },
+      "note": "第16条の2第2項：onewayバックトラックにより福知山線・加古川線経由の一筆書き一周を成立させる"
+    },
+    {
+      "id": "audit-p2-central-bf-local-conversion",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "熱田", "dest": "岐阜", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 35.5,
+        "barrierFreeFee": 10,
+        "adultFare": 690
+      },
+      "note": "第79条第2項：岐阜隣接の高山本線地方交通線（長森4.2km→換算4.6km→41km帯770円）を1.1倍換算するため逆転防止値引き不発でBF+10円維持"
+    },
+    {
+      "id": "audit-p2-west-densha-norm-ke",
+      "ruleId": "D-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "天王寺", "dest": "三国ヶ丘", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "barrierFreeFee": 10,
+        "adultFare": 240
+      },
+      "note": "第78条第2項：阪和線電車特定区間（天王寺〜三国ヶ丘 10.2km＝230円+BF10円・ヶ/ケ正規化）"
+    },
+    {
+      "id": "audit-p2-branch-label-oneway-two-tickets",
+      "ruleId": "D-06",
+      "status": "active",
+      "command": "cheapest",
+      "input": { "dept": "水戸", "visits": ["常陸太田"], "dest": "東京", "returnToStart": false, "preferStopover": true, "useShinkansen": false },
+      "expected": {
+        "noPlanSummaryNoteIncludes": "往復乗車券",
+        "anyPlanSummaryNoteIncludes": "片道乗車券（2枚）"
+      },
+      "note": "2026年3月改定往復乗車券廃止準拠：分岐往復切符の表記を往復乗車券から片道乗車券（2枚）へ統一"
     }
   ]
 }
