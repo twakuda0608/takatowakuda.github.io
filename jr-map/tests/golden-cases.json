@@ -189,7 +189,7 @@
         "isOneWayTrip": true,
         "totalKm": 862.5,
         "fareKm": 862.5,
-        "adultFare": 12280,
+        "adultFare": 12870,
         "isInterCompany": true,
         "eastKm": 713.7,
         "hokkaidoKm": 148.8,
@@ -197,7 +197,7 @@
         "validityDays": 6,
         "stopoverAllowed": true
       },
-      "note": "2026年3月改定 通算加算方式（JR東日本+JR北海道：基準11550+東加算440+北加算290=12280円）"
+      "note": "2026年3月改定 通算加算方式・第85条第1項差額算出（JR東日本+JR北海道：基準11550+東差額+北差額=12870円）"
     },
     {
       "id": "active-inter-west-kyushu",
@@ -209,13 +209,13 @@
         "isOneWayTrip": true,
         "totalKm": 374.8,
         "fareKm": 380,
-        "adultFare": 6450,
+        "adultFare": 6480,
         "isInterCompany": true,
         "displayDestName": "北九州市内",
         "validityDays": 3,
         "stopoverAllowed": true
       },
-      "note": "跨線加算（JR西日本+JR九州：岡山〜北九州市内 岩徳線経由 基準6380+九加算70=6450円）"
+      "note": "跨線加算・第85条第1項差額算出（JR西日本+JR九州：岡山〜北九州市内 岩徳線経由 基準6380+九差額100=6480円）"
     },
     {
       "id": "active-separate-tokaido-roundtrip",
@@ -1880,10 +1880,10 @@
         "isLoopRoute": true,
         "isSuburbanOnly": false,
         "totalKm": 47,
-        "isAvailable": false,
-        "adultFare": 0
+        "isAvailable": true,
+        "adultFare": 860
       },
-      "note": "P2：非近郊区間の100km以下発着同一駅一周乗車券（岡山〜倉敷〜総社〜岡山 47km）は発売不可"
+      "note": "P2：非近郊区間の100km以下発着同一駅一周乗車券（岡山〜倉敷〜総社〜岡山 47km）は第26条・第68条第4項第1号により発売可能（860円）"
     },
     {
       "id": "p2-a03-para2-takayama-loop-reentry",
@@ -2273,8 +2273,8 @@
       "status": "active",
       "command": "route",
       "input": { "dept": "岡山", "dest": "高松（香川県）", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 1600, "addonFare": 110 },
-      "note": "2-3加算運賃：岡山〜高松(本州四国跨線1340円+四国加算150円+児島〜宇多津110円=1600円)"
+      "expected": { "isOneWayTrip": true, "adultFare": 1660, "addonFare": 110 },
+      "note": "2-3加算運賃・第85条第1項差額算出：岡山〜高松(本州四国跨線1340円+四国差額210円+児島〜宇多津110円=1660円)"
     },
     {
       "id": "p2-2026-addon-miyazaki-airport",
@@ -3021,6 +3021,79 @@
         "branchShortenKm": 14.6
       },
       "note": "第88条（新大阪⇔姫路以遠 大阪起点）と分岐駅通過特例（東岡山〜岡山 14.6km控除）の同時適用・第187条第6号「大阪・新大阪」表示"
+    },
+    {
+      "id": "audit-bug1-kyushu-71-80",
+      "ruleId": "D-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "博多", "dest": "荒尾", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 1730
+      },
+      "note": "JR九州 幹線71-80km帯（第77条の5第1号: 1730円）"
+    },
+    {
+      "id": "audit-bug1-kyushu-91-100",
+      "ruleId": "D-02",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "博多", "dest": "玉名", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 2130
+      },
+      "note": "JR九州 幹線91-100km帯（第77条の5第1号: 2130円）"
+    },
+    {
+      "id": "audit-bug6-outside-suburban-loop",
+      "ruleId": "A-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "岡山", "via": ["倉敷", "総社"], "dest": "岡山", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "isAvailable": true
+      },
+      "note": "大都市近郊区間外の100km以下一周片道乗車券（第26条・第68条第4項第1号により発売可能）"
+    },
+    {
+      "id": "audit-bug4-art69-endpoint-mihara-kaitaichi",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "三原", "via": ["呉"], "dest": "海田市", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasArticle69Shortening": false
+      },
+      "note": "第69条第1項第8号 端駅発着（三原→呉線→海田市）では不適用"
+    },
+    {
+      "id": "audit-bug4-art69-endpoint-shinagawa-tsurumi",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "品川", "via": ["武蔵小杉"], "dest": "鶴見", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasArticle69Shortening": false
+      },
+      "note": "第69条第1項第4号 端駅発着（品川→品鶴線→鶴見）では不適用"
+    },
+    {
+      "id": "audit-bug4-art69-iwakuni-kushigahama",
+      "ruleId": "B-01",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "岩国", "via": ["玖珂"], "dest": "櫛ヶ浜", "useShinkansen": false },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasArticle69Shortening": true,
+        "fareKm": 43.7
+      },
+      "note": "第69条第1項第9号ただし書 岩国・櫛ケ浜間相互発着は例外適用（43.7km）"
     }
   ]
 }

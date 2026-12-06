@@ -550,8 +550,9 @@
    */
   function calculateValidityDays(km, isSuburbanOnly) {
     if (isSuburbanOnly) return 1;
-    if (km <= 100) return 1;
-    return Math.floor((km - 1) / 200) + 2;
+    const ceilKm = Math.ceil(km);
+    if (ceilKm <= 100) return 1;
+    return Math.floor((ceilKm - 1) / 200) + 2;
   }
 
   /**
@@ -795,6 +796,13 @@
           }
         }
         if (matchedEndNode < 0) break;
+
+        // 旅規第69条第1項: 端駅発着ではなく両端駅を通過し指定方面へ抜けていること（第9号ただし書・岩国〜櫛ヶ浜間相互発着のみ例外）
+        const isPassedThrough = (spanStartNode > 0 && matchedEndNode < normNodeNames.length - 1);
+        if (!isPassedThrough && corridor.id !== 'art69::iwakuni-kushigahama') {
+          cursorNode = matchedEndNode;
+          continue;
+        }
 
         const startSegIdx = spanStartNode;
         const endSegIdx = matchedEndNode - 1;
@@ -1822,6 +1830,57 @@
   }
 
   /**
+   * 旅規第85条第1項: 跨線加算額の厳密差額算出
+   * 当該会社線内の乗車区間に対する単独運賃 − 同一キロに対する本州3社基準額
+   */
+  function calculateCompanyAddOn(company, trunkKm, localKm) {
+    const tKm = Math.round((trunkKm || 0) * 10) / 10;
+    const lKm = Math.round((localKm || 0) * 10) / 10;
+    const totalKm = Math.round((tKm + lKm) * 10) / 10;
+    if (totalKm <= 0) return 0;
+
+    const roundedTotal = Math.ceil(totalKm);
+    let aloneFare = 0;
+    let honshuRefFare = 0;
+
+    if (lKm <= 0) {
+      // 幹線のみ
+      aloneFare = calculateBaseFare(tKm, { company, isInterCompany: false, isLocalOnly: false });
+      honshuRefFare = calculateCentralWestBaseFare(Math.ceil(tKm));
+    } else if (tKm <= 0) {
+      // 地方交通線のみ
+      const giseiKm = (FareRulesData && typeof FareRulesData.convertLocalToFareKm === 'function')
+        ? FareRulesData.convertLocalToFareKm(lKm)
+        : Math.ceil(lKm * 1.1);
+      aloneFare = calculateBaseFare(
+        (company === 'shikoku' || company === 'kyushu') ? giseiKm : roundedTotal,
+        { company, isInterCompany: false, isLocalOnly: true, salesKmRounded: roundedTotal }
+      );
+      if (roundedTotal <= 10 && FareRulesData && FareRulesData.LOCAL_UNDER_10KM_TABLES) {
+        honshuRefFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
+      } else if (FareRulesData && typeof FareRulesData.calculateLocalOnlyOver10Fare === 'function') {
+        honshuRefFare = FareRulesData.calculateLocalOnlyOver10Fare('west', roundedTotal);
+      } else {
+        honshuRefFare = calculateCentralWestBaseFare(giseiKm);
+      }
+    } else {
+      // 幹地混在
+      if (roundedTotal <= 10 && FareRulesData && FareRulesData.LOCAL_UNDER_10KM_TABLES) {
+        aloneFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES[company] || FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
+        honshuRefFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
+      } else {
+        const convLocal = (FareRulesData && typeof FareRulesData.convertLocalToFareKm === 'function')
+          ? FareRulesData.convertLocalToFareKm(lKm)
+          : Math.ceil(lKm * 1.1);
+        const mixedKm = Math.ceil((Math.round(tKm * 10) + Math.round(convLocal * 10)) / 10);
+        aloneFare = calculateBaseFare(mixedKm, { company, isInterCompany: false, isLocalOnly: false, isMixedGisei: true });
+        honshuRefFare = calculateCentralWestBaseFare(mixedKm);
+      }
+    }
+    return Math.max(0, aloneFare - honshuRefFare);
+  }
+
+  /**
    * 普通旅客運賃の計算 (大人・片道)
    * 2026年3月14日改定・通算加算方式対応 & JR6社・地方交通線完全対応
    */
@@ -1839,7 +1898,7 @@
     const shikokuKm = options.shikokuKm || 0;
     const kyushuKm = options.kyushuKm || 0;
 
-    // 1. 跨線利用 (通算加算方式)
+    // 1. 跨線利用 (通算加算方式・第85条第1項 厳密差額算出)
     if (isInterCompany && !isDenshaTokuteiOnly) {
       // 地方交通線単独または幹線＋地方混在で合計営業キロ10km以下の場合、基準額は地方交通線10km以下表を適用 (旅規第84条・第85条)
       const useLocalUnder10Base = (
@@ -1857,10 +1916,10 @@
       } else {
         baseAmount = calculateCentralWestBaseFare(roundedKm);
       }
-      const eastAddOn = eastKm > 0 ? calculateEastAddOn(eastKm) : 0;
-      const hokkaidoAddOn = (hokkaidoKm > 0 && FareRulesData) ? calculateMishimaAddOn(FareRulesData.HOKKAIDO_ADDON_TABLE, hokkaidoKm) : 0;
-      const shikokuAddOn = (shikokuKm > 0 && FareRulesData) ? calculateMishimaAddOn(FareRulesData.SHIKOKU_ADDON_TABLE, shikokuKm) : 0;
-      const kyushuAddOn = (kyushuKm > 0 && FareRulesData) ? calculateMishimaAddOn(FareRulesData.KYUSHU_ADDON_TABLE, kyushuKm) : 0;
+      const eastAddOn = eastKm > 0 ? calculateCompanyAddOn('east', options.eastTrunkKm !== undefined ? options.eastTrunkKm : eastKm, options.eastLocalKm || 0) : 0;
+      const hokkaidoAddOn = hokkaidoKm > 0 ? calculateCompanyAddOn('hokkaido', options.hokkaidoTrunkKm !== undefined ? options.hokkaidoTrunkKm : hokkaidoKm, options.hokkaidoLocalKm || 0) : 0;
+      const shikokuAddOn = shikokuKm > 0 ? calculateCompanyAddOn('shikoku', options.shikokuTrunkKm !== undefined ? options.shikokuTrunkKm : shikokuKm, options.shikokuLocalKm || 0) : 0;
+      const kyushuAddOn = kyushuKm > 0 ? calculateCompanyAddOn('kyushu', options.kyushuTrunkKm !== undefined ? options.kyushuTrunkKm : kyushuKm, options.kyushuLocalKm || 0) : 0;
 
       return baseAmount + eastAddOn + hokkaidoAddOn + shikokuAddOn + kyushuAddOn;
     }
@@ -1911,7 +1970,11 @@
       for (const row of JREAST_BASE_FARE_TABLE) {
         if (roundedKm <= row.maxKm) return row.ticket;
       }
-      return calculateCentralWestBaseFare(roundedKm) + 440;
+      // 第77条の3: 1001km以上直接計算 (第1地帯16.96円・第2地帯13.45円・第3地帯7.05円、100円単位四捨五入＋消費税10%10円単位切上げ)
+      const step = Math.ceil((roundedKm - 600) / 40);
+      const midKm = 600 + (step * 40 - 20);
+      const calcBase = (300 * 16.96) + (300 * 13.45) + ((midKm - 600) * 7.05);
+      return Math.ceil((Math.round(calcBase / 100) * 100 * 1.10) / 10) * 10;
     }
 
     if (company === 'central') {
@@ -2670,7 +2733,6 @@
     const hasArt16_5Unavailable = isArt16_5Segs(fullSegments) || isArt16_5Segs(workingSegments);
     const hasArt16_6Unavailable = isArt16_6Segs(fullSegments) || isArt16_6Segs(workingSegments);
     const isAvailable = !(
-      (isLoopRoute && actualRouteTotalKm <= 100) ||
       hasArt16_5Unavailable ||
       hasArt16_6Unavailable
     );
@@ -2895,7 +2957,7 @@
       if (actualRouteTotalKm > 100) {
         loopNote = '【一周片道乗車券】営業キロ100km超過のため、みどりの窓口等で購入可能な片道普通乗車券です（旅規第68条第4号）。';
       } else {
-        loopNote = '【発着同一駅】営業キロが100km以下の同一駅発着片道乗車券は原則発売されません。';
+        loopNote = '【一周片道乗車券】大都市近郊区間外の発着同一駅（100km以下）のため発売可能です（下車前途無効・旅規第26条・第68条第4項第1号）。';
       }
     }
 
