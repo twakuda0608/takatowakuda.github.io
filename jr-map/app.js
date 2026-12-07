@@ -1143,6 +1143,15 @@
       map.on('mousemove', layerId, (e) => {
         if (e.features && e.features.length > 0) {
           map.getCanvas().style.cursor = 'pointer';
+          const pinLayers = ['route-pins-circle', 'route-pins-label'].filter(id => map.getLayer(id));
+          if (pinLayers.length > 0) {
+            const pinHits = map.queryRenderedFeatures(e.point, { layers: pinLayers });
+            if (pinHits && pinHits.length > 0 && pinHits[0].properties && pinHits[0].properties.title) {
+              const pinCoords = pinHits[0].geometry.coordinates.slice();
+              hoverPopup.setLngLat(pinCoords).setHTML(`<div class="station-hover-tooltip">${pinHits[0].properties.title}</div>`).addTo(map);
+              return;
+            }
+          }
           const f = e.features[0];
           const coords = f.geometry.coordinates.slice();
           const overlayTip = getZoneOverlayTooltipAtPoint(e.point);
@@ -4025,9 +4034,11 @@
           if (e.features && e.features.length > 0) {
             const f = e.features[0];
             const coords = f.geometry.coordinates.slice();
-            const title = f.properties.title || '';
-            if (title && hoverPopup) {
-              hoverPopup.setLngLat(coords).setHTML(`<div class="station-hover-tooltip">${title}</div>`).addTo(map);
+            const overlayTip = getZoneOverlayTooltipAtPoint(e.point);
+            const title = (f.properties && f.properties.title) || '';
+            const tip = overlayTip || title;
+            if (tip && hoverPopup) {
+              hoverPopup.setLngLat(coords).setHTML(`<div class="station-hover-tooltip">${tip}</div>`).addTo(map);
             }
           }
         });
@@ -5851,8 +5862,41 @@
     syncButtonActiveState();
   }
 
+  function setupMobileZoomGuard() {
+    if (document._jrMobileZoomGuardBound) return;
+    document._jrMobileZoomGuardBound = true;
+
+    const isTouchInsideMap = (touchList) => {
+      if (!touchList || touchList.length === 0) return false;
+      return Array.from(touchList).every(t => t && t.target && t.target.closest && t.target.closest('#map'));
+    };
+
+    const preventNonMapGesture = (e) => {
+      if (!e.target || !e.target.closest || !e.target.closest('#map')) {
+        if (e.cancelable) e.preventDefault();
+      }
+    };
+
+    document.addEventListener('gesturestart', preventNonMapGesture, { passive: false });
+    document.addEventListener('gesturechange', preventNonMapGesture, { passive: false });
+    document.addEventListener('gestureend', preventNonMapGesture, { passive: false });
+
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches.length > 1 && !isTouchInsideMap(e.touches)) {
+        if (e.cancelable) e.preventDefault();
+      }
+    }, { passive: false });
+
+    document.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches.length > 1 && !isTouchInsideMap(e.touches)) {
+        if (e.cancelable) e.preventDefault();
+      }
+    }, { passive: false });
+  }
+
   function setupEventHandlers() {
     setupSearch();
+    setupMobileZoomGuard();
     setupStationSheetMobileInteractions();
     setupRouteSheetMobileInteractions();
     setupTicketViaTooltipInteractions();
@@ -8978,33 +9022,217 @@
     const dStr = d < 10 ? `-${d}` : `${d}`;
     ctx.fillText(`${y}.${mStr}.${dStr}`, 50, 342);
 
-    // ダウンロード
+    // 画像保存（スマホ：写真アルバム/共有シート、PC：PNGダウンロード）+ 経路リンクをEXIF/PNGメタデータへ埋め込み
     const cleanDept = displayDept.replace(/［.*?］|\[.*?\]/g, '');
     const cleanDest = displayDest.replace(/［.*?］|\[.*?\]/g, '');
     const fileName = `jr-ticket_${cleanDept}_${cleanDest}.png`;
-    const triggerDownload = (url) => {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      showCopyToast('画像を保存しました');
+    const shareUrl = window.location.href;
+    const dataUrl = canvas.toDataURL('image/png');
+    const pngBytes = injectPngUrlMetadata(dataUrlToUint8Array(dataUrl), shareUrl);
+    const blob = new Blob([pngBytes], { type: 'image/png' });
+    const file = (typeof File === 'function')
+      ? new File([blob], fileName, { type: 'image/png' })
+      : null;
+
+    const isMobileDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '')
+      || (navigator.maxTouchPoints > 1 && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
+
+    if (isMobileDevice) {
+      if (file && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        navigator.share({ files: [file] }).then(() => {
+          showCopyToast('写真に保存できる共有メニューを表示しました');
+        }).catch((err) => {
+          if (err && err.name === 'AbortError') return;
+          const fallbackUrl = URL.createObjectURL(blob);
+          openTicketImageSaveModal(fallbackUrl, shareUrl);
+        });
+      } else {
+        const modalUrl = URL.createObjectURL(blob);
+        openTicketImageSaveModal(modalUrl, shareUrl);
+      }
+      return;
+    }
+
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showCopyToast('画像を保存しました');
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+  }
+
+  function dataUrlToUint8Array(dataUrl) {
+    const base64 = dataUrl.split(',')[1] || '';
+    const bin = atob(base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes;
+  }
+
+  let pngCrcTable = null;
+  function crc32Bytes(bytes) {
+    if (!pngCrcTable) {
+      pngCrcTable = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) {
+          c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        pngCrcTable[n] = c >>> 0;
+      }
+    }
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      crc = pngCrcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function makePngChunk(typeStr, dataBytes) {
+    const len = dataBytes.length;
+    const chunk = new Uint8Array(12 + len);
+    const dv = new DataView(chunk.buffer);
+    dv.setUint32(0, len, false);
+    for (let i = 0; i < 4; i++) {
+      chunk[4 + i] = typeStr.charCodeAt(i);
+    }
+    chunk.set(dataBytes, 8);
+    const crc = crc32Bytes(chunk.subarray(4, 8 + len));
+    dv.setUint32(8 + len, crc, false);
+    return chunk;
+  }
+
+  function injectPngUrlMetadata(pngBytes, urlText) {
+    try {
+      if (!pngBytes || pngBytes.length < 33 || !urlText) return pngBytes;
+      // PNG シグネチャ確認 (89 50 4E 47 0D 0A 1A 0A)
+      const sig = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+      for (let i = 0; i < 8; i++) {
+        if (pngBytes[i] !== sig[i]) return pngBytes;
+      }
+      // IHDR チャンク末尾を特定
+      const dv = new DataView(pngBytes.buffer, pngBytes.byteOffset, pngBytes.byteLength);
+      const ihdrLen = dv.getUint32(8, false);
+      const insertPos = 8 + 12 + ihdrLen;
+      if (insertPos >= pngBytes.length) return pngBytes;
+
+      const encoder = new TextEncoder();
+      const urlUtf8 = encoder.encode(urlText);
+
+      // 1. PNG eXIf チャンク (TIFF LE: Tag 0x010E ImageDescription -> iOS 写真アプリ等のキャプションに対応)
+      const asciiLen = urlUtf8.length + 1;
+      const tiffHeaderSize = 8;
+      const ifdSize = 2 + 12 + 4; // count(2) + 1 entry(12) + nextIfd(4)
+      const valueOffset = tiffHeaderSize + ifdSize; // 26
+      const exifPayload = new Uint8Array(valueOffset + (asciiLen <= 4 ? 0 : asciiLen));
+      const edv = new DataView(exifPayload.buffer);
+      exifPayload[0] = 0x49; // 'I'
+      exifPayload[1] = 0x49; // 'I'
+      edv.setUint16(2, 42, true);
+      edv.setUint32(4, 8, true); // IFD0 offset
+      edv.setUint16(8, 1, true); // 1 entry
+      edv.setUint16(10, 0x010e, true); // Tag: ImageDescription
+      edv.setUint16(12, 2, true); // Type: ASCII
+      edv.setUint32(14, asciiLen, true);
+      if (asciiLen <= 4) {
+        exifPayload.set(urlUtf8, 18);
+      } else {
+        edv.setUint32(18, valueOffset, true);
+        exifPayload.set(urlUtf8, valueOffset);
+      }
+      edv.setUint32(22, 0, true); // Next IFD = 0
+      const exifChunk = makePngChunk('eXIf', exifPayload);
+
+      // 2. PNG iTXt チャンク ("Description")
+      const kwBytes = encoder.encode('Description');
+      const itxtPayload = new Uint8Array(kwBytes.length + 1 + 2 + 1 + 1 + urlUtf8.length);
+      let p = 0;
+      itxtPayload.set(kwBytes, p); p += kwBytes.length;
+      itxtPayload[p++] = 0; // null separator
+      itxtPayload[p++] = 0; // compression flag
+      itxtPayload[p++] = 0; // compression method
+      itxtPayload[p++] = 0; // language tag (empty + null)
+      itxtPayload[p++] = 0; // translated keyword (empty + null)
+      itxtPayload.set(urlUtf8, p);
+      const itxtChunk = makePngChunk('iTXt', itxtPayload);
+
+      const out = new Uint8Array(pngBytes.length + exifChunk.length + itxtChunk.length);
+      out.set(pngBytes.subarray(0, insertPos), 0);
+      out.set(exifChunk, insertPos);
+      out.set(itxtChunk, insertPos + exifChunk.length);
+      out.set(pngBytes.subarray(insertPos), insertPos + exifChunk.length + itxtChunk.length);
+      return out;
+    } catch (e) {
+      return pngBytes;
+    }
+  }
+
+  function openTicketImageSaveModal(imgUrl, shareUrl) {
+    let modal = document.getElementById('ticket-image-save-modal');
+    if (modal) {
+      const oldImg = modal.querySelector('img');
+      if (oldImg && oldImg.dataset.blobUrl && oldImg.dataset.blobUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(oldImg.dataset.blobUrl);
+      }
+      modal.remove();
+    }
+
+    modal = document.createElement('div');
+    modal.id = 'ticket-image-save-modal';
+    modal.className = 'ticket-save-modal';
+    modal.innerHTML = `
+      <div class="ticket-save-modal-backdrop"></div>
+      <div class="ticket-save-modal-card" role="dialog" aria-modal="true" aria-label="きっぷ画像保存">
+        <div class="ticket-save-modal-header">
+          <span class="ticket-save-modal-title">アルバム保存</span>
+          <button type="button" class="ticket-save-modal-close" aria-label="閉">✕</button>
+        </div>
+        <p class="ticket-save-modal-hint">画像を長押しして「写真に保存」を選択してください</p>
+        <div class="ticket-save-modal-img-wrap">
+          <img class="ticket-save-modal-img" alt="JR普通乗車券">
+        </div>
+        <div class="ticket-save-modal-actions">
+          <button type="button" class="btn-secondary btn-sm ticket-save-copy-link">URLコピー</button>
+          <button type="button" class="btn-secondary btn-sm ticket-save-done-btn">閉</button>
+        </div>
+      </div>
+    `;
+
+    const imgEl = modal.querySelector('.ticket-save-modal-img');
+    imgEl.src = imgUrl;
+    imgEl.dataset.blobUrl = imgUrl;
+
+    const closeModal = () => {
+      if (imgUrl && imgUrl.startsWith('blob:')) {
+        setTimeout(() => URL.revokeObjectURL(imgUrl), 500);
+      }
+      modal.remove();
     };
 
-    if (canvas.toBlob) {
-      canvas.toBlob(blob => {
-        if (!blob) {
-          triggerDownload(canvas.toDataURL('image/png'));
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        triggerDownload(url);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }, 'image/png');
-    } else {
-      triggerDownload(canvas.toDataURL('image/png'));
-    }
+    modal.querySelector('.ticket-save-modal-backdrop').addEventListener('click', closeModal);
+    modal.querySelector('.ticket-save-modal-close').addEventListener('click', closeModal);
+    modal.querySelector('.ticket-save-done-btn').addEventListener('click', closeModal);
+    const copyLinkBtn = modal.querySelector('.ticket-save-copy-link');
+    copyLinkBtn.addEventListener('click', () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(() => {
+          showCopyToast('URLをコピーしました');
+        }).catch(() => {
+          copyFallback(shareUrl, copyLinkBtn);
+          showCopyToast('URLをコピーしました');
+        });
+      } else {
+        copyFallback(shareUrl, copyLinkBtn);
+        showCopyToast('URLをコピーしました');
+      }
+    });
+
+    document.body.appendChild(modal);
   }
 
   // 探索履歴管理 (localStorage: jr_map_route_history_v1)
@@ -11003,7 +11231,7 @@
         properties: {
           pinType: 'dept',
           label: '発',
-          title: `発駅: ${deptSt.name}`,
+          title: deptSt.name,
           color: '#16a34a',
           radius: 13,
           stationId: deptSt.id
@@ -11103,7 +11331,7 @@
           properties: {
             pinType: 'dest',
             label: '着',
-            title: `着駅: ${destSt.name}`,
+            title: destSt.name,
             color: '#dc2626',
             radius: 13,
             stationId: destSt.id
@@ -11633,7 +11861,7 @@
         properties: {
           pinType: 'dept',
           label: '発',
-          title: `発駅: ${deptSt.name}`,
+          title: deptSt.name,
           color: '#16a34a',
           radius: 13,
           stationId: result.deptId
@@ -11676,7 +11904,7 @@
         properties: {
           pinType: 'dest',
           label: '着',
-          title: `着駅: ${destSt.name}`,
+          title: destSt.name,
           color: '#dc2626',
           radius: 13,
           stationId: result.destId

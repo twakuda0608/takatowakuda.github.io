@@ -35,6 +35,8 @@ html, body {
   font-family: var(--font, 'Noto Sans JP', system-ui, -apple-system, sans-serif);
   color: var(--text-main);
   background: var(--bg-current);
+  touch-action: manipulation;
+  overscroll-behavior: none;
 }
 
 #app {
@@ -43,6 +45,7 @@ html, body {
   height: 100%;
   height: 100dvh;
   overflow: hidden;
+  touch-action: manipulation;
 }
 
 /* =======================================================
@@ -59,6 +62,7 @@ html, body {
     linear-gradient(90deg, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
   background-size: 32px 32px;
   transform: translateZ(0);
+  touch-action: none;
 }
 
 /* デフォルトのズームコントロール非表示 (自前コントロールを使用) */
@@ -252,6 +256,7 @@ body.theme-light .search-box {
 
 .search-box input {
   flex: 1;
+  min-width: 0;
   border: none;
   background: transparent;
   outline: none;
@@ -1165,7 +1170,8 @@ body.theme-dark .sheet-header.jr-station-sign {
     gap: 5px;
   }
   .search-box input {
-    font-size: 12px;
+    font-size: 16px;
+    min-width: 0;
   }
   .btn-route-toggle {
     padding: 6px 9px;
@@ -4171,4 +4177,135 @@ body.theme-light .search-input-wrapper .ghost-pref {
 .route-result-container.is-stale > :not(#route-stale-banner) {
   opacity: 0.62;
   transition: opacity 0.15s ease;
+}
+
+/* =======================================================
+   非マップUIのダブルタップ・ピンチズーム抑止 & 画像保存モーダル
+   ======================================================= */
+.map-header,
+.map-controls,
+.route-panel,
+.station-sheet,
+.line-banner,
+.map-legend,
+.map-pick-banner,
+.back-fab,
+.ticket-save-modal,
+button,
+input,
+select,
+label {
+  touch-action: manipulation;
+}
+
+.route-panel-body,
+.search-dropdown,
+.route-suggest-dropdown,
+.route-history-list {
+  touch-action: pan-y;
+}
+
+.cheapest-plan-tabs,
+.route-split-tabs {
+  touch-action: pan-x pan-y;
+}
+
+.ticket-save-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ticket-save-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.ticket-save-modal-card {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
+  background: #ffffff;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ticket-save-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ticket-save-modal-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.ticket-save-modal-close {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 4px 8px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.ticket-save-modal-hint {
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.ticket-save-modal-img-wrap {
+  background: #f1f5f9;
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  justify-content: center;
+}
+
+.ticket-save-modal-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  -webkit-touch-callout: default;
+  user-select: none;
+}
+
+.ticket-save-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 768px) {
+  .search-box input,
+  .search-input-wrapper .station-input-ghost-overlay,
+  .route-station-input,
+  .route-field-wrapper .station-input-ghost-overlay,
+  .shinkansen-input-wrapper .route-station-input,
+  .shinkansen-input-wrapper .station-input-ghost-overlay,
+  .ticket-date-input {
+    font-size: 16px;
+  }
+  .shinkansen-select {
+    font-size: 16px;
+    height: 34px;
+  }
 }
