@@ -2260,20 +2260,18 @@ body.theme-dark .sheet-header.jr-station-sign {
   letter-spacing: calc(0.5 * var(--u));
 }
 
-/* 7. 途中下車文言 (x=70, top=227, font-size=18) */
+/* 7. 途中下車文言 (x=70, top=227, font-size=23: 上段「日当日限り有効」と同サイズ) */
 .stopover-line {
   position: absolute;
   left: calc(70 * var(--u));
   top: calc(227 * var(--u));
-  font-size: calc(18 * var(--u));
-  font-weight: 900;
+  font-size: calc(23 * var(--u));
+  font-weight: 800;
   color: #111827;
   letter-spacing: calc(0.5 * var(--u));
   line-height: 1.1;
   white-space: nowrap;
-  max-width: calc(380 * var(--u));
-  overflow: hidden;
-  text-overflow: ellipsis;
+  transform-origin: left center;
   z-index: 2;
   margin: 0;
   padding: 0;

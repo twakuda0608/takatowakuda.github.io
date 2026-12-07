@@ -261,6 +261,11 @@
     'st-mucs': '(鹿)荒尾'
   };
 
+  // 2-b. マルス券面固有駅名略号辞書（同名駅以外のマルス印字略称）
+  const MARS_STATION_DISPLAY_MAP = {
+    'shin-hakodate-hokuto': '新函館'
+  };
+
   // 3. 新幹線1区間組み込み（大都市近郊区間解除）候補ペア & 要特急券バイパス判定 (source: 'app')
   const SUBURBAN_BYPASS_SHINKANSEN_PAIRS = [
     { fromId: 'tokyo', toId: 'ueno', name: '東京〜上野' },
@@ -295,6 +300,7 @@
   const RulesMarsUi = {
     MARS_LINE_NAMES,
     MARS_DUPLICATE_STATION_MAP,
+    MARS_STATION_DISPLAY_MAP,
     SUBURBAN_BYPASS_SHINKANSEN_PAIRS,
     SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS
   };

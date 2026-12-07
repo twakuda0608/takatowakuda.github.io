@@ -9,6 +9,7 @@
     : ((typeof require !== 'undefined') ? (() => { try { return require('./data/fare-rules-data.js'); } catch (e) { return {}; } })() : {});
   const MARS_LINE_NAMES = frdTop.MARS_LINE_NAMES || {};
   const MARS_DUPLICATE_STATION_MAP = frdTop.MARS_DUPLICATE_STATION_MAP || {};
+  const MARS_STATION_DISPLAY_MAP = frdTop.MARS_STATION_DISPLAY_MAP || {};
 
   function getMarsStationName(stOrId, stations) {
     if (!stOrId) return '';
@@ -16,8 +17,13 @@
     if (id && MARS_DUPLICATE_STATION_MAP[id]) {
       return MARS_DUPLICATE_STATION_MAP[id];
     }
+    if (id && MARS_STATION_DISPLAY_MAP[id]) {
+      return MARS_STATION_DISPLAY_MAP[id];
+    }
     const st = (stations && stations[id]) || (typeof stOrId === 'object' ? stOrId : null);
-    return st ? st.name : id;
+    const rawName = st ? st.name : id;
+    if (rawName === '新函館北斗') return '新函館';
+    return rawName;
   }
 
   function getMarsLineName(line) {
@@ -2348,6 +2354,10 @@
       const r = finalMergedRuns[i];
       const deptSt = getMarsStationName(r.from, stations);
       const destSt = getMarsStationName(r.to, stations);
+      const rawDeptName = stations[r.from] ? stations[r.from].name : r.from;
+      const rawDestName = stations[r.to] ? stations[r.to].name : r.to;
+      const isDeptDup = !!(r.from && MARS_DUPLICATE_STATION_MAP[r.from]);
+      const isDestDup = !!(r.to && MARS_DUPLICATE_STATION_MAP[r.to]);
 
       if (r.isShinkansen) {
         const isFirstRun = (i === 0);
@@ -2359,7 +2369,7 @@
         let omitDeptStation = false;
         if (isFirstRun) {
           const isDeptInZone = deptZone && isStationInZone(r.from, deptSt, deptZone, stations);
-          if (deptSt === deptName || (deptCenterName && deptSt === deptCenterName) || isDeptInZone) {
+          if (deptSt === deptName || (!isDeptDup && rawDeptName === deptName) || (deptCenterName && deptSt === deptCenterName) || isDeptInZone) {
             omitDeptStation = true;
           }
         }
@@ -2379,7 +2389,7 @@
         let omitDestStation = false;
         if (isLastRun) {
           const isDestInZone = destZone && isStationInZone(r.to, destSt, destZone, stations);
-          if (destSt === destName || (destCenterName && destSt === destCenterName) || isDestInZone) {
+          if (destSt === destName || (!isDestDup && rawDestName === destName) || (destCenterName && destSt === destCenterName) || isDestInZone) {
             omitDestStation = true;
           }
         }
@@ -3892,6 +3902,7 @@
   const RouteEngine = {
     MARS_LINE_NAMES,
     MARS_DUPLICATE_STATION_MAP,
+    MARS_STATION_DISPLAY_MAP,
     getMarsLineName,
     getMarsStationName,
     buildGraph,

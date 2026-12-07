@@ -279,6 +279,22 @@
     }
     const marsMap = (window.JR_ROUTE_ENGINE && window.JR_ROUTE_ENGINE.MARS_DUPLICATE_STATION_MAP) || {};
     if (marsMap[id]) return marsMap[id];
+    const dispMap = (window.JR_ROUTE_ENGINE && window.JR_ROUTE_ENGINE.MARS_STATION_DISPLAY_MAP) || {};
+    if (dispMap[id]) return dispMap[id];
+    const st = STATIONS[id] || (typeof stOrId === 'object' ? stOrId : null);
+    const rawName = st ? st.name : (typeof stOrId === 'string' ? stOrId : '');
+    if (rawName === '新函館北斗') return '新函館';
+    return rawName;
+  }
+
+  function getStationHistoryName(stOrId) {
+    if (!stOrId) return '';
+    const id = typeof stOrId === 'string' ? stOrId : stOrId.id;
+    if (DUPLICATE_STATION_IDS.has(id)) {
+      return DUPLICATE_STATION_IDS.get(id).marsName;
+    }
+    const marsMap = (window.JR_ROUTE_ENGINE && window.JR_ROUTE_ENGINE.MARS_DUPLICATE_STATION_MAP) || {};
+    if (marsMap[id]) return marsMap[id];
     const st = STATIONS[id] || (typeof stOrId === 'object' ? stOrId : null);
     return st ? st.name : (typeof stOrId === 'string' ? stOrId : '');
   }
@@ -5882,6 +5898,7 @@
       updateSearchPlaceholder();
       fitTicketRowWidth();
       fitTicketViaWidth();
+      fitStopoverWidth();
       const sheet = document.getElementById('station-sheet');
       if (sheet && sheet.style.display !== 'none') {
         if (window.innerWidth <= 768) {
@@ -8033,6 +8050,27 @@
     if (destName) fitStationSlot(destName);
   }
 
+  function fitStopoverWidth() {
+    const stopoverEl = document.getElementById('ticket-stopover-text');
+    if (!stopoverEl || stopoverEl.style.display === 'none' || !stopoverEl.textContent) return;
+    stopoverEl.style.transform = '';
+    const card = document.getElementById('mars-ticket-card');
+    const fareBox = document.getElementById('ticket-fare-box');
+    const cardW = card ? card.clientWidth : 0;
+    if (cardW <= 0) return;
+    const u = cardW / 640;
+    const leftEdge = stopoverEl.offsetLeft;
+    const rightLimit = (fareBox && fareBox.offsetLeft > leftEdge)
+      ? (fareBox.offsetLeft - 12 * u)
+      : (cardW - 36 * u);
+    const availableW = rightLimit - leftEdge;
+    const contentW = stopoverEl.scrollWidth;
+    if (availableW > 0 && contentW > availableW) {
+      const ratio = Math.max(0.5, availableW / contentW);
+      stopoverEl.style.transform = `scaleX(${ratio.toFixed(3)})`;
+    }
+  }
+
   // マルス券面「経由」全文ツールチップ制御
   function getOrCreateTicketViaTooltip() {
     let tooltip = document.getElementById('ticket-via-tooltip');
@@ -8295,6 +8333,7 @@
         stopoverTextEl.textContent = '';
         stopoverTextEl.style.display = 'none';
       }
+      fitStopoverWidth();
     }
 
     // 7. 券サイズ（85mm / 120mm / 出札補充券）自動判定 & 所轄JR会社別地紋適用
@@ -8844,21 +8883,7 @@
       ctx.fillText('日まで有効', curXPos, baseDateY);
     }
 
-    // 8. 途中下車文言 (x = 70, y = 236, 18px)
-    ctx.textBaseline = 'middle';
-    ctx.font = '700 18px "Noto Sans JP", sans-serif';
-    ctx.fillStyle = '#111827';
-    let stopoverText = '';
-    if (!fr.stopoverAllowed) {
-      stopoverText = '下車前途無効';
-    } else if (fr.deptZoneApplied || fr.destZoneApplied) {
-      stopoverText = '券面表示の都区市内各駅下車前途無効';
-    }
-    if (stopoverText) {
-      ctx.fillText(stopoverText, 70, 236);
-    }
-
-    // 9. 発売額 (右端 604)
+    // 8. 発売額 (右端 604)
     const adultFare = fr.adultFare || fr.baseFare || 0;
     const childFare = fr.childFare !== undefined ? fr.childFare : Math.floor(adultFare / 2 / 10) * 10;
     const isStudentEligible = fr.isStudentEligible !== undefined ? fr.isStudentEligible : ((fr.fareBasisKm || result.totalKm) > 100.0);
@@ -8876,6 +8901,33 @@
     const fareWidth = ctx.measureText(fareStr).width;
     ctx.font = '700 26px "Noto Sans JP", sans-serif';
     ctx.fillText('￥', 604 - fareWidth - 6, 242);
+    const fareBoxLeft = 604 - fareWidth - 6 - ctx.measureText('￥').width;
+
+    // 9. 途中下車文言 (x = 70, y = 240, 20px: 上段「日当日限り有効」と同サイズ)
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 20px "Noto Sans JP", sans-serif';
+    ctx.fillStyle = '#111827';
+    let stopoverText = '';
+    if (!fr.stopoverAllowed) {
+      stopoverText = '下車前途無効';
+    } else if (fr.deptZoneApplied || fr.destZoneApplied) {
+      stopoverText = '券面表示の都区市内各駅下車前途無効';
+    }
+    if (stopoverText) {
+      const textW = ctx.measureText(stopoverText).width;
+      const maxStopoverW = Math.max(120, fareBoxLeft - 70 - 12);
+      if (textW > maxStopoverW) {
+        const scaleX = maxStopoverW / textW;
+        ctx.save();
+        ctx.translate(70, 240);
+        ctx.scale(scaleX, 1);
+        ctx.fillText(stopoverText, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.fillText(stopoverText, 70, 240);
+      }
+    }
 
     // 10. 学割携帯証明ブロック (right = 28 基準・top = 258 付近、左揃え)
     if (fareType === 'student' && isStudentEligible) {
@@ -8975,9 +9027,9 @@
 
       if (isCheapest) {
         const bestPlan = result.plans && result.plans[0];
-        const deptMars = getStationMarsName(result.deptId || result.deptName);
-        const destMars = result.destId ? getStationMarsName(result.destId || result.destName) : (ROUTE_STATE.cheapestReturn ? deptMars : '');
-        const viaMarsList = (result.viaIds || []).map(id => getStationMarsName(id));
+        const deptMars = getStationHistoryName(result.deptId || result.deptName);
+        const destMars = result.destId ? getStationHistoryName(result.destId || result.destName) : (ROUTE_STATE.cheapestReturn ? deptMars : '');
+        const viaMarsList = (result.viaIds || []).map(id => getStationHistoryName(id));
         const fare = bestPlan ? (bestPlan.totalFare || 0) : 0;
         const km = bestPlan ? (bestPlan.totalKm || 0) : 0;
 
@@ -9000,9 +9052,9 @@
           timestamp: Date.now()
         };
       } else {
-        const deptMars = getStationMarsName(result.deptId || result.deptName);
-        const destMars = getStationMarsName(result.destId || result.destName);
-        const viaMarsList = (result.viaIds || []).map(id => getStationMarsName(id));
+        const deptMars = getStationHistoryName(result.deptId || result.deptName);
+        const destMars = getStationHistoryName(result.destId || result.destName);
+        const viaMarsList = (result.viaIds || []).map(id => getStationHistoryName(id));
         const fr = result.fareRules || {};
         const fare = fr.adultFare || fr.baseFare || 0;
 
@@ -9437,6 +9489,7 @@
       if (ROUTE_STATE.lastResult) {
         fitTicketRowWidth();
         fitTicketViaWidth(ROUTE_STATE.lastResult.marsString || '(直通)');
+        fitStopoverWidth();
       }
 
       // 新幹線候補チップを最新の入力/探索ルートに合わせて更新
@@ -10251,6 +10304,10 @@
     evaluateAndRenderRouteSplitPanel(result, { preserveSelection: false });
 
     resultContainer.style.display = 'block';
+    const activeTicketResult = ROUTE_STATE.lastResult || result;
+    fitTicketRowWidth();
+    fitTicketViaWidth(activeTicketResult.marsString || '(直通)');
+    fitStopoverWidth();
 
     // スマホ結果表示モード (ボトムシート Half 展開 & サマリーバー更新)
     const routePanel = document.getElementById('route-panel');
@@ -10437,6 +10494,7 @@
         renderRouteSectionsList(baseRes.sections || []);
         fitTicketRowWidth();
         fitTicketViaWidth(baseRes.marsString || '(直通)');
+        fitStopoverWidth();
         drawRouteOnMap(baseRes);
       }
       return;
@@ -10517,6 +10575,7 @@
     renderRouteSectionsList(ticket.routeResult.sections || []);
     fitTicketRowWidth();
     fitTicketViaWidth(ticket.routeResult.marsString || '(直通)');
+    fitStopoverWidth();
 
     drawMultiTicketOnMap(splitPlan, ticketIdx, {
       deptId: baseRes ? baseRes.deptId : splitPlan.tickets[0].deptId,
@@ -10807,6 +10866,7 @@
 
     fitTicketRowWidth();
     fitTicketViaWidth(ticket.routeResult.marsString || '(直通)');
+    fitStopoverWidth();
 
     // 地図マルチ切符ハイライト描画
     drawMultiTicketOnMap(plan, ticketIdx);

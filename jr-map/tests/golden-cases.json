@@ -3977,6 +3977,32 @@
       "input": { "dept": "西和田", "dest": "根室", "useShinkansen": false },
       "expected": { "isOneWayTrip": true, "fareKm": 10.2, "adultFare": 360 },
       "note": "P9：東根室廃止後の根室本線西和田〜根室直結10.2km"
+    },
+    {
+      "id": "mars-shinhakodate-hokuto-via-abbr",
+      "ruleId": "E-06",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "八戸", "via": ["新青森", "新函館北斗"], "dest": "札幌", "useShinkansen": true },
+      "expected": {
+        "isOneWayTrip": true,
+        "marsContains": "新幹線・新函館・",
+        "marsNotContains": "新函館北斗"
+      },
+      "note": "マルス券面表記：新函館北斗の経由印字は「新函館」のみ"
+    },
+    {
+      "id": "mars-shinhakodate-hokuto-terminal-omit",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "新函館北斗", "useShinkansen": true },
+      "expected": {
+        "isOneWayTrip": true,
+        "marsString": "新幹線",
+        "displayDestName": "新函館北斗"
+      },
+      "note": "マルス券面表記：東京→新函館北斗は終着駅側の新幹線降車駅省略により経由「新幹線」"
     }
   ]
 }
