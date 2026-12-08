@@ -6063,8 +6063,11 @@
     splitModalSelectedLevelIdx: 0,
     splitModalSelectedPatternIdx: 0,
     splitModalExpandedLevels: new Set(),
-    splitModalManualIdx: null,
+    splitModalManualIndices: [],
     splitModalManualCache: new Map(),
+    splitModalLimitTimer: null,
+    favoriteModalMode: 'save', // 'save' | 'rename'
+    favoriteEditId: null,
     cheapestPlanResult: null, // 最安きっぷ結果オブジェクト
     activePlanIdx: 0,        // 選択中のプラン案インデックス (0, 1, 2)
     activeTicketIdx: 0,      // 選択中の切符インデックス
@@ -7747,6 +7750,26 @@
       });
     }
 
+    // 複数枚まとめて「窓口メモ」コピーボタン
+    const copyMultiBtn = document.getElementById('btn-copy-multi-ticket');
+    if (copyMultiBtn) {
+      copyMultiBtn.addEventListener('click', () => {
+        const text = buildMultiTicketCopyText();
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showCopyToast('全切符のメモをコピーしました');
+          }).catch(() => {
+            copyFallback(text, copyMultiBtn);
+            showCopyToast('全切符のメモをコピーしました');
+          });
+        } else {
+          copyFallback(text, copyMultiBtn);
+          showCopyToast('全切符のメモをコピーしました');
+        }
+      });
+    }
+
     // URL共有ボタン
     const shareBtn = document.getElementById('btn-share-route');
     if (shareBtn) {
@@ -7775,6 +7798,9 @@
       });
     }
 
+    // お気に入り保存ボタン & モーダル操作
+    setupFavoriteModalEvents();
+
     // 分割・区切り比較モーダル操作
     setupSplitCompareModalEvents();
 
@@ -7786,7 +7812,8 @@
       });
     }
 
-    // 初期履歴描画
+    // 初期お気に入り・履歴描画
+    renderRouteFavorites();
     renderRouteHistory();
 
     // 駅詳細シート内のアクションボタン (発駅設定 / 経由追加 / 着駅設定)
@@ -8086,6 +8113,121 @@
       `経路数：${marsCount} / 16経路（${isMars ? 'マルス発券可' : '出札補充券'}）`,
       '======================================'
     ].filter(Boolean).join('\n');
+  }
+
+  function getActiveMultiTicketPlanContext() {
+    if (ROUTE_STATE.searchMode === 'cheapest' && ROUTE_STATE.cheapestPlanResult && Array.isArray(ROUTE_STATE.cheapestPlanResult.plans)) {
+      const optRes = ROUTE_STATE.cheapestPlanResult;
+      const plan = optRes.plans[ROUTE_STATE.activePlanIdx || 0];
+      if (!plan || !Array.isArray(plan.tickets) || plan.tickets.length === 0) return null;
+      const physicalCount = plan.tickets.reduce((sum, t) => sum + (t.quantity || 1), 0);
+      if (plan.tickets.length < 2 && physicalCount < 2) return null;
+      return {
+        tickets: plan.tickets,
+        physicalCount,
+        totalFare: plan.totalFare !== undefined ? plan.totalFare : plan.tickets.reduce((s, t) => s + (t.subtotalFare || t.fare || 0), 0),
+        baselineFare: optRes.baselineFare,
+        baselineLabel: '通常購入'
+      };
+    }
+    if (ROUTE_STATE.searchMode === 'route' && ROUTE_STATE.appliedSplitPlan && Array.isArray(ROUTE_STATE.appliedSplitPlan.tickets)) {
+      const plan = ROUTE_STATE.appliedSplitPlan;
+      const physicalCount = plan.tickets.reduce((sum, t) => sum + (t.quantity || 1), 0);
+      if (plan.tickets.length < 2 && physicalCount < 2) return null;
+      return {
+        tickets: plan.tickets,
+        physicalCount,
+        totalFare: plan.totalFare !== undefined ? plan.totalFare : plan.tickets.reduce((s, t) => s + (t.fare || 0), 0),
+        baselineFare: plan.throughFare,
+        baselineLabel: '通し'
+      };
+    }
+    return null;
+  }
+
+  function updateMultiCopyButtonVisibility() {
+    const btn = document.getElementById('btn-copy-multi-ticket');
+    if (!btn) return;
+    const ctx = getActiveMultiTicketPlanContext();
+    btn.style.display = ctx ? 'inline-block' : 'none';
+  }
+
+  // 複数枚まとめて「窓口メモ」コピーテキスト構築
+  function buildMultiTicketCopyText() {
+    const ctx = getActiveMultiTicketPlanContext();
+    if (!ctx) return '';
+
+    const fareType = ROUTE_STATE.currentFareType || 'adult';
+    const fareTypeLabel = getFareTypeLabel(fareType);
+    const dateStr = ROUTE_STATE.ticketDate || getLocalISODate();
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dateLabel = (y && m && d) ? `${y}年${m}月${d}日` : dateStr;
+
+    const circledNums = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
+    const lines = [
+      '======================================',
+      `JR普通乗車券 購入メモ（計${ctx.physicalCount}枚・${fareTypeLabel}）`,
+      `乗車日：${dateLabel}`,
+      '--------------------------------------'
+    ];
+
+    ctx.tickets.forEach((t, idx) => {
+      const res = t.routeResult || {};
+      const fr = res.fareRules || {};
+      const deptMars = getStationMarsName(t.deptId || res.deptId || t.deptName || res.deptName);
+      const destMars = getStationMarsName(t.destId || res.destId || t.destName || res.destName);
+      const deptPrint = formatStationText(
+        (fr.deptZoneApplied || (fr.displayDeptName && fr.displayDeptName === '大阪・新大阪')) ? fr.displayDeptName : deptMars,
+        fr.deptZoneApplied
+      );
+      const destPrint = formatStationText(
+        (fr.destZoneApplied || (fr.displayDestName && fr.displayDestName === '大阪・新大阪')) ? fr.displayDestName : destMars,
+        fr.destZoneApplied
+      );
+
+      const numPrefix = circledNums[idx] || `(${idx + 1})`;
+      const qty = t.quantity || 1;
+      const qtySuffix = qty >= 2 ? ` ×${qty}枚` : '';
+      lines.push(`${numPrefix} ${deptPrint} → ${destPrint}${qtySuffix}`);
+      lines.push(`   経由：${res.marsString || '(直通)'}`);
+
+      const validLabel = formatValidDaysLabel(t);
+      let stopoverLabel = '下車前途無効';
+      if (fr.stopoverAllowed || t.stopoverAllowed) {
+        stopoverLabel = (fr.deptZoneApplied || fr.destZoneApplied)
+          ? '券面表示の都区市内各駅下車前途無効'
+          : '途中下車可';
+      }
+
+      const subtotal = (t.subtotalFare !== undefined ? t.subtotalFare : (t.fare !== undefined ? t.fare : 0));
+      if (qty >= 2) {
+        const unit = (t.unitFare !== undefined ? t.unitFare : Math.round(subtotal / qty));
+        lines.push(`   運賃：￥${subtotal.toLocaleString()}（￥${unit.toLocaleString()} × ${qty}枚・${validLabel}・${stopoverLabel}）`);
+      } else {
+        lines.push(`   運賃：￥${subtotal.toLocaleString()}（${validLabel}・${stopoverLabel}）`);
+      }
+
+      if (t.extensionDropStation) {
+        lines.push(`   ※${t.extensionDropStation}駅で下車・前途放棄`);
+      }
+    });
+
+    lines.push('--------------------------------------');
+    let totalLine = `合計：￥${ctx.totalFare.toLocaleString()}`;
+    if (typeof ctx.baselineFare === 'number' && Number.isFinite(ctx.baselineFare) && ctx.baselineFare > 0) {
+      const diff = ctx.totalFare - ctx.baselineFare;
+      if (diff < 0) {
+        totalLine += `（${ctx.baselineLabel} ￥${ctx.baselineFare.toLocaleString()} より ￥${Math.abs(diff).toLocaleString()} お得）`;
+      } else if (diff === 0) {
+        totalLine += `（${ctx.baselineLabel} ￥${ctx.baselineFare.toLocaleString()} と同額）`;
+      } else {
+        totalLine += `（${ctx.baselineLabel} ￥${ctx.baselineFare.toLocaleString()} より ￥${diff.toLocaleString()} 高い）`;
+      }
+    }
+    lines.push(totalLine);
+    lines.push('======================================');
+
+    return lines.join('\n');
   }
 
   // 発駅・着駅スロットの長体圧縮 (236u 超過時のみ scaleX 圧縮、内側有効幅 540u & 中央矢印 x=320 固定維持)
@@ -9556,6 +9698,363 @@
     renderRouteHistory();
   }
 
+  // お気に入り（ピン留め）管理 (localStorage: jr_map_route_favorites_v1)
+  const FAVORITES_STORAGE_KEY = 'jr_map_route_favorites_v1';
+  const MAX_FAVORITES_COUNT = 30;
+
+  function loadRouteFavorites() {
+    try {
+      const json = localStorage.getItem(FAVORITES_STORAGE_KEY);
+      const parsed = json ? JSON.parse(json) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveRouteFavoritesList(list) {
+    try {
+      localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(list));
+    } catch (e) {
+      console.warn('Failed to save route favorites:', e);
+    }
+  }
+
+  function buildCurrentFavoriteSeed() {
+    if (ROUTE_STATE.searchMode === 'cheapest' && ROUTE_STATE.cheapestPlanResult) {
+      const optRes = ROUTE_STATE.cheapestPlanResult;
+      const curPlan = optRes.plans && optRes.plans[ROUTE_STATE.activePlanIdx || 0];
+      const deptMars = getStationHistoryName(optRes.deptId);
+      const destMars = optRes.destId ? getStationHistoryName(optRes.destId) : (optRes.returnToStart ? deptMars : '');
+      const viaIds = Array.isArray(optRes.visitIds) ? optRes.visitIds.slice() : [];
+      const viaNames = viaIds.map(id => getStationHistoryName(id));
+      const viaText = viaNames.length > 0 ? `(${viaNames.join('・')})` : '';
+      const defaultName = optRes.returnToStart
+        ? (viaText ? `${deptMars}発 周遊 ${viaText}` : `${deptMars}発 周遊`)
+        : (viaText ? `${deptMars}→${viaText}→${destMars || ''}` : `${deptMars}→${destMars}`);
+
+      return {
+        defaultName,
+        deptId: optRes.deptId,
+        destId: optRes.returnToStart ? null : optRes.destId,
+        viaIds,
+        deptName: deptMars,
+        destName: destMars,
+        viaNames,
+        mode: 'cheapest',
+        returnToStart: !!optRes.returnToStart,
+        autoOrder: !!(ROUTE_STATE.cheapestAutoOrder),
+        preferStopover: !!(optRes.preferStopover !== undefined ? optRes.preferStopover : ROUTE_STATE.cheapestPreferStopover),
+        useShinkansen: false,
+        shsegs: [],
+        fareType: ROUTE_STATE.currentFareType || 'adult',
+        fare: curPlan ? (curPlan.totalFare || 0) : (optRes.cheapestFare || 0),
+        km: curPlan ? (curPlan.totalKm || 0) : 0
+      };
+    }
+
+    const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+    if (!baseRes || !baseRes.success) return null;
+
+    const deptMars = getStationHistoryName(baseRes.deptId || baseRes.deptName);
+    const destMars = getStationHistoryName(baseRes.destId || baseRes.destName);
+    const viaIds = Array.isArray(baseRes.viaIds) ? baseRes.viaIds.slice() : [];
+    const viaNames = viaIds.map(id => getStationHistoryName(id));
+    const viaText = viaNames.length > 0 ? `(${viaNames.join('・')})` : '';
+    const defaultName = viaText ? `${deptMars}→${viaText}→${destMars}` : `${deptMars}→${destMars}`;
+
+    const fareType = ROUTE_STATE.currentFareType || 'adult';
+    const fr = baseRes.fareRules || {};
+    let fare = fr.adultFare || fr.baseFare || 0;
+    if (window.JR_OPTIMIZER_ENGINE && window.JR_OPTIMIZER_ENGINE.getTicketPrice && fr.isAvailable !== false) {
+      const f = window.JR_OPTIMIZER_ENGINE.getTicketPrice(fr, fareType);
+      if (Number.isFinite(f)) fare = f;
+    }
+    if (ROUTE_STATE.appliedSplitPlan && typeof ROUTE_STATE.appliedSplitPlan.totalFare === 'number') {
+      fare = ROUTE_STATE.appliedSplitPlan.totalFare;
+    }
+
+    return {
+      defaultName,
+      deptId: baseRes.deptId,
+      destId: baseRes.destId,
+      viaIds,
+      deptName: deptMars,
+      destName: destMars,
+      viaNames,
+      mode: ROUTE_STATE.requireOneWay ? 'oneway' : 'shortest',
+      requireOneWay: !!ROUTE_STATE.requireOneWay,
+      useShinkansen: !!ROUTE_STATE.useShinkansen,
+      shsegs: (ROUTE_STATE.shinkansenSegments || []).map(s => ({ fromId: s.fromId, toId: s.toId })),
+      fareType,
+      fare,
+      km: baseRes.totalKm || 0
+    };
+  }
+
+  function isSameSavedRouteItem(a, b) {
+    if (!a || !b || a.mode !== b.mode) return false;
+    if (a.mode === 'cheapest') {
+      return a.deptId === b.deptId &&
+        a.destId === b.destId &&
+        JSON.stringify(a.viaIds || []) === JSON.stringify(b.viaIds || []) &&
+        !!a.returnToStart === !!b.returnToStart &&
+        !!a.autoOrder === !!b.autoOrder &&
+        !!a.preferStopover === !!b.preferStopover;
+    }
+    return a.deptId === b.deptId &&
+      a.destId === b.destId &&
+      JSON.stringify(a.viaIds || []) === JSON.stringify(b.viaIds || []) &&
+      !!a.useShinkansen === !!b.useShinkansen &&
+      JSON.stringify(a.shsegs || []) === JSON.stringify(b.shsegs || []);
+  }
+
+  function updateFavoriteSaveButtonsUI() {
+    const seed = buildCurrentFavoriteSeed();
+    const favs = loadRouteFavorites();
+    const matched = seed ? favs.some(f => isSameSavedRouteItem(f, seed)) : false;
+
+    const btns = [
+      document.getElementById('btn-save-favorite-route'),
+      document.getElementById('btn-save-favorite-cheapest')
+    ];
+    btns.forEach(btn => {
+      if (!btn) return;
+      btn.classList.toggle('is-saved', matched);
+      btn.textContent = matched ? '★ 保存済' : '☆ お気に入り保存';
+    });
+  }
+
+  function saveRouteFavorite(customName) {
+    const seed = buildCurrentFavoriteSeed();
+    if (!seed) return null;
+
+    const favs = loadRouteFavorites();
+    const cleanName = String(customName || '').trim() || seed.defaultName;
+    const item = {
+      id: `fav_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name: cleanName,
+      createdAt: Date.now(),
+      deptId: seed.deptId,
+      destId: seed.destId,
+      viaIds: seed.viaIds,
+      deptName: seed.deptName,
+      destName: seed.destName,
+      viaNames: seed.viaNames,
+      mode: seed.mode,
+      requireOneWay: seed.requireOneWay,
+      returnToStart: seed.returnToStart,
+      autoOrder: seed.autoOrder,
+      preferStopover: seed.preferStopover,
+      useShinkansen: seed.useShinkansen,
+      shsegs: seed.shsegs,
+      fareType: seed.fareType,
+      fare: seed.fare,
+      km: seed.km
+    };
+
+    favs.unshift(item);
+    if (favs.length > MAX_FAVORITES_COUNT) favs.length = MAX_FAVORITES_COUNT;
+    saveRouteFavoritesList(favs);
+    renderRouteFavorites();
+    updateFavoriteSaveButtonsUI();
+    return item;
+  }
+
+  function renameRouteFavorite(favId, newName) {
+    const trimmed = String(newName || '').trim();
+    if (!trimmed) return false;
+    const favs = loadRouteFavorites();
+    const target = favs.find(f => f.id === favId);
+    if (!target) return false;
+    target.name = trimmed;
+    saveRouteFavoritesList(favs);
+    renderRouteFavorites();
+    return true;
+  }
+
+  function deleteRouteFavorite(favId) {
+    const favs = loadRouteFavorites().filter(f => f.id !== favId);
+    saveRouteFavoritesList(favs);
+    renderRouteFavorites();
+    updateFavoriteSaveButtonsUI();
+  }
+
+  function renderRouteFavorites() {
+    const details = document.getElementById('route-favorites-details');
+    const summary = document.getElementById('route-favorites-summary');
+    const list = document.getElementById('route-favorites-list');
+    if (!details || !summary || !list) return;
+
+    const favs = loadRouteFavorites();
+    if (!favs || favs.length === 0) {
+      details.style.display = 'none';
+      list.innerHTML = '';
+      return;
+    }
+
+    details.style.display = 'block';
+    summary.textContent = `★ お気に入り (${favs.length}件)`;
+    list.innerHTML = '';
+
+    favs.forEach(fav => {
+      const itemEl = document.createElement('div');
+      itemEl.className = 'route-history-item route-favorite-item';
+
+      const mainEl = document.createElement('div');
+      mainEl.className = 'route-history-main';
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'route-history-title';
+      titleEl.textContent = fav.name || `${fav.deptName || ''}→${fav.destName || ''}`;
+
+      const subEl = document.createElement('div');
+      subEl.className = 'route-history-sub';
+      const kmStr = (fav.km !== undefined && fav.km > 0) ? `${Number(fav.km).toFixed(1)}km` : '';
+      const fareStr = fav.fare ? `￥${Number(fav.fare).toLocaleString()}` : '';
+
+      let routeSummary = '';
+      if (fav.mode === 'cheapest') {
+        const viaList = (fav.viaNames && fav.viaNames.length > 0) ? `(${fav.viaNames.join('・')})` : '';
+        routeSummary = fav.returnToStart
+          ? (viaList ? `${fav.deptName}発 周遊 ${viaList}` : `${fav.deptName}発 周遊`)
+          : (viaList ? `${fav.deptName}→${viaList}→${fav.destName || ''}` : `${fav.deptName}→${fav.destName || ''}`);
+        const tripStr = fav.returnToStart ? '周遊' : '片道';
+        subEl.textContent = ['周遊・お得', tripStr, fareStr, kmStr, routeSummary].filter(Boolean).join(' · ');
+      } else {
+        const viaList = (fav.viaNames && fav.viaNames.length > 0) ? `(${fav.viaNames.join('・')})` : '';
+        routeSummary = viaList ? `${fav.deptName}→${viaList}→${fav.destName}` : `${fav.deptName}→${fav.destName}`;
+        const modeStr = fav.mode === 'oneway' ? '重複なし' : '最短';
+        const shStr = fav.useShinkansen ? '新幹線ON' : '在来線';
+        subEl.textContent = [modeStr, shStr, fareStr, kmStr, routeSummary].filter(Boolean).join(' · ');
+      }
+
+      mainEl.appendChild(titleEl);
+      mainEl.appendChild(subEl);
+      mainEl.addEventListener('click', () => {
+        applyHistoryItem(fav);
+      });
+
+      const actionsEl = document.createElement('div');
+      actionsEl.className = 'route-fav-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn-history-edit';
+      editBtn.textContent = '✎';
+      editBtn.title = '名前変更';
+      editBtn.setAttribute('aria-label', '名前変更');
+      editBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openFavoriteRenameModal(fav);
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-history-del';
+      delBtn.textContent = '✕';
+      delBtn.title = '削除';
+      delBtn.setAttribute('aria-label', '削除');
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteRouteFavorite(fav.id);
+      });
+
+      actionsEl.appendChild(editBtn);
+      actionsEl.appendChild(delBtn);
+
+      itemEl.appendChild(mainEl);
+      itemEl.appendChild(actionsEl);
+      list.appendChild(itemEl);
+    });
+  }
+
+  function setupFavoriteModalEvents() {
+    const saveRouteBtn = document.getElementById('btn-save-favorite-route');
+    const saveCheapestBtn = document.getElementById('btn-save-favorite-cheapest');
+    if (saveRouteBtn) saveRouteBtn.addEventListener('click', () => openFavoriteSaveModal());
+    if (saveCheapestBtn) saveCheapestBtn.addEventListener('click', () => openFavoriteSaveModal());
+
+    const closeBtn = document.getElementById('btn-close-favorite-modal');
+    const cancelBtn = document.getElementById('btn-cancel-favorite-modal');
+    const backdrop = document.getElementById('favorite-modal-backdrop');
+    const confirmBtn = document.getElementById('btn-confirm-favorite-modal');
+    const input = document.getElementById('favorite-name-input');
+
+    if (closeBtn) closeBtn.addEventListener('click', closeFavoriteSaveModal);
+    if (cancelBtn) cancelBtn.addEventListener('click', closeFavoriteSaveModal);
+    if (backdrop) backdrop.addEventListener('click', closeFavoriteSaveModal);
+    if (confirmBtn) confirmBtn.addEventListener('click', confirmFavoriteModal);
+    if (input) {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          confirmFavoriteModal();
+        }
+      });
+    }
+  }
+
+  function openFavoriteSaveModal() {
+    const seed = buildCurrentFavoriteSeed();
+    if (!seed) return;
+    const modal = document.getElementById('favorite-save-modal');
+    const titleEl = document.getElementById('favorite-modal-title');
+    const input = document.getElementById('favorite-name-input');
+    if (!modal || !input) return;
+
+    ROUTE_STATE.favoriteModalMode = 'save';
+    ROUTE_STATE.favoriteEditId = null;
+    if (titleEl) titleEl.textContent = 'お気に入り保存';
+    input.value = seed.defaultName;
+    modal.style.display = 'flex';
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 10);
+  }
+
+  function openFavoriteRenameModal(fav) {
+    if (!fav) return;
+    const modal = document.getElementById('favorite-save-modal');
+    const titleEl = document.getElementById('favorite-modal-title');
+    const input = document.getElementById('favorite-name-input');
+    if (!modal || !input) return;
+
+    ROUTE_STATE.favoriteModalMode = 'rename';
+    ROUTE_STATE.favoriteEditId = fav.id;
+    if (titleEl) titleEl.textContent = 'お気に入り名変更';
+    input.value = fav.name || '';
+    modal.style.display = 'flex';
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 10);
+  }
+
+  function closeFavoriteSaveModal() {
+    const modal = document.getElementById('favorite-save-modal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function confirmFavoriteModal() {
+    const input = document.getElementById('favorite-name-input');
+    const val = input ? input.value.trim() : '';
+    if (ROUTE_STATE.favoriteModalMode === 'rename' && ROUTE_STATE.favoriteEditId) {
+      if (!val) {
+        if (input) input.focus();
+        return;
+      }
+      renameRouteFavorite(ROUTE_STATE.favoriteEditId, val);
+    } else {
+      const saved = saveRouteFavorite(val);
+      if (saved) {
+        showCopyToast('お気に入りに保存しました');
+      }
+    }
+    closeFavoriteSaveModal();
+  }
+
   // URL同期 (ディープリンク)
   function syncRouteToUrl(result) {
     if (!result || !result.success) return;
@@ -10547,7 +11046,7 @@
     ROUTE_STATE.splitModalSelectedLevelIdx = 0;
     ROUTE_STATE.splitModalSelectedPatternIdx = 0;
     ROUTE_STATE.splitModalExpandedLevels.clear();
-    ROUTE_STATE.splitModalManualIdx = null;
+    ROUTE_STATE.splitModalManualIndices = [];
     ROUTE_STATE.splitModalManualCache.clear();
 
     if (cheapestContainer) cheapestContainer.style.display = 'none';
@@ -10730,6 +11229,8 @@
     fitStopoverWidth();
     drawRouteOnMap(baseResult);
     updateRouteSplitActionBar(baseResult);
+    updateMultiCopyButtonVisibility();
+    updateFavoriteSaveButtonsUI();
   }
 
   function resetAppliedSplitToThrough() {
@@ -10834,6 +11335,8 @@
     renderAppliedSplitPanel(planSpec);
     updateRouteSplitActionBar(baseRes);
     selectAppliedSplitTicket(0);
+    updateMultiCopyButtonVisibility();
+    updateFavoriteSaveButtonsUI();
     closeSplitCompareModal();
   }
 
@@ -10844,8 +11347,8 @@
     const fareType = ROUTE_STATE.currentFareType || 'adult';
     const throughFare = window.JR_OPTIMIZER_ENGINE.getTicketPrice(baseRes.fareRules, fareType);
 
-    if (plan.mode === 'manual' && Number.isInteger(plan.splitIdx) && window.JR_OPTIMIZER_ENGINE.evaluateManualSplitAtStation) {
-      const mRes = window.JR_OPTIMIZER_ENGINE.evaluateManualSplitAtStation(baseRes, plan.splitIdx, {
+    if (plan.mode === 'manual' && Array.isArray(plan.splitIndices) && plan.splitIndices.length > 0 && window.JR_OPTIMIZER_ENGINE.evaluateManualSplitAtStations) {
+      const mRes = window.JR_OPTIMIZER_ENGINE.evaluateManualSplitAtStations(baseRes, plan.splitIndices, {
         fareType,
         skipGeometry: false
       });
@@ -10887,6 +11390,8 @@
     renderAppliedSplitPanel(ROUTE_STATE.appliedSplitPlan);
     updateRouteSplitActionBar(baseRes);
     selectAppliedSplitTicket(ROUTE_STATE.activeSplitTicketIdx);
+    updateMultiCopyButtonVisibility();
+    updateFavoriteSaveButtonsUI();
   }
 
   function setupSplitCompareModalEvents() {
@@ -10968,9 +11473,25 @@
       });
     }
 
+    const clearManualBtn = document.getElementById('btn-clear-manual-splits');
+    if (clearManualBtn) {
+      clearManualBtn.addEventListener('click', () => {
+        ROUTE_STATE.splitModalManualIndices = [];
+        hideSplitManualLimitNotice();
+        renderSplitModalManualTab();
+      });
+    }
+
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && ROUTE_STATE.splitModalOpen) {
-        closeSplitCompareModal();
+      if (e.key === 'Escape') {
+        const favModal = document.getElementById('favorite-save-modal');
+        if (favModal && favModal.style.display !== 'none') {
+          closeFavoriteSaveModal();
+          return;
+        }
+        if (ROUTE_STATE.splitModalOpen) {
+          closeSplitCompareModal();
+        }
       }
     });
   }
@@ -11278,9 +11799,70 @@
     previewEl.style.display = 'flex';
   }
 
+  function showSplitManualLimitNotice(msg) {
+    const el = document.getElementById('split-manual-limit-notice');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = 'block';
+    if (ROUTE_STATE.splitModalLimitTimer) {
+      clearTimeout(ROUTE_STATE.splitModalLimitTimer);
+    }
+    ROUTE_STATE.splitModalLimitTimer = setTimeout(() => {
+      el.style.display = 'none';
+    }, 2400);
+  }
+
+  function hideSplitManualLimitNotice() {
+    const el = document.getElementById('split-manual-limit-notice');
+    if (el) el.style.display = 'none';
+  }
+
   function renderSplitModalManualTab() {
+    renderSplitModalManualSelectedBar();
     renderSplitModalManualStationList();
     renderSplitModalManualResult();
+  }
+
+  function renderSplitModalManualSelectedBar() {
+    const countEl = document.getElementById('split-manual-selected-count');
+    const chipsEl = document.getElementById('split-manual-selected-chips');
+    const clearBtn = document.getElementById('btn-clear-manual-splits');
+    const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+    if (!chipsEl || !baseRes || !Array.isArray(baseRes.fullSegments)) return;
+
+    const segs = baseRes.fullSegments;
+    const nodeIds = [segs[0].from, ...segs.map(s => s.to)];
+    const selected = (ROUTE_STATE.splitModalManualIndices || []).slice().sort((a, b) => a - b);
+
+    if (countEl) {
+      countEl.textContent = `区切り駅（${selected.length} / 3駅選択）`;
+    }
+    if (clearBtn) {
+      clearBtn.disabled = (selected.length === 0);
+    }
+
+    chipsEl.innerHTML = '';
+    selected.forEach((idx, orderIdx) => {
+      const stId = nodeIds[idx];
+      const st = (typeof STATIONS !== 'undefined' && STATIONS[stId]) ? STATIONS[stId] : null;
+      const stName = st ? getStationUiName(st) : stId;
+
+      const chip = document.createElement('span');
+      chip.className = 'split-manual-chip';
+      chip.innerHTML = `
+        <span>${orderIdx + 1}. ${escapeHtml(stName)}</span>
+        <button type="button" class="split-manual-chip-remove" aria-label="${escapeHtml(stName)}を解除">✕</button>
+      `;
+      const rmBtn = chip.querySelector('.split-manual-chip-remove');
+      if (rmBtn) {
+        rmBtn.addEventListener('click', () => {
+          ROUTE_STATE.splitModalManualIndices = ROUTE_STATE.splitModalManualIndices.filter(x => x !== idx);
+          hideSplitManualLimitNotice();
+          renderSplitModalManualTab();
+        });
+      }
+      chipsEl.appendChild(chip);
+    });
   }
 
   function renderSplitModalManualStationList() {
@@ -11295,6 +11877,7 @@
     const viaSet = new Set(Array.isArray(baseRes.viaIds) ? baseRes.viaIds : []);
     const queryNorm = filterInput ? normalizeStationText(filterInput.value.trim()) : '';
     const junctionsOnly = !!(junctionToggle && junctionToggle.checked);
+    const selectedList = (ROUTE_STATE.splitModalManualIndices || []);
 
     listEl.innerHTML = '';
     let cumTenths = 0;
@@ -11323,13 +11906,15 @@
       }
 
       shownCount++;
-      const isSelected = (ROUTE_STATE.splitModalManualIdx === idx);
+      const selectedOrder = selectedList.indexOf(idx);
+      const isSelected = (selectedOrder >= 0);
       const lineText = isTransfer
         ? `${prevSeg.lineName || ''} → ${nextSeg.lineName || ''}`
         : (nextSeg.lineName || prevSeg.lineName || '');
       const dotColor = nextSeg.color || prevSeg.color || '#0284c7';
 
       let badgesHtml = '';
+      if (isSelected) badgesHtml += `<span class="split-station-badge is-selected-order">区切り${selectedOrder + 1}</span>`;
       if (isTransfer) badgesHtml += '<span class="split-station-badge is-transfer">乗換</span>';
       if (isVia) badgesHtml += '<span class="split-station-badge is-via">経由</span>';
       else if (!isTransfer && isMajor) badgesHtml += '<span class="split-station-badge is-major">主要</span>';
@@ -11351,9 +11936,22 @@
         <span class="split-station-km">${(cumTenths / 10).toFixed(1)} km</span>
       `;
       row.addEventListener('click', () => {
-        ROUTE_STATE.splitModalManualIdx = idx;
-        renderSplitModalManualStationList();
-        renderSplitModalManualResult();
+        const cur = (ROUTE_STATE.splitModalManualIndices || []).slice();
+        const pos = cur.indexOf(idx);
+        if (pos >= 0) {
+          cur.splice(pos, 1);
+          hideSplitManualLimitNotice();
+        } else {
+          if (cur.length >= 3) {
+            showSplitManualLimitNotice('最大3駅（4枚構成）まで選択できます。不要な駅を解除してから追加してください。');
+            return;
+          }
+          cur.push(idx);
+          cur.sort((a, b) => a - b);
+          hideSplitManualLimitNotice();
+        }
+        ROUTE_STATE.splitModalManualIndices = cur;
+        renderSplitModalManualTab();
       });
       listEl.appendChild(row);
     }
@@ -11368,17 +11966,21 @@
     const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
     if (!resultEl || !baseRes) return;
 
-    const splitIdx = ROUTE_STATE.splitModalManualIdx;
-    if (!Number.isInteger(splitIdx) || splitIdx < 1 || splitIdx >= (baseRes.fullSegments || []).length) {
-      resultEl.innerHTML = '<div class="split-manual-empty">上のリストから区切る途中駅を1駅選択してください。</div>';
+    const N = (baseRes.fullSegments || []).length;
+    const selected = (ROUTE_STATE.splitModalManualIndices || [])
+      .filter(idx => Number.isInteger(idx) && idx >= 1 && idx < N)
+      .sort((a, b) => a - b);
+
+    if (selected.length === 0) {
+      resultEl.innerHTML = '<div class="split-manual-empty">上のリストから区切る途中駅を1〜3駅選択してください（最大4枚構成）。</div>';
       return;
     }
 
     const fareType = ROUTE_STATE.currentFareType || 'adult';
-    const cacheKey = `${splitIdx}:${fareType}`;
+    const cacheKey = `${selected.join(',')}:${fareType}`;
     let mRes = ROUTE_STATE.splitModalManualCache.get(cacheKey);
-    if (!mRes && window.JR_OPTIMIZER_ENGINE && window.JR_OPTIMIZER_ENGINE.evaluateManualSplitAtStation) {
-      mRes = window.JR_OPTIMIZER_ENGINE.evaluateManualSplitAtStation(baseRes, splitIdx, {
+    if (!mRes && window.JR_OPTIMIZER_ENGINE && window.JR_OPTIMIZER_ENGINE.evaluateManualSplitAtStations) {
+      mRes = window.JR_OPTIMIZER_ENGINE.evaluateManualSplitAtStations(baseRes, selected, {
         fareType,
         skipGeometry: false
       });
@@ -11386,15 +11988,18 @@
     }
 
     if (!mRes || !mRes.success) {
-      resultEl.innerHTML = `<div class="split-manual-empty">${escapeHtml((mRes && mRes.error) || 'この駅での分割計算に失敗しました。')}</div>`;
+      resultEl.innerHTML = `<div class="split-manual-empty">${escapeHtml((mRes && mRes.error) || '選択した駅での分割計算に失敗しました。')}</div>`;
       return;
     }
 
     const diff = mRes.diffFromThrough;
     const diffClass = diff < 0 ? 'is-cheaper' : (diff === 0 ? 'is-equal' : 'is-higher');
     const diffLabel = formatManualDiffLabel(diff);
+    const circledNums = ['①', '②', '③', '④'];
 
-    const renderHalfCard = (title, ticket, color) => {
+    const cardsHtml = mRes.tickets.map((ticket, tIdx) => {
+      const color = CHEAPEST_TICKET_COLORS[tIdx % CHEAPEST_TICKET_COLORS.length];
+      const title = `${circledNums[tIdx] || (tIdx + 1)} ${tIdx === 0 ? '第1区間' : (tIdx === mRes.tickets.length - 1 ? '最終区間' : `第${tIdx + 1}区間`)}`;
       const validText = formatValidDaysLabel(ticket);
       const stopoverHtml = ticket.stopoverAllowed
         ? '<span class="split-stopover-pill is-ok">途中下車可</span>'
@@ -11415,23 +12020,23 @@
           ${marsStr ? `<div class="split-manual-ticket-via">経由: ${escapeHtml(marsStr)}</div>` : ''}
         </div>
       `;
-    };
+    }).join('');
 
+    const ticketCount = mRes.tickets.length;
     resultEl.innerHTML = `
       <div class="split-manual-compare-banner">
         <div class="split-manual-compare-fares">
-          <span class="split-manual-sum-label">合算</span>
+          <span class="split-manual-sum-label">合算（${ticketCount}枚）</span>
           <span class="split-manual-sum-fare">￥${mRes.totalFare.toLocaleString()}</span>
           <span class="split-manual-through-ref">（通し ￥${mRes.throughFare.toLocaleString()}）</span>
         </div>
         <span class="split-manual-diff-pill ${diffClass}">${diffLabel}</span>
       </div>
       <div class="split-manual-tickets-grid">
-        ${renderHalfCard('前半', mRes.firstTicket, CHEAPEST_TICKET_COLORS[0])}
-        ${renderHalfCard('後半', mRes.secondTicket, CHEAPEST_TICKET_COLORS[1])}
+        ${cardsHtml}
       </div>
       <div class="split-preview-actions">
-        <button type="button" id="btn-apply-manual-split" class="btn-split-apply">この2枚を地図・券面に表示</button>
+        <button type="button" id="btn-apply-manual-split" class="btn-split-apply">この${ticketCount}枚を地図・券面に表示</button>
       </div>
     `;
 
@@ -11440,9 +12045,9 @@
       applyManualBtn.addEventListener('click', () => {
         applySplitPlanToMainView({
           mode: 'manual',
-          label: `${mRes.splitStationName}で区切り（2枚）`,
-          shortLabel: `${mRes.splitStationName}で区切り`,
-          splitIdx: mRes.splitIdx,
+          label: `${mRes.splitStationNames.join('・')}で区切り（${ticketCount}枚）`,
+          shortLabel: `${mRes.splitStationNames.join('・')}で区切り`,
+          splitIndices: mRes.splitIndices.slice(),
           totalFare: mRes.totalFare,
           throughFare: mRes.throughFare,
           diffFromThrough: mRes.diffFromThrough,
@@ -11677,6 +12282,8 @@
 
     // 4. 初回選択チケットをマルス券面＆地図に反映
     selectCheapestTicket(planIdx, ticketIdx);
+    updateMultiCopyButtonVisibility();
+    updateFavoriteSaveButtonsUI();
   }
 
   // --- 最安プラン内の個別切符選択 ---
@@ -12086,11 +12693,14 @@
     ROUTE_STATE.splitModalSelectedLevelIdx = 0;
     ROUTE_STATE.splitModalSelectedPatternIdx = 0;
     ROUTE_STATE.splitModalExpandedLevels.clear();
-    ROUTE_STATE.splitModalManualIdx = null;
+    ROUTE_STATE.splitModalManualIndices = [];
     ROUTE_STATE.splitModalManualCache.clear();
     ROUTE_STATE.cheapestPlanResult = null;
     ROUTE_STATE.activePlanIdx = 0;
     ROUTE_STATE.activeTicketIdx = 0;
+    updateMultiCopyButtonVisibility();
+    updateFavoriteSaveButtonsUI();
+    closeFavoriteSaveModal();
     pairReversedMap.clear();
 
     try {
@@ -12622,6 +13232,10 @@
       buildKanZaiMark,
       renderMarsTicket,
       buildTicketCopyText,
+      buildMultiTicketCopyText,
+      loadRouteFavorites,
+      saveRouteFavorite,
+      deleteRouteFavorite,
       formatStationHtml,
       formatStationText,
       calcDirectShinkansenDistance,
@@ -12688,6 +13302,10 @@
       buildKanZaiMark,
       renderMarsTicket,
       buildTicketCopyText,
+      buildMultiTicketCopyText,
+      loadRouteFavorites,
+      saveRouteFavorite,
+      deleteRouteFavorite,
       formatStationHtml,
       formatStationText,
       getRouteState: () => ROUTE_STATE,

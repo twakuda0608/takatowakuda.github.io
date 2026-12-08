@@ -5249,4 +5249,270 @@ label {
   .btn-split-apply {
     width: 100%;
   }
+
+  .favorite-name-input {
+    font-size: 16px;
+  }
+}
+
+/* =======================================================
+   複数枚まとめてコピー / お気に入り保存・管理 / 複数駅手動区切り
+   ======================================================= */
+.btn-copy-multi-ticket {
+  background: #0284c7;
+}
+.btn-copy-multi-ticket:hover {
+  background: #0369a1;
+}
+
+.cheapest-summary-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.btn-favorite-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #b45309;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-favorite-save:hover {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+
+.btn-favorite-save.is-saved {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.route-favorites-details {
+  border-color: #fde68a;
+  background: #fffdf5;
+}
+
+.route-favorites-details .route-history-summary {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.route-favorites-details .route-history-summary:hover {
+  color: #92400e;
+}
+
+.route-fav-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-left: 6px;
+}
+
+.btn-history-edit {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 6px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
+.btn-history-edit:hover {
+  color: #0284c7;
+  background: rgba(2, 132, 199, 0.1);
+}
+
+.split-manual-selected-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+}
+
+.split-manual-selected-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.split-manual-selected-count {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #334155;
+}
+
+.btn-clear-manual-splits {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.btn-clear-manual-splits:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.btn-clear-manual-splits:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.split-manual-selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.split-manual-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  border: 1px solid #7dd3fc;
+  color: #0369a1;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.split-manual-chip-remove {
+  border: none;
+  background: transparent;
+  color: #0369a1;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.split-manual-chip-remove:hover {
+  color: #0c4a6e;
+}
+
+.split-manual-limit-notice {
+  font-size: 11px;
+  font-weight: 700;
+  color: #b45309;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+.split-station-badge.is-selected-order {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+/* お気に入り保存・名前変更モーダル */
+.favorite-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 3200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  touch-action: manipulation;
+}
+
+.favorite-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(2px);
+}
+
+.favorite-modal-card {
+  position: relative;
+  z-index: 1;
+  width: min(380px, 100%);
+  background: #ffffff;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.favorite-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.favorite-modal-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.favorite-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.favorite-name-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.favorite-name-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #0f172a;
+  outline: none;
+}
+
+.favorite-name-input:focus {
+  border-color: #0284c7;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16);
+}
+
+.favorite-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }

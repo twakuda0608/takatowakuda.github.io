@@ -4170,6 +4170,55 @@
         "success": false
       },
       "note": "途中駅区切り境界ケース：発駅インデックス0（中間駅でない）はエラー返却"
+    },
+    {
+      "id": "split-manual-multi-2stations-3tickets",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "池袋", "dest": "宇都宮", "useShinkansen": false, "splitStations": ["南浦和", "小山"], "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "splitIndices": [7, 24],
+        "splitStationNames": ["南浦和", "小山"],
+        "ticketCount": 3,
+        "ticketFares": [260, 1040, 530],
+        "throughFare": 2090,
+        "totalFare": 1830,
+        "diffFromThrough": -260,
+        "savings": 260
+      },
+      "note": "複数駅手動区切り（2駅指定＝3枚構成）：池袋→宇都宮を南浦和・小山で区切ると260+1040+530=1830円（通しより260円お得）"
+    },
+    {
+      "id": "split-manual-multi-3stations-4tickets-unsorted-dup",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "池袋", "dest": "宇都宮", "useShinkansen": false, "splitIndices": [27, 7, 24, 7], "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "splitIndices": [7, 24, 27],
+        "splitStationNames": ["南浦和", "小山", "石橋"],
+        "ticketCount": 4,
+        "ticketFares": [260, 1040, 260, 260],
+        "throughFare": 2090,
+        "totalFare": 1820,
+        "diffFromThrough": -270,
+        "savings": 270
+      },
+      "note": "複数駅手動区切り（3駅指定＝4枚構成・順不同＆重複正規化）：[27,7,24,7]が[7,24,27]へ正規化され1820円"
+    },
+    {
+      "id": "split-manual-multi-empty-invalid",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "池袋", "dest": "宇都宮", "useShinkansen": false, "splitIndices": [] },
+      "expected": {
+        "success": false
+      },
+      "note": "複数駅手動区切り境界ケース：空配列指定はエラー返却"
     }
   ]
 }

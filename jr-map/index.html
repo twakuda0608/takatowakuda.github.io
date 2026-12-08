@@ -361,6 +361,14 @@
           <button type="button" id="btn-clear-route" class="btn-clear-route">クリア</button>
         </div>
 
+        <!-- お気に入り保存済みルート -->
+        <details id="route-favorites-details" class="route-history-details route-favorites-details" style="display: none;">
+          <summary id="route-favorites-summary" class="route-history-summary">★ お気に入り (0件)</summary>
+          <div class="route-history-body">
+            <div id="route-favorites-list" class="route-history-list"></div>
+          </div>
+        </details>
+
         <!-- 探索履歴（直近10件） -->
         <details id="route-history-details" class="route-history-details" style="display: none;">
           <summary id="route-history-summary" class="route-history-summary">最近の履歴 (0件)</summary>
@@ -395,7 +403,10 @@
                   <span class="cheapest-fare-label">合計</span>
                   <span id="cheapest-total-fare" class="cheapest-total-fare">￥0</span>
                 </div>
-                <div id="cheapest-savings-badge" class="cheapest-savings-badge"></div>
+                <div class="cheapest-summary-right">
+                  <div id="cheapest-savings-badge" class="cheapest-savings-badge"></div>
+                  <button type="button" class="btn-favorite-save btn-favorite-save-cheapest" id="btn-save-favorite-cheapest" aria-label="お気に入り保存">☆ お気に入り保存</button>
+                </div>
               </div>
               <div id="cheapest-tags-container" class="cheapest-tags-container" style="display: none;"></div>
             </div>
@@ -532,9 +543,11 @@
                 <span class="mars-count-pill" id="ticket-mars-count-badge" style="display: none;"></span>
               </div>
               <div class="summary-action-group">
+                <button type="button" class="btn-copy-ticket btn-copy-multi-ticket" id="btn-copy-multi-ticket" aria-label="全枚まとめてコピー" style="display: none;">全枚まとめてコピー</button>
                 <button type="button" class="btn-copy-ticket" id="btn-copy-ticket" aria-label="券面テキストコピー">コピー</button>
                 <button type="button" class="btn-copy-ticket" id="btn-share-route" aria-label="URL共有">URL共有</button>
                 <button type="button" class="btn-copy-ticket" id="btn-save-ticket-png" aria-label="画像保存">画像保存</button>
+                <button type="button" class="btn-favorite-save" id="btn-save-favorite-route" aria-label="お気に入り保存">☆ お気に入り保存</button>
                 <span id="copy-toast" class="copy-toast" style="display: none;">コピー完了</span>
               </div>
             </div>
@@ -654,13 +667,40 @@
                 <span>乗換・主要駅のみ</span>
               </label>
             </div>
+            <div id="split-manual-selected-bar" class="split-manual-selected-bar">
+              <div class="split-manual-selected-head">
+                <span id="split-manual-selected-count" class="split-manual-selected-count">区切り駅（0 / 3駅選択）</span>
+                <button type="button" id="btn-clear-manual-splits" class="btn-clear-manual-splits" disabled>選択クリア</button>
+              </div>
+              <div id="split-manual-selected-chips" class="split-manual-selected-chips"></div>
+              <div id="split-manual-limit-notice" class="split-manual-limit-notice" style="display: none;"></div>
+            </div>
             <div class="split-manual-layout">
               <div id="split-manual-station-list" class="split-manual-station-list"></div>
               <div id="split-manual-result" class="split-manual-result">
-                <div class="split-manual-empty">上のリストから区切る途中駅を1駅選択してください。</div>
+                <div class="split-manual-empty">上のリストから区切る途中駅を1〜3駅選択してください（最大4枚構成）。</div>
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- お気に入り保存・名前変更モーダル -->
+    <div id="favorite-save-modal" class="favorite-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="favorite-modal-title">
+      <div class="favorite-modal-backdrop" id="favorite-modal-backdrop"></div>
+      <div class="favorite-modal-card">
+        <div class="favorite-modal-header">
+          <h3 class="favorite-modal-title" id="favorite-modal-title">お気に入り保存</h3>
+          <button type="button" class="split-modal-close" id="btn-close-favorite-modal" aria-label="閉じる">✕</button>
+        </div>
+        <div class="favorite-modal-body">
+          <label for="favorite-name-input" class="favorite-name-label">表示名</label>
+          <input type="text" id="favorite-name-input" class="favorite-name-input" maxlength="60" placeholder="例: 銚子日帰り案A" autocomplete="off">
+        </div>
+        <div class="favorite-modal-actions">
+          <button type="button" class="btn-secondary btn-sm" id="btn-cancel-favorite-modal">キャンセル</button>
+          <button type="button" class="btn-primary btn-sm" id="btn-confirm-favorite-modal">保存</button>
         </div>
       </div>
     </div>

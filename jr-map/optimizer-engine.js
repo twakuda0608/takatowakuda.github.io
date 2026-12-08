@@ -1669,9 +1669,9 @@
   }
 
   /**
-   * 任意途中駅（splitIdx）で前半・後半に2分割した場合の運賃・有効日数・途中下車可否を厳密計算
+   * 複数の任意途中駅インデックス（splitIndices）で区間分割した場合の運賃・有効日数・途中下車可否を厳密計算
    */
-  function evaluateManualSplitAtStation(routeResult, splitIdx, options = {}) {
+  function evaluateManualSplitAtStations(routeResult, splitIndices, options = {}) {
     const fareType = options.fareType || 'adult';
     const skipGeometry = !!options.skipGeometry;
 
@@ -1684,15 +1684,22 @@
 
     const segs = routeResult.fullSegments;
     const N = segs.length;
-    if (!Number.isInteger(splitIdx) || splitIdx < 1 || splitIdx >= N) {
+    const rawList = Array.isArray(splitIndices) ? splitIndices : [splitIndices];
+    if (rawList.length === 0) {
       return { success: false, error: '有効な途中駅が選択されていません。' };
     }
+    for (const idx of rawList) {
+      if (!Number.isInteger(idx) || idx < 1 || idx >= N) {
+        return { success: false, error: '有効な途中駅が選択されていません。' };
+      }
+    }
 
+    const sortedIndices = Array.from(new Set(rawList)).sort((a, b) => a - b);
     const md = options._masterData || resolveMasterData(options);
     const { stations } = md;
     const nodeIds = [segs[0].from, ...segs.map(s => s.to)];
-    const splitStationId = nodeIds[splitIdx];
-    const splitStationName = (stations[splitStationId] && stations[splitStationId].name) || splitStationId;
+    const splitStationIds = sortedIndices.map(idx => nodeIds[idx]);
+    const splitStationNames = splitStationIds.map(id => (stations[id] && stations[id].name) || id);
 
     const throughFareRaw = getTicketPrice(routeResult.fareRules, fareType);
     if (!Number.isFinite(throughFareRaw)) {
@@ -1707,41 +1714,59 @@
       _masterData: md
     };
 
-    const firstRaw = buildExactSubTicket(routeResult, 0, splitIdx, evalOpts);
-    const secondRaw = buildExactSubTicket(routeResult, splitIdx, N, evalOpts);
+    const boundaries = [0, ...sortedIndices, N];
+    const tickets = [];
+    let totalFare = 0;
 
-    if (!firstRaw || !secondRaw || !Number.isFinite(firstRaw.fare) || !Number.isFinite(secondRaw.fare) ||
-        (firstRaw.routeResult && firstRaw.routeResult.fareRules && firstRaw.routeResult.fareRules.isAvailable === false) ||
-        (secondRaw.routeResult && secondRaw.routeResult.fareRules && secondRaw.routeResult.fareRules.isAvailable === false)) {
-      return {
-        success: false,
-        isUnavailable: true,
-        splitIdx,
-        splitStationId,
-        splitStationName,
-        throughFare: throughFareRaw,
-        error: '選択した駅で区切ると発売不可区間を含むため計算できません。'
-      };
+    for (let m = 0; m < boundaries.length - 1; m++) {
+      const rawT = buildExactSubTicket(routeResult, boundaries[m], boundaries[m + 1], evalOpts);
+      if (!rawT || !Number.isFinite(rawT.fare) ||
+          (rawT.routeResult && rawT.routeResult.fareRules && rawT.routeResult.fareRules.isAvailable === false)) {
+        return {
+          success: false,
+          isUnavailable: true,
+          splitIdx: sortedIndices[0],
+          splitStationId: splitStationIds[0],
+          splitStationName: splitStationNames[0],
+          splitIndices: sortedIndices,
+          splitStationIds,
+          splitStationNames,
+          throughFare: throughFareRaw,
+          error: '選択した駅で区切ると発売不可区間を含むため計算できません。'
+        };
+      }
+      totalFare += rawT.fare;
+      tickets.push({ ...rawT, stopoverStations: [], stopoverTargetIds: [] });
     }
-
-    const firstTicket = { ...firstRaw, stopoverStations: [], stopoverTargetIds: [] };
-    const secondTicket = { ...secondRaw, stopoverStations: [], stopoverTargetIds: [] };
-    const totalFare = firstTicket.fare + secondTicket.fare;
 
     return {
       success: true,
-      splitIdx,
-      splitStationId,
-      splitStationName,
+      splitIdx: sortedIndices[0],
+      splitStationId: splitStationIds[0],
+      splitStationName: splitStationNames[0],
+      splitIndices: sortedIndices,
+      splitStationIds,
+      splitStationNames,
+      boundaries,
       fareType,
       throughFare: throughFareRaw,
       totalFare,
       diffFromThrough: totalFare - throughFareRaw,
       savings: throughFareRaw - totalFare,
-      firstTicket,
-      secondTicket,
-      tickets: [firstTicket, secondTicket]
+      firstTicket: tickets[0],
+      secondTicket: tickets.length === 2 ? tickets[1] : null,
+      tickets
     };
+  }
+
+  /**
+   * 任意途中駅（splitIdx）で前半・後半に2分割した場合の運賃・有効日数・途中下車可否を厳密計算（後方互換ラッパー）
+   */
+  function evaluateManualSplitAtStation(routeResult, splitIdx, options = {}) {
+    if (!Number.isInteger(splitIdx)) {
+      return { success: false, error: '有効な途中駅が選択されていません。' };
+    }
+    return evaluateManualSplitAtStations(routeResult, [splitIdx], options);
   }
 
   /**
@@ -3752,6 +3777,7 @@
     findOptimalSplitTickets,
     findAllSplitPatterns,
     evaluateManualSplitAtStation,
+    evaluateManualSplitAtStations,
     buildExactSubTicket,
     findSuburbanBypassesWithShinkansen,
     getTicketPrice,

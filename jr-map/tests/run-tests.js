@@ -214,6 +214,26 @@ function executeCase(tc) {
       if (!routeRes || !routeRes.success) {
         return { type: 'split-manual', result: { success: false, error: routeRes ? routeRes.error : 'route failed', routeResult: routeRes } };
       }
+      if (Array.isArray(inp.splitStations) || Array.isArray(inp.splitIndices)) {
+        if (typeof OptimizerEngine.evaluateManualSplitAtStations !== 'function') {
+          return { type: 'split-manual', result: { success: false, missingFn: true } };
+        }
+        let indices = Array.isArray(inp.splitIndices) ? inp.splitIndices.slice() : [];
+        if (Array.isArray(inp.splitStations)) {
+          const segs = routeRes.fullSegments || [];
+          const nodeIds = segs.length > 0 ? [segs[0].from, ...segs.map(s => s.to)] : [];
+          indices = inp.splitStations.map(stInput => {
+            const targetSt = resolveStationId(stInput, deptSt);
+            return nodeIds.findIndex((id, i) => i > 0 && i < nodeIds.length - 1 && id === targetSt.id);
+          });
+        }
+        const multiRes = OptimizerEngine.evaluateManualSplitAtStations(routeRes, indices, {
+          fareType: inp.fareType || 'adult',
+          skipGeometry: true,
+          tracks: {}
+        });
+        return { type: 'split-manual', result: multiRes, routeResult: routeRes };
+      }
       if (typeof OptimizerEngine.evaluateManualSplitAtStation !== 'function') {
         return { type: 'split-manual', result: { success: false, missingFn: true } };
       }
@@ -594,6 +614,25 @@ function assertCase(tc, execOut) {
     const fields = ['splitStationName', 'throughFare', 'totalFare', 'diffFromThrough', 'savings'];
     for (const k of fields) {
       if (exp[k] !== undefined) compareValue(k, res[k], exp[k], mismatches);
+    }
+    if (exp.ticketCount !== undefined) {
+      compareValue('ticketCount', Array.isArray(res.tickets) ? res.tickets.length : 0, exp.ticketCount, mismatches);
+    }
+    if (Array.isArray(exp.splitIndices)) {
+      if (JSON.stringify(res.splitIndices || []) !== JSON.stringify(exp.splitIndices)) {
+        mismatches.push(`splitIndices: expected ${JSON.stringify(exp.splitIndices)}, got ${JSON.stringify(res.splitIndices)}`);
+      }
+    }
+    if (Array.isArray(exp.splitStationNames)) {
+      if (JSON.stringify(res.splitStationNames || []) !== JSON.stringify(exp.splitStationNames)) {
+        mismatches.push(`splitStationNames: expected ${JSON.stringify(exp.splitStationNames)}, got ${JSON.stringify(res.splitStationNames)}`);
+      }
+    }
+    if (Array.isArray(exp.ticketFares)) {
+      const actualFares = Array.isArray(res.tickets) ? res.tickets.map(t => t.fare) : [];
+      if (JSON.stringify(actualFares) !== JSON.stringify(exp.ticketFares)) {
+        mismatches.push(`ticketFares: expected ${JSON.stringify(exp.ticketFares)}, got ${JSON.stringify(actualFares)}`);
+      }
     }
     if (exp.firstFare !== undefined) compareValue('firstFare', res.firstTicket && res.firstTicket.fare, exp.firstFare, mismatches);
     if (exp.firstKm !== undefined) compareValue('firstKm', res.firstTicket && res.firstTicket.totalKm, exp.firstKm, mismatches);
