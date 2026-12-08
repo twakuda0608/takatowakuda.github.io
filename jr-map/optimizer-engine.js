@@ -620,37 +620,11 @@
   }
 
   /**
-   * 全通過駅を対象とした最適分割乗車券探索（2・3・4…分割、パレート最適のみ返却）
+   * 分割探索共通コンテキスト（累積和・概算運賃テーブル・2次元区間DP・厳密評価メモ）構築
    */
-  function findOptimalSplitTickets(routeResult, options = {}) {
+  function prepareSplitSearchContext(routeResult, options = {}) {
     const fareType = options.fareType || 'adult';
-    const maxSplitsOpt = (typeof options.maxSplits === 'number' && options.maxSplits >= 2) ? options.maxSplits : 8;
-    const skipGeometry = !!options.skipGeometry;
-
-    const throughFareRaw = (routeResult && routeResult.fareRules) ? getTicketPrice(routeResult.fareRules, fareType) : Infinity;
-    const throughFare = Number.isFinite(throughFareRaw) ? throughFareRaw : 0;
-
-    if (!routeResult || !routeResult.success || !Array.isArray(routeResult.fullSegments) || routeResult.fullSegments.length < 2) {
-      return {
-        success: true,
-        throughFare,
-        hasCheaperSplit: false,
-        cheapestSplitFare: throughFare,
-        maxSavings: 0,
-        splits: []
-      };
-    }
-
-    if (routeResult.isOneWayTrip === false || !routeResult.fareRules || routeResult.fareRules.isAvailable === false || !Number.isFinite(throughFareRaw)) {
-      return {
-        success: true,
-        throughFare,
-        hasCheaperSplit: false,
-        cheapestSplitFare: throughFare,
-        maxSavings: 0,
-        splits: []
-      };
-    }
+    const maxSplitsOpt = (typeof options.maxSplits === 'number' && options.maxSplits >= 1) ? Math.floor(options.maxSplits) : 8;
 
     const md = resolveMasterData(options);
     const { stations, lines, graph } = md;
@@ -796,13 +770,10 @@
       const stName = (stations[stId] && stations[stId].name) ? stations[stId].name : stId;
       const nName = normNodeNames[idx];
 
-      // 1. 特定区間運賃の端駅
       if (specialEndpointSet.has(nName)) keySplitIndexSet.add(idx);
-      // 2. 会社境界駅
       if (COMPANY_BORDER_STATION_NAMES.has(stName) || segCompanies[idx - 1] !== segCompanies[idx]) {
         keySplitIndexSet.add(idx);
       }
-      // 3. 第69条・第70条の端駅
       if (art69Endpoints.has(nName)) keySplitIndexSet.add(idx);
       if (rule70Names) {
         const prevName = (stations[nodeIds[idx - 1]] && stations[nodeIds[idx - 1]].name) || nodeIds[idx - 1];
@@ -811,7 +782,6 @@
           keySplitIndexSet.add(idx);
         }
       }
-      // 4. 特定都区市内・山手線内の境界駅
       const curZ = zoneMembershipByNode[idx];
       const prevZ = zoneMembershipByNode[idx - 1];
       const nextZ = zoneMembershipByNode[idx + 1];
@@ -1117,7 +1087,6 @@
       }
     }
 
-    // 4. メモ化付き厳密評価 + 境界前後 ±2駅 局所最適化 + パレート最適フィルタ
     const exactCache = new Map();
     const directShortestCache = new Map();
     const evalOptsBase = {
@@ -1133,6 +1102,144 @@
       return t ? t.fare : Infinity;
     }
 
+    return {
+      md,
+      stations,
+      segs,
+      N,
+      maxSplits,
+      nodeIds,
+      keySplitIndices,
+      nodeJunctionScore,
+      stride,
+      subFareTable,
+      INF,
+      dp,
+      tie,
+      prevIdx,
+      exactCache,
+      directShortestCache,
+      getExactSubFare
+    };
+  }
+
+  /**
+   * 境界配列 [0, p_1, ..., p_{k-1}, N] に対して境界前後 ±2駅・keySplitIndices で局所最適化を行う
+   */
+  function refineSplitBoundariesLocally(boundaries, k, N, keySplitIndices, nodeJunctionScore, getExactSubFare) {
+    const out = boundaries.slice();
+    if (k === 2 && keySplitIndices.length > 0) {
+      let best2Fare = getExactSubFare(0, out[1]) + getExactSubFare(out[1], N);
+      let best2Junc = nodeJunctionScore[out[1]];
+      for (const candP of keySplitIndices) {
+        const candFare = getExactSubFare(0, candP) + getExactSubFare(candP, N);
+        const candJunc = nodeJunctionScore[candP];
+        if (candFare < best2Fare || (candFare === best2Fare && candJunc > best2Junc)) {
+          best2Fare = candFare;
+          best2Junc = candJunc;
+          out[1] = candP;
+        }
+      }
+    } else if (k === 3 && keySplitIndices.length >= 2 && keySplitIndices.length <= 16) {
+      let best3Fare = getExactSubFare(0, out[1]) + getExactSubFare(out[1], out[2]) + getExactSubFare(out[2], N);
+      for (let aIdx = 0; aIdx < keySplitIndices.length; aIdx++) {
+        const p1 = keySplitIndices[aIdx];
+        const f1 = getExactSubFare(0, p1);
+        if (f1 >= best3Fare) continue;
+        for (let bIdx = aIdx + 1; bIdx < keySplitIndices.length; bIdx++) {
+          const p2 = keySplitIndices[bIdx];
+          const f123 = f1 + getExactSubFare(p1, p2) + getExactSubFare(p2, N);
+          if (f123 < best3Fare) {
+            best3Fare = f123;
+            out[1] = p1;
+            out[2] = p2;
+          }
+        }
+      }
+    }
+
+    for (let pass = 0; pass < 2; pass++) {
+      let changed = false;
+      for (let m = 1; m < k; m++) {
+        const left = out[m - 1];
+        const right = out[m + 1];
+        const curP = out[m];
+        const minP = Math.max(left + 1, curP - 2);
+        const maxP = Math.min(right - 1, curP + 2);
+
+        const candSet = new Set();
+        for (let candP = minP; candP <= maxP; candP++) {
+          if (candP !== curP) candSet.add(candP);
+        }
+        for (const candP of keySplitIndices) {
+          if (candP > left && candP < right && candP !== curP) {
+            candSet.add(candP);
+          }
+        }
+
+        let bestP = curP;
+        let bestPairFare = getExactSubFare(left, curP) + getExactSubFare(curP, right);
+        let bestPairJunc = nodeJunctionScore[curP];
+
+        for (const candP of candSet) {
+          const candPairFare = getExactSubFare(left, candP) + getExactSubFare(candP, right);
+          const candJunc = nodeJunctionScore[candP];
+          if (candPairFare < bestPairFare || (candPairFare === bestPairFare && candJunc > bestPairJunc)) {
+            bestPairFare = candPairFare;
+            bestPairJunc = candJunc;
+            bestP = candP;
+          }
+        }
+
+        if (bestP !== curP) {
+          out[m] = bestP;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+    return out;
+  }
+
+  /**
+   * 全通過駅を対象とした最適分割乗車券探索（2・3・4…分割、パレート最適のみ返却）
+   */
+  function findOptimalSplitTickets(routeResult, options = {}) {
+    const fareType = options.fareType || 'adult';
+    const maxSplitsOpt = (typeof options.maxSplits === 'number' && options.maxSplits >= 2) ? options.maxSplits : 8;
+    const skipGeometry = !!options.skipGeometry;
+
+    const throughFareRaw = (routeResult && routeResult.fareRules) ? getTicketPrice(routeResult.fareRules, fareType) : Infinity;
+    const throughFare = Number.isFinite(throughFareRaw) ? throughFareRaw : 0;
+
+    if (!routeResult || !routeResult.success || !Array.isArray(routeResult.fullSegments) || routeResult.fullSegments.length < 2) {
+      return {
+        success: true,
+        throughFare,
+        hasCheaperSplit: false,
+        cheapestSplitFare: throughFare,
+        maxSavings: 0,
+        splits: []
+      };
+    }
+
+    if (routeResult.isOneWayTrip === false || !routeResult.fareRules || routeResult.fareRules.isAvailable === false || !Number.isFinite(throughFareRaw)) {
+      return {
+        success: true,
+        throughFare,
+        hasCheaperSplit: false,
+        cheapestSplitFare: throughFare,
+        maxSavings: 0,
+        splits: []
+      };
+    }
+
+    const ctx = prepareSplitSearchContext(routeResult, { ...options, fareType, maxSplits: maxSplitsOpt });
+    const {
+      md, stations, N, maxSplits, nodeIds, keySplitIndices, nodeJunctionScore,
+      prevIdx, exactCache, directShortestCache, getExactSubFare
+    } = ctx;
+
     const splits = [];
     let bestFareSoFar = throughFareRaw;
 
@@ -1140,7 +1247,7 @@
       if (prevIdx[k][N] === -1) continue;
 
       // DPパスの復元: [0, p_1, ..., p_{k-1}, N]
-      const boundaries = new Array(k + 1);
+      let boundaries = new Array(k + 1);
       boundaries[k] = N;
       let cur = N;
       let valid = true;
@@ -1155,77 +1262,8 @@
       }
       if (!valid || boundaries[0] !== 0) continue;
 
-      // 境界前後 ±2駅 + 重要境界候補 (keySplitIndices) の座標降下局所最適化 (最大2パス)
-      if (k === 2 && keySplitIndices.length > 0) {
-        let best2Fare = getExactSubFare(0, boundaries[1]) + getExactSubFare(boundaries[1], N);
-        let best2Junc = nodeJunctionScore[boundaries[1]];
-        for (const candP of keySplitIndices) {
-          const candFare = getExactSubFare(0, candP) + getExactSubFare(candP, N);
-          const candJunc = nodeJunctionScore[candP];
-          if (candFare < best2Fare || (candFare === best2Fare && candJunc > best2Junc)) {
-            best2Fare = candFare;
-            best2Junc = candJunc;
-            boundaries[1] = candP;
-          }
-        }
-      } else if (k === 3 && keySplitIndices.length >= 2 && keySplitIndices.length <= 16) {
-        let best3Fare = getExactSubFare(0, boundaries[1]) + getExactSubFare(boundaries[1], boundaries[2]) + getExactSubFare(boundaries[2], N);
-        for (let aIdx = 0; aIdx < keySplitIndices.length; aIdx++) {
-          const p1 = keySplitIndices[aIdx];
-          const f1 = getExactSubFare(0, p1);
-          if (f1 >= best3Fare) continue;
-          for (let bIdx = aIdx + 1; bIdx < keySplitIndices.length; bIdx++) {
-            const p2 = keySplitIndices[bIdx];
-            const f123 = f1 + getExactSubFare(p1, p2) + getExactSubFare(p2, N);
-            if (f123 < best3Fare) {
-              best3Fare = f123;
-              boundaries[1] = p1;
-              boundaries[2] = p2;
-            }
-          }
-        }
-      }
-
-      for (let pass = 0; pass < 2; pass++) {
-        let changed = false;
-        for (let m = 1; m < k; m++) {
-          const left = boundaries[m - 1];
-          const right = boundaries[m + 1];
-          const curP = boundaries[m];
-          const minP = Math.max(left + 1, curP - 2);
-          const maxP = Math.min(right - 1, curP + 2);
-
-          const candSet = new Set();
-          for (let candP = minP; candP <= maxP; candP++) {
-            if (candP !== curP) candSet.add(candP);
-          }
-          for (const candP of keySplitIndices) {
-            if (candP > left && candP < right && candP !== curP) {
-              candSet.add(candP);
-            }
-          }
-
-          let bestP = curP;
-          let bestPairFare = getExactSubFare(left, curP) + getExactSubFare(curP, right);
-          let bestPairJunc = nodeJunctionScore[curP];
-
-          for (const candP of candSet) {
-            const candPairFare = getExactSubFare(left, candP) + getExactSubFare(candP, right);
-            const candJunc = nodeJunctionScore[candP];
-            if (candPairFare < bestPairFare || (candPairFare === bestPairFare && candJunc > bestPairJunc)) {
-              bestPairFare = candPairFare;
-              bestPairJunc = candJunc;
-              bestP = candP;
-            }
-          }
-
-          if (bestP !== curP) {
-            boundaries[m] = bestP;
-            changed = true;
-          }
-        }
-        if (!changed) break;
-      }
+      // 境界前後 ±2駅 + 重要境界候補 (keySplitIndices) の座標降下局所最適化
+      boundaries = refineSplitBoundariesLocally(boundaries, k, N, keySplitIndices, nodeJunctionScore, getExactSubFare);
 
       // 厳密合計運賃の算出
       let exactTotalFare = 0;
@@ -1289,6 +1327,420 @@
       cheapestSplitFare: splits.length > 0 ? splits[splits.length - 1].totalFare : throughFareRaw,
       maxSavings: splits.length > 0 ? splits[splits.length - 1].savings : 0,
       splits
+    };
+  }
+
+  /**
+   * DPテーブル上の同額最安経路をタイブレーカー順に最大 maxPaths 件列挙する
+   */
+  function collectEqualBestDpPaths(k, N, dp, tie, subFareTable, stride, nodeJunctionScore, INF, maxPaths = 64) {
+    const targetCost = dp[k][N];
+    if (!Number.isFinite(targetCost) || targetCost >= INF) return [];
+
+    const results = [];
+    const queue = [{
+      m: k,
+      node: N,
+      suffix: [N],
+      suffixTie: 0,
+      estTotalTie: tie[k][N]
+    }];
+
+    const MAX_QUEUE = 500;
+    while (queue.length > 0 && results.length < maxPaths) {
+      // estTotalTie 最小の要素を取り出す
+      let minIdx = 0;
+      for (let q = 1; q < queue.length; q++) {
+        if (queue[q].estTotalTie < queue[minIdx].estTotalTie) minIdx = q;
+      }
+      const cur = queue.splice(minIdx, 1)[0];
+
+      if (cur.m === 1) {
+        results.push([0, ...cur.suffix]);
+        continue;
+      }
+
+      const dpPrev = dp[cur.m - 1];
+      const tiePrev = tie[cur.m - 1];
+      const targetSubCost = dp[cur.m][cur.node];
+      const nextItems = [];
+
+      for (let i = cur.m - 1; i < cur.node; i++) {
+        const prevCost = dpPrev[i];
+        if (prevCost >= INF) continue;
+        if (prevCost + subFareTable[i * stride + cur.node] === targetSubCost) {
+          const len = cur.node - i;
+          const edgeTie = len * len - nodeJunctionScore[i] * 2.0;
+          const nextSuffixTie = cur.suffixTie + edgeTie;
+          nextItems.push({
+            m: cur.m - 1,
+            node: i,
+            suffix: [i, ...cur.suffix],
+            suffixTie: nextSuffixTie,
+            estTotalTie: tiePrev[i] + nextSuffixTie
+          });
+        }
+      }
+
+      nextItems.sort((a, b) => a.estTotalTie - b.estTotalTie);
+      for (let n = 0; n < nextItems.length; n++) {
+        if (queue.length < MAX_QUEUE) {
+          queue.push(nextItems[n]);
+        } else {
+          // キュー上限時は最良の候補だけを置換判定
+          let worstIdx = 0;
+          for (let q = 1; q < queue.length; q++) {
+            if (queue[q].estTotalTie > queue[worstIdx].estTotalTie) worstIdx = q;
+          }
+          if (nextItems[n].estTotalTie < queue[worstIdx].estTotalTie) {
+            queue[worstIdx] = nextItems[n];
+          }
+        }
+      }
+    }
+
+    return results;
+  }
+
+  /**
+   * 0分割（通し1枚）〜最大分割（min(maxSplits, N)）までの全分割数と、
+   * 各分割数における同額最安の複数分割パターン（最大 maxPatternsPerSplit 件）を厳密評価して返却する
+   */
+  function findAllSplitPatterns(routeResult, options = {}) {
+    const fareType = options.fareType || 'adult';
+    const maxSplitsOpt = (typeof options.maxSplits === 'number' && options.maxSplits >= 1) ? Math.floor(options.maxSplits) : 8;
+    const maxPatternsPerSplit = (typeof options.maxPatternsPerSplit === 'number' && options.maxPatternsPerSplit >= 1)
+      ? Math.floor(options.maxPatternsPerSplit)
+      : 20;
+    const skipGeometry = !!options.skipGeometry;
+
+    const throughFareRaw = (routeResult && routeResult.fareRules) ? getTicketPrice(routeResult.fareRules, fareType) : Infinity;
+    const throughFare = Number.isFinite(throughFareRaw) ? throughFareRaw : 0;
+
+    if (!routeResult || !routeResult.success || !Array.isArray(routeResult.fullSegments) || routeResult.fullSegments.length < 1 ||
+        routeResult.isOneWayTrip === false || !routeResult.fareRules || routeResult.fareRules.isAvailable === false || !Number.isFinite(throughFareRaw)) {
+      return {
+        success: false,
+        fareType,
+        throughFare,
+        hasCheaperSplit: false,
+        cheapestSplitFare: throughFare,
+        maxSavings: 0,
+        levels: []
+      };
+    }
+
+    const ctx = prepareSplitSearchContext(routeResult, { ...options, fareType, maxSplits: maxSplitsOpt });
+    const {
+      md, stations, N, maxSplits, nodeIds, keySplitIndices, nodeJunctionScore,
+      stride, subFareTable, INF, dp, tie, prevIdx, exactCache, directShortestCache, getExactSubFare
+    } = ctx;
+
+    const throughValidDays = (routeResult.fareRules && routeResult.fareRules.validityDays) ? routeResult.fareRules.validityDays : 1;
+    const throughStopover = !!(routeResult.fareRules && routeResult.fareRules.stopoverAllowed);
+    if (!skipGeometry && (!routeResult.geometryLatlngs || routeResult.geometryLatlngs.length === 0)) {
+      attachSliceGeometry(routeResult, md.stations, md.lines, md.tracks);
+    }
+
+    const throughTicket = {
+      role: 'single',
+      isSplitSlice: false,
+      sliceStart: 0,
+      sliceEnd: N,
+      label: `乗車券（${routeResult.deptName || ''} → ${routeResult.destName || ''}）`,
+      typeName: '普通乗車券',
+      quantity: 1,
+      unitFare: throughFareRaw,
+      subtotalFare: throughFareRaw,
+      fare: throughFareRaw,
+      deptId: routeResult.deptId,
+      destId: routeResult.destId,
+      deptName: routeResult.deptName,
+      destName: routeResult.destName,
+      totalKm: routeResult.totalKm,
+      validDays: throughValidDays,
+      stopoverAllowed: throughStopover,
+      stopoverStations: [],
+      stopoverTargetIds: [],
+      extensionDropStation: null,
+      description: '',
+      routeResult
+    };
+
+    const levels = [{
+      splitCount: 1,
+      splitBreaks: 0,
+      bestFare: throughFareRaw,
+      totalFare: throughFareRaw,
+      diffFromThrough: 0,
+      savings: 0,
+      diffFromPrev: 0,
+      savingsFromPrev: 0,
+      isCheapestOverall: false,
+      patterns: [{
+        boundaries: [0, N],
+        patternKey: `0,${N}`,
+        splitStationIds: [],
+        splitStationNames: [],
+        totalFare: throughFareRaw,
+        diffFromThrough: 0,
+        savings: 0,
+        tickets: [throughTicket]
+      }]
+    }];
+
+    // パレート最適（厳密単調減少）フィルタ: 直前までの最安より厳密に安い場合のみ採用
+    let bestFareSoFar = throughFareRaw;
+
+    for (let k = 2; k <= maxSplits; k++) {
+      if (prevIdx[k][N] === -1) continue;
+
+      const candidateMap = new Map();
+      const registerCandidate = (boundaries) => {
+        if (!Array.isArray(boundaries) || boundaries.length !== k + 1) return;
+        const key = boundaries.join(',');
+        if (candidateMap.has(key)) return;
+        let exactTotalFare = 0;
+        for (let m = 0; m < k; m++) {
+          const subF = getExactSubFare(boundaries[m], boundaries[m + 1]);
+          if (!Number.isFinite(subF)) return;
+          exactTotalFare += subF;
+        }
+        candidateMap.set(key, { boundaries: boundaries.slice(), key, exactTotalFare });
+      };
+
+      // 1. DP同額経路をタイブレーカー順に列挙
+      const dpPaths = collectEqualBestDpPaths(k, N, dp, tie, subFareTable, stride, nodeJunctionScore, INF, 64);
+      for (const path of dpPaths) {
+        registerCandidate(path);
+      }
+
+      // 2. 先頭DPパスに対する座標降下局所最適化
+      if (dpPaths.length > 0) {
+        const refined = refineSplitBoundariesLocally(dpPaths[0], k, N, keySplitIndices, nodeJunctionScore, getExactSubFare);
+        registerCandidate(refined);
+      }
+
+      // 3. k === 2（1分割）時は全重要境界・近傍候補・短経路全駅を厳密評価（特定都区市内等による概算との差を吸収）
+      if (k === 2) {
+        const dpBest2 = dp[2][N];
+        if (N <= 60) {
+          for (let p = 1; p < N; p++) {
+            registerCandidate([0, p, N]);
+          }
+        } else {
+          for (const p of keySplitIndices) {
+            registerCandidate([0, p, N]);
+          }
+          for (let p = 1; p < N; p++) {
+            const est = subFareTable[p] + subFareTable[p * stride + N];
+            if (est <= dpBest2 + 500) {
+              registerCandidate([0, p, N]);
+            }
+          }
+        }
+      }
+
+      // 4. 暫定厳密最安パターン群から境界±2駅・keySplitIndicesの同額近傍を拡張探索
+      let minExactFare = Infinity;
+      for (const c of candidateMap.values()) {
+        if (c.exactTotalFare < minExactFare) minExactFare = c.exactTotalFare;
+      }
+      if (Number.isFinite(minExactFare) && k >= 3) {
+        const seeds = Array.from(candidateMap.values())
+          .filter(c => c.exactTotalFare === minExactFare)
+          .slice(0, 8);
+        for (const seed of seeds) {
+          for (let m = 1; m < k; m++) {
+            const left = seed.boundaries[m - 1];
+            const right = seed.boundaries[m + 1];
+            const curP = seed.boundaries[m];
+            const candPs = new Set();
+            for (let p = Math.max(left + 1, curP - 2); p <= Math.min(right - 1, curP + 2); p++) {
+              if (p !== curP) candPs.add(p);
+            }
+            for (const kp of keySplitIndices) {
+              if (kp > left && kp < right && kp !== curP) candPs.add(kp);
+            }
+            for (const candP of candPs) {
+              const nextB = seed.boundaries.slice();
+              nextB[m] = candP;
+              registerCandidate(nextB);
+            }
+          }
+        }
+        // もし拡張中にさらに安いパターンが見つかったら minExactFare を更新
+        for (const c of candidateMap.values()) {
+          if (c.exactTotalFare < minExactFare) minExactFare = c.exactTotalFare;
+        }
+      }
+
+      if (!Number.isFinite(minExactFare) || minExactFare >= bestFareSoFar) continue;
+
+      const winners = Array.from(candidateMap.values()).filter(c => c.exactTotalFare === minExactFare);
+      if (winners.length === 0) continue;
+
+      const prevBestFare = bestFareSoFar;
+      bestFareSoFar = minExactFare;
+
+      // 決定論的ソート: 1) 分割駅の接続/境界スコア合計(降順), 2) 区間長バランス(昇順), 3) インデックス辞書順
+      winners.sort((a, b) => {
+        let juncA = 0;
+        let juncB = 0;
+        let balA = 0;
+        let balB = 0;
+        for (let m = 1; m < k; m++) {
+          juncA += nodeJunctionScore[a.boundaries[m]];
+          juncB += nodeJunctionScore[b.boundaries[m]];
+        }
+        if (juncA !== juncB) return juncB - juncA;
+        for (let m = 0; m < k; m++) {
+          const la = a.boundaries[m + 1] - a.boundaries[m];
+          const lb = b.boundaries[m + 1] - b.boundaries[m];
+          balA += la * la;
+          balB += lb * lb;
+        }
+        if (balA !== balB) return balA - balB;
+        for (let m = 1; m < k; m++) {
+          if (a.boundaries[m] !== b.boundaries[m]) return a.boundaries[m] - b.boundaries[m];
+        }
+        return 0;
+      });
+
+      const cappedWinners = winners.slice(0, maxPatternsPerSplit);
+      const patterns = cappedWinners.map(w => {
+        const splitTickets = [];
+        for (let m = 0; m < k; m++) {
+          const subT = buildExactSubTicket(routeResult, w.boundaries[m], w.boundaries[m + 1], {
+            fareType,
+            buildGeometry: !skipGeometry,
+            cache: exactCache,
+            directShortestCache,
+            _masterData: md
+          });
+          splitTickets.push({
+            ...subT,
+            stopoverStations: [],
+            stopoverTargetIds: []
+          });
+        }
+        const splitStationIds = w.boundaries.slice(1, -1).map(idx => nodeIds[idx]);
+        const splitStationNames = splitStationIds.map(id => (stations[id] && stations[id].name) || id);
+        return {
+          boundaries: w.boundaries.slice(),
+          patternKey: w.key,
+          splitStationIds,
+          splitStationNames,
+          totalFare: minExactFare,
+          diffFromThrough: minExactFare - throughFareRaw,
+          savings: throughFareRaw - minExactFare,
+          tickets: splitTickets
+        };
+      });
+
+      levels.push({
+        splitCount: k,
+        splitBreaks: k - 1,
+        bestFare: minExactFare,
+        totalFare: minExactFare,
+        diffFromThrough: minExactFare - throughFareRaw,
+        savings: throughFareRaw - minExactFare,
+        diffFromPrev: minExactFare - prevBestFare,
+        savingsFromPrev: prevBestFare - minExactFare,
+        isCheapestOverall: false,
+        patterns
+      });
+    }
+
+    const lastLevel = levels[levels.length - 1];
+    if (lastLevel) {
+      lastLevel.isCheapestOverall = true;
+    }
+
+    return {
+      success: true,
+      fareType,
+      throughFare: throughFareRaw,
+      hasCheaperSplit: levels.length > 1,
+      cheapestSplitFare: bestFareSoFar,
+      maxSavings: Math.max(0, throughFareRaw - bestFareSoFar),
+      levels
+    };
+  }
+
+  /**
+   * 任意途中駅（splitIdx）で前半・後半に2分割した場合の運賃・有効日数・途中下車可否を厳密計算
+   */
+  function evaluateManualSplitAtStation(routeResult, splitIdx, options = {}) {
+    const fareType = options.fareType || 'adult';
+    const skipGeometry = !!options.skipGeometry;
+
+    if (!routeResult || !routeResult.success || !Array.isArray(routeResult.fullSegments) || routeResult.fullSegments.length < 2) {
+      return { success: false, error: '分割可能な経路がありません。' };
+    }
+    if (routeResult.isOneWayTrip === false || !routeResult.fareRules || routeResult.fareRules.isAvailable === false) {
+      return { success: false, error: '重複区間または発売不可区間を含む経路は分割できません。' };
+    }
+
+    const segs = routeResult.fullSegments;
+    const N = segs.length;
+    if (!Number.isInteger(splitIdx) || splitIdx < 1 || splitIdx >= N) {
+      return { success: false, error: '有効な途中駅が選択されていません。' };
+    }
+
+    const md = options._masterData || resolveMasterData(options);
+    const { stations } = md;
+    const nodeIds = [segs[0].from, ...segs.map(s => s.to)];
+    const splitStationId = nodeIds[splitIdx];
+    const splitStationName = (stations[splitStationId] && stations[splitStationId].name) || splitStationId;
+
+    const throughFareRaw = getTicketPrice(routeResult.fareRules, fareType);
+    if (!Number.isFinite(throughFareRaw)) {
+      return { success: false, error: '通し運賃を取得できませんでした。' };
+    }
+
+    const evalOpts = {
+      fareType,
+      buildGeometry: !skipGeometry,
+      cache: options.cache || null,
+      directShortestCache: options.directShortestCache || null,
+      _masterData: md
+    };
+
+    const firstRaw = buildExactSubTicket(routeResult, 0, splitIdx, evalOpts);
+    const secondRaw = buildExactSubTicket(routeResult, splitIdx, N, evalOpts);
+
+    if (!firstRaw || !secondRaw || !Number.isFinite(firstRaw.fare) || !Number.isFinite(secondRaw.fare) ||
+        (firstRaw.routeResult && firstRaw.routeResult.fareRules && firstRaw.routeResult.fareRules.isAvailable === false) ||
+        (secondRaw.routeResult && secondRaw.routeResult.fareRules && secondRaw.routeResult.fareRules.isAvailable === false)) {
+      return {
+        success: false,
+        isUnavailable: true,
+        splitIdx,
+        splitStationId,
+        splitStationName,
+        throughFare: throughFareRaw,
+        error: '選択した駅で区切ると発売不可区間を含むため計算できません。'
+      };
+    }
+
+    const firstTicket = { ...firstRaw, stopoverStations: [], stopoverTargetIds: [] };
+    const secondTicket = { ...secondRaw, stopoverStations: [], stopoverTargetIds: [] };
+    const totalFare = firstTicket.fare + secondTicket.fare;
+
+    return {
+      success: true,
+      splitIdx,
+      splitStationId,
+      splitStationName,
+      fareType,
+      throughFare: throughFareRaw,
+      totalFare,
+      diffFromThrough: totalFare - throughFareRaw,
+      savings: throughFareRaw - totalFare,
+      firstTicket,
+      secondTicket,
+      tickets: [firstTicket, secondTicket]
     };
   }
 
@@ -3298,6 +3750,8 @@
   const OptimizerEngine = {
     findCheapestTicketPlan,
     findOptimalSplitTickets,
+    findAllSplitPatterns,
+    evaluateManualSplitAtStation,
     buildExactSubTicket,
     findSuburbanBypassesWithShinkansen,
     getTicketPrice,

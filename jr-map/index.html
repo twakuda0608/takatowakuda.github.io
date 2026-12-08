@@ -267,8 +267,9 @@
           <!-- 探索モード切り替え -->
           <div class="route-mode-group" id="route-mode-selector">
             <button type="button" class="route-mode-btn active" data-mode="route" id="btn-mode-route">経路検索</button>
-            <button type="button" class="route-mode-btn" data-mode="cheapest" id="btn-mode-cheapest">最安きっぷ</button>
+            <button type="button" class="route-mode-btn" data-mode="cheapest" id="btn-mode-cheapest">周遊・お得プラン</button>
           </div>
+          <div id="route-mode-hint" class="route-mode-hint">指定ルートの運賃・マルス券面・分割比較を確認</div>
 
           <!-- 経路検索モード専用オプション行 -->
           <div id="route-single-options-row" class="route-single-options-row">
@@ -408,15 +409,27 @@
           <!-- 重複時ガイドバー（経路検索モードで重複区間発生時） -->
           <div id="route-overlap-guide" class="route-overlap-guide" style="display: none;">
             <div class="overlap-guide-text">重複あり（1枚発券不可）</div>
-            <button type="button" id="btn-overlap-to-cheapest" class="btn-overlap-to-cheapest">最安きっぷで計算 →</button>
+            <button type="button" id="btn-overlap-to-cheapest" class="btn-overlap-to-cheapest">周遊・お得プランで計算 →</button>
           </div>
 
-          <!-- 結果内分割提案パネル（経路検索モードで安くなる分割がある場合） -->
+          <!-- 経路検索モード：分割・区切り比較アクションバー -->
+          <div id="route-split-action-bar" class="route-split-action-bar" style="display: none;">
+            <button type="button" id="btn-open-split-modal" class="btn-open-split-modal">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/>
+              </svg>
+              <span>分割・区切り比較</span>
+            </button>
+            <span id="route-split-action-status" class="route-split-action-status" style="display: none;"></span>
+          </div>
+
+          <!-- 適用中分割チケット切替パネル（モーダルで適用した時のみ表示） -->
           <div id="route-split-panel" class="route-split-panel" style="display: none;">
             <div class="route-split-header">
               <span id="route-split-summary-text" class="route-split-summary-text">分割購入</span>
+              <button type="button" id="btn-reset-to-through" class="btn-reset-to-through">分割解除</button>
             </div>
-            <div id="route-split-tabs" class="route-split-tabs"></div>
+            <div id="route-split-tabs" class="route-split-tabs" style="display: none;"></div>
             <div id="route-split-tickets-list" class="cheapest-tickets-list route-split-tickets-list" style="display: none;"></div>
           </div>
 
@@ -593,6 +606,64 @@
       <div class="legend-credit">出典：国土地理院（非公式参考値）</div>
     </div>
     <div class="mobile-map-credit">出典：国土地理院（非公式参考値）</div>
+
+    <!-- 分割・区切り比較モーダル（PC中央モーダル / スマホ下部シート） -->
+    <div id="split-compare-modal" class="split-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="split-modal-title">
+      <div class="split-modal-backdrop" id="split-modal-backdrop"></div>
+      <div class="split-modal-card" id="split-modal-card">
+        <div class="split-modal-sheet-handle" aria-hidden="true"></div>
+        <div class="split-modal-header">
+          <div class="split-modal-title-wrap">
+            <h2 class="split-modal-title" id="split-modal-title">分割・区切り比較</h2>
+            <div class="split-modal-subtitle" id="split-modal-subtitle"></div>
+          </div>
+          <button type="button" class="split-modal-close" id="btn-close-split-modal" aria-label="閉じる">✕</button>
+        </div>
+
+        <div class="split-modal-tabs" role="tablist">
+          <button type="button" class="split-modal-tab active" role="tab" aria-selected="true" data-tab="auto" id="btn-split-tab-auto">自動分割一覧</button>
+          <button type="button" class="split-modal-tab" role="tab" aria-selected="false" data-tab="manual" id="btn-split-tab-manual">途中駅区切り</button>
+        </div>
+
+        <div class="split-modal-body" id="split-modal-body">
+          <!-- タブA：自動分割一覧 -->
+          <div id="split-tab-auto" class="split-tab-pane active" role="tabpanel">
+            <div id="split-auto-loading" class="split-auto-loading" style="display: none;">分割パターンを計算中...</div>
+            <div id="split-auto-levels-list" class="split-auto-levels-list"></div>
+            <div id="split-auto-preview" class="split-auto-preview" style="display: none;">
+              <div class="split-preview-header">
+                <span id="split-auto-preview-title" class="split-preview-title">選択パターンの切符内訳</span>
+                <span id="split-auto-preview-total" class="split-preview-total"></span>
+              </div>
+              <div id="split-auto-preview-tickets" class="split-preview-tickets"></div>
+              <div class="split-preview-actions">
+                <button type="button" id="btn-apply-auto-split" class="btn-split-apply">この分割を券面・地図に適用</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- タブB：途中駅で区切る（前半・後半比較） -->
+          <div id="split-tab-manual" class="split-tab-pane" role="tabpanel" style="display: none;">
+            <div class="split-manual-toolbar">
+              <div class="split-manual-filter-wrap">
+                <input type="text" id="split-manual-filter" class="split-manual-filter" placeholder="駅名で絞り込み (例: 静岡, 新横浜)" autocomplete="off">
+                <button type="button" id="btn-split-manual-filter-clear" class="btn-split-filter-clear" aria-label="消去" style="display: none;">✕</button>
+              </div>
+              <label class="split-manual-junction-toggle">
+                <input type="checkbox" id="chk-split-manual-junctions-only">
+                <span>乗換・主要駅のみ</span>
+              </label>
+            </div>
+            <div class="split-manual-layout">
+              <div id="split-manual-station-list" class="split-manual-station-list"></div>
+              <div id="split-manual-result" class="split-manual-result">
+                <div class="split-manual-empty">上のリストから区切る途中駅を1駅選択してください。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- データ & ライブラリ読み込み -->

@@ -4003,6 +4003,173 @@
         "displayDestName": "新函館北斗"
       },
       "note": "マルス券面表記：東京→新函館北斗は終着駅側の新幹線降車駅省略により経由「新幹線」"
+    },
+    {
+      "id": "split-all-tokyo-nagoya-ties",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-all",
+      "input": { "dept": "東京", "dest": "名古屋", "useShinkansen": true },
+      "expected": {
+        "throughFare": 6380,
+        "hasCheaperSplit": true,
+        "cheapestSplitFare": 6230,
+        "levelCount": 2,
+        "splitCounts": [1, 2],
+        "levelChecks": [
+          { "splitCount": 1, "bestFare": 6380, "diffFromThrough": 0, "exactPatternCount": 1 },
+          {
+            "splitCount": 2,
+            "bestFare": 6230,
+            "diffFromThrough": -150,
+            "exactPatternCount": 2,
+            "expectedPatternsInclude": [["新横浜"], ["三河安城"]]
+          }
+        ]
+      },
+      "note": "自動分割一覧（パレート最適）：0分割(6380円)と1分割(6230円)のみ返し、1分割の同額最安2パターン(新横浜・三河安城)を列挙（同額・割高な2〜7分割は除外）"
+    },
+    {
+      "id": "split-all-ikebukuro-utsunomiya-pareto",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-all",
+      "input": { "dept": "池袋", "dest": "宇都宮", "useShinkansen": false },
+      "expected": {
+        "throughFare": 2090,
+        "hasCheaperSplit": true,
+        "cheapestSplitFare": 1820,
+        "maxSavings": 270,
+        "levelCount": 4,
+        "splitCounts": [1, 2, 3, 4],
+        "levelChecks": [
+          { "splitCount": 1, "bestFare": 2090, "diffFromThrough": 0, "exactPatternCount": 1 },
+          {
+            "splitCount": 2,
+            "bestFare": 1850,
+            "diffFromThrough": -240,
+            "exactPatternCount": 3,
+            "expectedPatternsInclude": [["大宮"], ["東鷲宮"], ["古河"]]
+          },
+          {
+            "splitCount": 3,
+            "bestFare": 1830,
+            "diffFromThrough": -260,
+            "exactPatternCount": 4,
+            "expectedPatternsInclude": [["南浦和", "小山"], ["南浦和", "東鷲宮"]]
+          },
+          {
+            "splitCount": 4,
+            "bestFare": 1820,
+            "diffFromThrough": -270,
+            "exactPatternCount": 2,
+            "expectedPatternsInclude": [["南浦和", "小山", "石橋"], ["南浦和", "東大宮", "石橋"]]
+          }
+        ]
+      },
+      "note": "自動分割一覧（パレート最適）：池袋→宇都宮は0分割(2090)→1分割(1850)→2分割(1830)→3分割(1820)の厳密単調減少のみ返し、4〜7分割(1840〜2030)を除外・各段の同額複数パターンを保持"
+    },
+    {
+      "id": "split-all-shinjuku-takao-no-cheaper",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-all",
+      "input": { "dept": "新宿", "dest": "高尾", "useShinkansen": false, "maxSplits": 4 },
+      "expected": {
+        "throughFare": 720,
+        "hasCheaperSplit": false,
+        "cheapestSplitFare": 720,
+        "maxSavings": 0,
+        "levelCount": 1,
+        "splitCounts": [1],
+        "levelChecks": [
+          { "splitCount": 1, "bestFare": 720, "diffFromThrough": 0, "exactPatternCount": 1 }
+        ]
+      },
+      "note": "自動分割一覧（パレート最適）：通しより安くなる分割が存在しない区間では0分割（通し・1枚）のみ返却"
+    },
+    {
+      "id": "split-manual-tokyo-nagoya-shizuoka",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "東京", "dest": "名古屋", "useShinkansen": true, "splitStation": "静岡", "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "splitStationName": "静岡",
+        "throughFare": 6380,
+        "totalFare": 6820,
+        "diffFromThrough": 440,
+        "savings": -440,
+        "firstFare": 3410,
+        "firstKm": 180.2,
+        "firstValidDays": 2,
+        "firstStopoverAllowed": true,
+        "secondFare": 3410,
+        "secondKm": 185.8,
+        "secondValidDays": 2,
+        "secondStopoverAllowed": true
+      },
+      "note": "途中駅区切り比較：東京→名古屋を静岡で区切る（通しより440円高い・前後とも途中下車可2日間）"
+    },
+    {
+      "id": "split-manual-tokyo-nagoya-shinyokohama-child",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "東京", "dest": "名古屋", "useShinkansen": true, "splitStation": "新横浜", "fareType": "child" },
+      "expected": {
+        "success": true,
+        "splitStationName": "新横浜",
+        "throughFare": 3190,
+        "totalFare": 3110,
+        "diffFromThrough": -80,
+        "savings": 80,
+        "firstFare": 250,
+        "firstKm": 28.8,
+        "firstValidDays": 1,
+        "firstStopoverAllowed": false,
+        "secondFare": 2860,
+        "secondKm": 337.2,
+        "secondValidDays": 3,
+        "secondStopoverAllowed": true
+      },
+      "note": "途中駅区切り比較（小児運賃連動）：東京→名古屋を新横浜で区切る（小児合算3110円・通しより80円お得）"
+    },
+    {
+      "id": "split-manual-tokyo-nagoya-shinyokohama-student",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "東京", "dest": "名古屋", "useShinkansen": true, "splitStation": "新横浜", "fareType": "student" },
+      "expected": {
+        "success": true,
+        "splitStationName": "新横浜",
+        "throughFare": 5100,
+        "totalFare": 5080,
+        "diffFromThrough": -20,
+        "savings": 20,
+        "firstFare": 510,
+        "firstKm": 28.8,
+        "firstValidDays": 1,
+        "firstStopoverAllowed": false,
+        "secondFare": 4570,
+        "secondKm": 337.2,
+        "secondValidDays": 3,
+        "secondStopoverAllowed": true
+      },
+      "note": "途中駅区切り比較（学割運賃連動）：前半100km以下は学割非対象510円、後半337.2kmは学割4570円"
+    },
+    {
+      "id": "split-manual-boundary-invalid-idx",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "東京", "dest": "品川", "useShinkansen": false, "splitIdx": 0 },
+      "expected": {
+        "success": false
+      },
+      "note": "途中駅区切り境界ケース：発駅インデックス0（中間駅でない）はエラー返却"
     }
   ]
 }

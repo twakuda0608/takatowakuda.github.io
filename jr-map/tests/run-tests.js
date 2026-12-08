@@ -152,7 +152,7 @@ function executeCase(tc) {
   const inp = tc.input || {};
   const cmd = tc.command || 'route';
 
-  if (cmd === 'route' || cmd === 'split') {
+  if (cmd === 'route' || cmd === 'split' || cmd === 'split-all' || cmd === 'split-manual') {
     const viaInputs = Array.isArray(inp.via) ? inp.via : [];
     const deptRef = pickRefStation([inp.dest, ...viaInputs]);
     const deptSt = resolveStationId(inp.dept, deptRef);
@@ -191,6 +191,45 @@ function executeCase(tc) {
 
     if (!routeRes || !routeRes.success) {
       return { type: 'split', result: { success: false, error: routeRes ? routeRes.error : 'route failed', routeResult: routeRes } };
+    }
+
+    if (cmd === 'split-all') {
+      if (!routeRes || !routeRes.success) {
+        return { type: 'split-all', result: { success: false, error: routeRes ? routeRes.error : 'route failed', routeResult: routeRes } };
+      }
+      if (typeof OptimizerEngine.findAllSplitPatterns !== 'function') {
+        return { type: 'split-all', result: { success: false, missingFn: true } };
+      }
+      const allRes = OptimizerEngine.findAllSplitPatterns(routeRes, {
+        fareType: inp.fareType || 'adult',
+        maxSplits: inp.maxSplits,
+        maxPatternsPerSplit: inp.maxPatternsPerSplit,
+        skipGeometry: true,
+        tracks: {}
+      });
+      return { type: 'split-all', result: allRes, routeResult: routeRes, maxPatternsPerSplit: inp.maxPatternsPerSplit || 20 };
+    }
+
+    if (cmd === 'split-manual') {
+      if (!routeRes || !routeRes.success) {
+        return { type: 'split-manual', result: { success: false, error: routeRes ? routeRes.error : 'route failed', routeResult: routeRes } };
+      }
+      if (typeof OptimizerEngine.evaluateManualSplitAtStation !== 'function') {
+        return { type: 'split-manual', result: { success: false, missingFn: true } };
+      }
+      let splitIdx = inp.splitIdx;
+      if (splitIdx === undefined && inp.splitStation) {
+        const segs = routeRes.fullSegments || [];
+        const nodeIds = segs.length > 0 ? [segs[0].from, ...segs.map(s => s.to)] : [];
+        const targetSt = resolveStationId(inp.splitStation, deptSt);
+        splitIdx = nodeIds.findIndex((id, i) => i > 0 && i < nodeIds.length - 1 && id === targetSt.id);
+      }
+      const manualRes = OptimizerEngine.evaluateManualSplitAtStation(routeRes, splitIdx, {
+        fareType: inp.fareType || 'adult',
+        skipGeometry: true,
+        tracks: {}
+      });
+      return { type: 'split-manual', result: manualRes, routeResult: routeRes };
     }
 
     const splitRes = OptimizerEngine.findOptimalSplitTickets(routeRes, {
@@ -304,6 +343,11 @@ function assertCase(tc, execOut) {
   const mismatches = [];
   const res = execOut.result;
   const expectedSuccess = exp.success !== undefined ? exp.success : true;
+
+  if (res && res.missingFn) {
+    mismatches.push(`${execOut.type}: target engine function is not defined`);
+    return mismatches;
+  }
 
   if (!res || !!res.success !== expectedSuccess) {
     mismatches.push(`success: expected ${expectedSuccess}, got ${res ? res.success : res} (error: ${res && res.error ? res.error : 'none'})`);
@@ -461,6 +505,104 @@ function assertCase(tc, execOut) {
         mismatches.push(`ticketMarsRouteCounts: expected ${JSON.stringify(exp.ticketMarsRouteCounts)}, got ${JSON.stringify(counts)}`);
       }
     }
+  } else if (execOut.type === 'split-all') {
+    if (res.missingFn) {
+      mismatches.push('OptimizerEngine.findAllSplitPatterns is not defined');
+      return mismatches;
+    }
+    const fields = ['throughFare', 'cheapestSplitFare', 'hasCheaperSplit', 'maxSavings'];
+    for (const k of fields) {
+      if (exp[k] !== undefined) compareValue(k, res[k], exp[k], mismatches);
+    }
+    const levels = Array.isArray(res.levels) ? res.levels : [];
+    if (exp.levelCount !== undefined) {
+      compareValue('levelCount', levels.length, exp.levelCount, mismatches);
+    }
+    if (Array.isArray(exp.splitCounts)) {
+      const actualCounts = levels.map(l => l.splitCount);
+      if (JSON.stringify(actualCounts) !== JSON.stringify(exp.splitCounts)) {
+        mismatches.push(`splitCounts: expected ${JSON.stringify(exp.splitCounts)}, got ${JSON.stringify(actualCounts)}`);
+      }
+    }
+    // 構造不変条件チェック: 厳密単調減少・各レベル内の全パターン同額・重複なし・枚数一致
+    const maxCap = execOut.maxPatternsPerSplit || 20;
+    for (let lIdx = 0; lIdx < levels.length; lIdx++) {
+      const lvl = levels[lIdx];
+      if (lIdx === 0 && lvl.splitCount !== 1) {
+        mismatches.push(`level[0].splitCount: expected 1 (0分割), got ${lvl.splitCount}`);
+      }
+      if (lIdx > 0 && !(lvl.bestFare < levels[lIdx - 1].bestFare)) {
+        mismatches.push(`level[${lIdx}] (splitCount=${lvl.splitCount}): bestFare ${lvl.bestFare} is not strictly less than previous ${levels[lIdx - 1].bestFare}`);
+      }
+      const patterns = Array.isArray(lvl.patterns) ? lvl.patterns : [];
+      if (patterns.length === 0) {
+        mismatches.push(`level ${lvl.splitCount}: patterns is empty`);
+        continue;
+      }
+      if (patterns.length > maxCap) {
+        mismatches.push(`level ${lvl.splitCount}: patterns.length ${patterns.length} exceeds max ${maxCap}`);
+      }
+      const seenKeys = new Set();
+      for (const p of patterns) {
+        if (p.totalFare !== lvl.bestFare) {
+          mismatches.push(`level ${lvl.splitCount}: pattern totalFare ${p.totalFare} !== bestFare ${lvl.bestFare}`);
+        }
+        if (!Array.isArray(p.tickets) || p.tickets.length !== lvl.splitCount) {
+          mismatches.push(`level ${lvl.splitCount}: pattern tickets.length ${p.tickets ? p.tickets.length : 0} !== ${lvl.splitCount}`);
+        } else {
+          const sumFares = p.tickets.reduce((s, t) => s + (t.fare || 0), 0);
+          if (sumFares !== p.totalFare) {
+            mismatches.push(`level ${lvl.splitCount}: sum(ticket.fare) ${sumFares} !== pattern.totalFare ${p.totalFare}`);
+          }
+        }
+        const pKey = p.patternKey || (Array.isArray(p.boundaries) ? p.boundaries.join(',') : JSON.stringify(p.splitStationIds));
+        if (seenKeys.has(pKey)) {
+          mismatches.push(`level ${lvl.splitCount}: duplicate patternKey "${pKey}"`);
+        }
+        seenKeys.add(pKey);
+      }
+    }
+    if (Array.isArray(exp.levelChecks)) {
+      for (const lc of exp.levelChecks) {
+        const lvl = levels.find(l => l.splitCount === lc.splitCount);
+        if (!lvl) {
+          mismatches.push(`levelChecks: missing splitCount ${lc.splitCount}`);
+          continue;
+        }
+        if (lc.bestFare !== undefined) compareValue(`level[${lc.splitCount}].bestFare`, lvl.bestFare, lc.bestFare, mismatches);
+        if (lc.diffFromThrough !== undefined) compareValue(`level[${lc.splitCount}].diffFromThrough`, lvl.diffFromThrough, lc.diffFromThrough, mismatches);
+        if (lc.exactPatternCount !== undefined) compareValue(`level[${lc.splitCount}].patternCount`, lvl.patterns.length, lc.exactPatternCount, mismatches);
+        if (lc.minPatternCount !== undefined && lvl.patterns.length < lc.minPatternCount) {
+          mismatches.push(`level[${lc.splitCount}].patternCount: expected >= ${lc.minPatternCount}, got ${lvl.patterns.length}`);
+        }
+        if (Array.isArray(lc.expectedPatternsInclude)) {
+          const actualNamesList = lvl.patterns.map(p => JSON.stringify(p.splitStationNames || []));
+          for (const expNames of lc.expectedPatternsInclude) {
+            const key = JSON.stringify(expNames);
+            if (!actualNamesList.includes(key)) {
+              mismatches.push(`level[${lc.splitCount}]: missing expected pattern ${key} in [${actualNamesList.join('; ')}]`);
+            }
+          }
+        }
+      }
+    }
+  } else if (execOut.type === 'split-manual') {
+    if (res.missingFn) {
+      mismatches.push('OptimizerEngine.evaluateManualSplitAtStation is not defined');
+      return mismatches;
+    }
+    const fields = ['splitStationName', 'throughFare', 'totalFare', 'diffFromThrough', 'savings'];
+    for (const k of fields) {
+      if (exp[k] !== undefined) compareValue(k, res[k], exp[k], mismatches);
+    }
+    if (exp.firstFare !== undefined) compareValue('firstFare', res.firstTicket && res.firstTicket.fare, exp.firstFare, mismatches);
+    if (exp.firstKm !== undefined) compareValue('firstKm', res.firstTicket && res.firstTicket.totalKm, exp.firstKm, mismatches);
+    if (exp.firstValidDays !== undefined) compareValue('firstValidDays', res.firstTicket && res.firstTicket.validDays, exp.firstValidDays, mismatches);
+    if (exp.firstStopoverAllowed !== undefined) compareValue('firstStopoverAllowed', res.firstTicket && res.firstTicket.stopoverAllowed, exp.firstStopoverAllowed, mismatches);
+    if (exp.secondFare !== undefined) compareValue('secondFare', res.secondTicket && res.secondTicket.fare, exp.secondFare, mismatches);
+    if (exp.secondKm !== undefined) compareValue('secondKm', res.secondTicket && res.secondTicket.totalKm, exp.secondKm, mismatches);
+    if (exp.secondValidDays !== undefined) compareValue('secondValidDays', res.secondTicket && res.secondTicket.validDays, exp.secondValidDays, mismatches);
+    if (exp.secondStopoverAllowed !== undefined) compareValue('secondStopoverAllowed', res.secondTicket && res.secondTicket.stopoverAllowed, exp.secondStopoverAllowed, mismatches);
   } else if (execOut.type === 'stopover-check') {
     if (res.missingFn) {
       mismatches.push('OptimizerEngine.canStopoverAndDrop is not defined');
