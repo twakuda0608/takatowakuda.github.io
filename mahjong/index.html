@@ -8,6 +8,11 @@
   <title>麻雀ツール | Takato Wakuda</title>
   <link rel="icon" type="image/jpeg" href="/Wave.jpg">
   <link rel="apple-touch-icon" href="/icon-192.png">
+  <script>
+    if (location.hash === '#t3') {
+      location.replace('/mahjong-table/#records');
+    }
+  </script>
   <link rel="stylesheet" href="/common.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="yaku.css">
@@ -15,7 +20,7 @@
 <body>
   <header class="page-header">
     <span class="page-header-title">麻雀ツール</span>
-    <a href="/mahjong-table/" class="header-table-link">対局テーブル 🀄</a>
+    <a href="/mahjong-table/" class="header-table-link">対局・戦績管理 🀄</a>
   </header>
   <div class="wrap">
     <div class="page-card">
@@ -24,7 +29,6 @@
       <button class="tabbtn" data-tab="t1">ウマ/オカ 精算</button>
       <button class="tabbtn" data-tab="t2">総合ポイント精算</button>
       <button class="tabbtn" data-tab="t4">逆転計算</button>
-      <button class="tabbtn" data-tab="t3">戦績記録</button>
     </div>
 
     <!-- タブ：役一覧 -->
@@ -32,10 +36,6 @@
 
     <!-- タブ1：ウマ/オカ 精算 -->
     <div id="t1" class="tab">
-      <div id="import-banner" class="import-banner" style="display:none">
-        <span>麻雀テーブルからスコアを取り込みました</span>
-        <button id="import-banner-close" type="button" aria-label="通知を閉じる">×</button>
-      </div>
       <div class="tab-grid-2col">
         <div class="col-left">
           <fieldset>
@@ -118,24 +118,6 @@
             </div>
             <div class="footer muted">出目（pt）の合計は常に0になります。</div>
           </fieldset>
-
-          <!-- 記録エリア -->
-          <div id="record-area">
-            <div id="record-needs-login" class="login-hint">
-              <p class="muted">記録するには「戦績記録」タブでログインしてください。</p>
-            </div>
-            <div id="record-logged-in" style="display:none">
-              <div class="record-summary">
-                <span id="record-source-label" class="record-source-badge">点数のみ</span>
-                <span id="record-preview" class="record-preview"></span>
-                <button id="record-clear-table" class="record-clear-btn" type="button" style="display:none">取り込み解除</button>
-              </div>
-              <div class="record-actions">
-                <button id="record-btn" class="record-btn">試合記録</button>
-                <span id="record-success" class="record-msg"></span>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -160,10 +142,10 @@
           <fieldset>
             <legend>プレイヤーの総合ポイント</legend>
             <div class="grid2">
-              <label>名前1 <input id="n1_2" placeholder="1" /><input id="p1_2" type="number" value="0" /></label>
-              <label>名前2 <input id="n2_2" placeholder="2" /><input id="p2_2" type="number" value="0" /></label>
-              <label>名前3 <input id="n3_2" placeholder="3" /><input id="p3_2" type="number" value="0" /></label>
-              <label>名前4 <input id="n4_2" placeholder="4" /><input id="p4_2" type="number" value="0" /></label>
+              <label>名前1 <input id="n1_2" placeholder="1" autocomplete="off" /><input id="p1_2" type="number" step="0.1" value="0" /></label>
+              <label>名前2 <input id="n2_2" placeholder="2" autocomplete="off" /><input id="p2_2" type="number" step="0.1" value="0" /></label>
+              <label>名前3 <input id="n3_2" placeholder="3" autocomplete="off" /><input id="p3_2" type="number" step="0.1" value="0" /></label>
+              <label>名前4 <input id="n4_2" placeholder="4" autocomplete="off" /><input id="p4_2" type="number" step="0.1" value="0" /></label>
             </div>
             <div class="note">※ ポイント合計は ±0 にしてください。合計が0以外の時は結果を表示しません。</div>
           </fieldset>
@@ -227,89 +209,6 @@
       </div>
     </div>
 
-    <!-- タブ3：戦績記録 -->
-    <div id="t3" class="tab">
-      <!-- 未ログイン -->
-      <div id="t3-login" class="login-wall">
-        <div class="login-wall-icon">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-          </svg>
-        </div>
-        <p>戦績を記録・閲覧するには<br>ログインが必要です。</p>
-        <button id="t3-login-btn" class="login-btn">Googleログイン</button>
-      </div>
-
-      <!-- ログイン済み -->
-      <div id="t3-content" style="display:none">
-        <div class="user-bar">
-          <img id="t3-avatar" class="user-avatar" src="" alt="">
-          <span id="t3-name" class="user-name"></span>
-          <button id="t3-logout-btn" class="logout-btn">ログアウト</button>
-        </div>
-
-        <!-- あなたの名前設定 -->
-        <div class="myname-bar">
-          <span class="myname-label">あなたの名前</span>
-          <input id="my-name-input" class="player-name-input" placeholder="名前を登録">
-          <button id="my-name-save" class="logout-btn">保存</button>
-          <span id="my-name-msg" class="record-msg"></span>
-        </div>
-
-        <!-- 試合一覧 -->
-        <div id="sessions-list"></div>
-
-        <!-- 下部2カラムエリア (全期間集計 / プレイヤー一覧) -->
-        <div class="tab3-bottom-grid">
-          <!-- 全期間集計 -->
-          <div id="alltime-section" style="display:none">
-            <fieldset>
-              <legend>全期間集計</legend>
-              <div id="alltime-table"></div>
-            </fieldset>
-          </div>
-
-          <!-- プレイヤー一覧 -->
-          <div id="player-history-section" style="display:none">
-            <fieldset>
-              <legend>プレイヤー一覧</legend>
-              <p class="player-list-note">名前変更は過去の試合にも反映されます。成績・試合履歴は残ります。</p>
-              <div id="player-history-list"></div>
-            </fieldset>
-          </div>
-        </div>
-
-        <dialog id="player-delete-dialog" class="player-delete-dialog" aria-labelledby="player-delete-title">
-          <form method="dialog">
-            <h2 id="player-delete-title">プレイヤー削除</h2>
-            <p><strong id="player-delete-name"></strong>をプレイヤー一覧から削除しますか？</p>
-            <p class="player-delete-note">過去の戦績は削除されません。</p>
-            <div class="player-delete-actions">
-              <button type="submit" value="cancel" class="history-cancel-btn">取消</button>
-              <button type="submit" value="delete" class="player-delete-confirm-btn">削除</button>
-            </div>
-          </form>
-        </dialog>
-
-        <dialog id="image-preview-dialog" class="image-preview-dialog" aria-labelledby="image-preview-title">
-          <div class="image-preview-container">
-            <div class="image-preview-header">
-              <h2 id="image-preview-title">結果画像プレビュー</h2>
-              <button type="button" id="image-preview-close-btn" class="image-preview-close" aria-label="閉じる">×</button>
-            </div>
-            <div class="image-preview-body">
-              <img id="image-preview-img" src="" alt="結果画像プレビュー">
-            </div>
-            <div class="image-preview-actions">
-              <button type="button" id="image-preview-cancel-btn" class="history-cancel-btn">閉じる</button>
-              <button type="button" id="image-preview-download-btn" class="image-preview-save-btn">画像保存</button>
-            </div>
-          </div>
-        </dialog>
-      </div>
-    </div>
-
     </div><!-- /.page-card -->
   </div>
 
@@ -318,7 +217,7 @@
     <p class="site-footer-copy">© 2026 Takato Wakuda</p>
   </footer>
 
-  <script src="./app.js" type="module"></script>
   <script src="/common.js"></script>
+  <script src="./app.js" type="module"></script>
 </body>
 </html>
