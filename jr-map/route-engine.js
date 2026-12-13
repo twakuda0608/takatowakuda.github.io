@@ -3898,6 +3898,233 @@
     };
   }
 
+  /**
+   * 単一始点ダイクストラ法による全駅到達距離・概算片道運賃の一括計算
+   * @param {Map} graph - buildGraph / getGraph で構築した隣接リストグラフ
+   * @param {string} originId - 基準駅ID
+   * @param {Object} options - { useShinkansen: boolean, stations, fareEngine, fareRulesData }
+   * @returns {{ originId: string, useShinkansen: boolean, stations: Map, reachableCount: number, elapsedMs: number }}
+   */
+  function computeStationReachability(graph, originId, options = {}) {
+    const t0 = Date.now();
+    const targetGraph = graph || getGraph();
+    const stations = options.stations || cachedStations || (typeof window !== 'undefined' ? (window.JR_STATIONS || window.STATIONS) : null) || {};
+    const useShinkansen = !!(options.useShinkansen !== undefined ? options.useShinkansen : options.allowShinkansen);
+
+    let fareRulesData = options.fareRulesData || frdTop;
+    if ((!fareRulesData || typeof fareRulesData.getLineCompany !== 'function') && typeof window !== 'undefined' && window.JR_FARE_RULES_DATA) {
+      fareRulesData = window.JR_FARE_RULES_DATA;
+    }
+
+    let fareEngine = options.fareEngine || (typeof window !== 'undefined' ? window.JR_FARE_ENGINE : null);
+    if (!fareEngine && typeof require !== 'undefined') {
+      try {
+        fareEngine = require('./fare-engine.js');
+      } catch (e) {}
+    }
+
+    const resultStations = new Map();
+    if (!originId || !targetGraph || !targetGraph.has(originId)) {
+      if (originId && stations[originId]) {
+        resultStations.set(originId, {
+          km: 0,
+          fare: 0,
+          trunkKm: 0,
+          localKm: 0,
+          companyKms: { east: 0, central: 0, west: 0, hokkaido: 0, shikoku: 0, kyushu: 0 }
+        });
+      }
+      return {
+        originId: originId || '',
+        useShinkansen,
+        stations: resultStations,
+        reachableCount: resultStations.size,
+        elapsedMs: Date.now() - t0
+      };
+    }
+
+    const getCompFn = (fareRulesData && typeof fareRulesData.getLineCompany === 'function')
+      ? fareRulesData.getLineCompany
+      : ((lineId, lineName, fromId, toId, sts) => getLineCompanyLocal(lineId, lineName, fromId, toId, sts));
+    const isLocalFn = (fareRulesData && typeof fareRulesData.isLocalLineSegment === 'function')
+      ? fareRulesData.isLocalLineSegment
+      : (() => false);
+    const calcBaseFareFn = (fareEngine && typeof fareEngine.calculateBaseFare === 'function')
+      ? fareEngine.calculateBaseFare
+      : null;
+
+    const COMP_INDEX = { east: 0, central: 1, west: 2, hokkaido: 3, shikoku: 4, kyushu: 5 };
+    const COMP_KEYS = ['east', 'central', 'west', 'hokkaido', 'shikoku', 'kyushu'];
+
+    const distTenthsMap = new Map();
+    const parentEdgeMap = new Map();
+    const settledSet = new Set();
+    const settledOrder = [];
+    const pq = new MinHeap();
+
+    distTenthsMap.set(originId, 0);
+    pq.push({ id: originId, d: 0 });
+
+    while (pq.size() > 0) {
+      const curr = pq.pop();
+      if (settledSet.has(curr.id)) continue;
+      settledSet.add(curr.id);
+      settledOrder.push(curr.id);
+
+      const neighbors = targetGraph.get(curr.id) || [];
+      for (let i = 0; i < neighbors.length; i++) {
+        const edge = neighbors[i];
+        if (!useShinkansen && edge.isShinkansen) continue;
+        if (settledSet.has(edge.to)) continue;
+
+        const stepTenths = Math.round((edge.dist || 0) * 10);
+        const nd = curr.d + stepTenths;
+        const prevD = distTenthsMap.get(edge.to);
+
+        if (prevD === undefined || nd < prevD) {
+          distTenthsMap.set(edge.to, nd);
+          parentEdgeMap.set(edge.to, { from: curr.id, edge, stepTenths });
+          pq.push({ id: edge.to, d: nd });
+        } else if (nd === prevD) {
+          const existing = parentEdgeMap.get(edge.to);
+          if (existing && existing.edge && existing.edge.isShinkansen && !edge.isShinkansen) {
+            parentEdgeMap.set(edge.to, { from: curr.id, edge, stepTenths });
+          }
+        }
+      }
+    }
+
+    // 確定順（最短経路木）で会社別・幹地別キロを O(V) 伝播し、概算運賃を算出
+    const accMap = new Map();
+    accMap.set(originId, {
+      kmTenths: 0,
+      trunkTenths: 0,
+      localTenths: 0,
+      cTrunk: [0, 0, 0, 0, 0, 0],
+      cLocal: [0, 0, 0, 0, 0, 0]
+    });
+
+    resultStations.set(originId, {
+      km: 0,
+      fare: 0,
+      trunkKm: 0,
+      localKm: 0,
+      companyKms: { east: 0, central: 0, west: 0, hokkaido: 0, shikoku: 0, kyushu: 0 }
+    });
+
+    for (let i = 1; i < settledOrder.length; i++) {
+      const stId = settledOrder[i];
+      const pInfo = parentEdgeMap.get(stId);
+      if (!pInfo) continue;
+      const pAcc = accMap.get(pInfo.from);
+      if (!pAcc) continue;
+
+      const edge = pInfo.edge;
+      const stepT = pInfo.stepTenths;
+      const comp = getCompFn(edge.lineId, edge.lineName, pInfo.from, stId, stations);
+      const compIdx = COMP_INDEX[comp] !== undefined ? COMP_INDEX[comp] : 0;
+      const isLocal = !!isLocalFn(edge.lineId, pInfo.from, stId, stations);
+
+      const cTrunk = pAcc.cTrunk.slice();
+      const cLocal = pAcc.cLocal.slice();
+      if (isLocal) {
+        cLocal[compIdx] += stepT;
+      } else {
+        cTrunk[compIdx] += stepT;
+      }
+
+      const kmTenths = pAcc.kmTenths + stepT;
+      const trunkTenths = pAcc.trunkTenths + (isLocal ? 0 : stepT);
+      const localTenths = pAcc.localTenths + (isLocal ? stepT : 0);
+
+      accMap.set(stId, { kmTenths, trunkTenths, localTenths, cTrunk, cLocal });
+
+      const km = kmTenths / 10;
+      const trunkKm = trunkTenths / 10;
+      const localKm = localTenths / 10;
+
+      const companyKms = {
+        east: (cTrunk[0] + cLocal[0]) / 10,
+        central: (cTrunk[1] + cLocal[1]) / 10,
+        west: (cTrunk[2] + cLocal[2]) / 10,
+        hokkaido: (cTrunk[3] + cLocal[3]) / 10,
+        shikoku: (cTrunk[4] + cLocal[4]) / 10,
+        kyushu: (cTrunk[5] + cLocal[5]) / 10
+      };
+
+      let fare = 0;
+      if (kmTenths > 0 && calcBaseFareFn) {
+        let primaryCompany = 'east';
+        let maxTenths = -1;
+        let activeCount = 0;
+        for (let c = 0; c < 6; c++) {
+          const totalC = cTrunk[c] + cLocal[c];
+          if (totalC > 0) activeCount++;
+          if (totalC > maxTenths) {
+            maxTenths = totalC;
+            primaryCompany = COMP_KEYS[c];
+          }
+        }
+        const isInterCompany = activeCount > 1;
+        const salesKmRounded = Math.ceil(kmTenths / 10);
+        const isShikokuOrKyushuSingle = (!isInterCompany && (primaryCompany === 'shikoku' || primaryCompany === 'kyushu'));
+        const isMixedUnder10km = (trunkTenths > 0 && localTenths > 0 && kmTenths <= 100 && !isShikokuOrKyushuSingle);
+        const isMixedGisei = (trunkTenths > 0 && localTenths > 0 && isShikokuOrKyushuSingle);
+        const convertedLocalKm = Math.round((localTenths * 11) / 10) / 10;
+
+        let fareKm;
+        if (trunkTenths > 0 && localTenths > 0) {
+          fareKm = isMixedUnder10km
+            ? km
+            : Math.ceil((trunkTenths + Math.round(convertedLocalKm * 10)) / 10);
+        } else if (trunkTenths === 0 && localTenths > 0) {
+          fareKm = (!isShikokuOrKyushuSingle) ? localKm : Math.ceil(convertedLocalKm);
+        } else {
+          fareKm = trunkKm;
+        }
+
+        fare = calcBaseFareFn(fareKm, {
+          company: primaryCompany,
+          isInterCompany,
+          eastKm: companyKms.east,
+          centralKm: companyKms.central,
+          hokkaidoKm: companyKms.hokkaido,
+          shikokuKm: companyKms.shikoku,
+          kyushuKm: companyKms.kyushu,
+          eastTrunkKm: cTrunk[0] / 10,
+          eastLocalKm: cLocal[0] / 10,
+          hokkaidoTrunkKm: cTrunk[3] / 10,
+          hokkaidoLocalKm: cLocal[3] / 10,
+          shikokuTrunkKm: cTrunk[4] / 10,
+          shikokuLocalKm: cLocal[4] / 10,
+          kyushuTrunkKm: cTrunk[5] / 10,
+          kyushuLocalKm: cLocal[5] / 10,
+          isLocalOnly: (trunkTenths === 0 && localTenths > 0),
+          isMixedUnder10km,
+          isMixedGisei,
+          salesKmRounded,
+          isDenshaTokuteiOnly: false
+        });
+      }
+
+      resultStations.set(stId, {
+        km,
+        fare,
+        trunkKm,
+        localKm,
+        companyKms
+      });
+    }
+
+    return {
+      originId,
+      useShinkansen,
+      stations: resultStations,
+      reachableCount: resultStations.size,
+      elapsedMs: Date.now() - t0
+    };
+  }
+
   // グローバルエクスポート
   const RouteEngine = {
     MARS_LINE_NAMES,
@@ -3914,7 +4141,8 @@
     findTrackShortestPath,
     offsetLineMeters,
     buildMarsTicketViaString,
-    searchMarsRoute
+    searchMarsRoute,
+    computeStationReachability
   };
 
   if (typeof window !== 'undefined') {

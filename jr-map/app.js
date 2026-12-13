@@ -131,6 +131,7 @@
     buildAdjacentStationsIndex();
     setupEventHandlers();
     initRouteEngineUI();
+    initReachabilityUI();
   }
 
   const NORMALIZED_STATION_NAME_SET = new Set();
@@ -1059,7 +1060,11 @@
   const ALL_STATION_INTERACTIVE_LAYERS = [
     ...STATION_DOT_LAYERS,
     ...STATION_COLLIDER_LAYERS,
-    ...STATION_LABEL_LAYERS
+    ...STATION_LABEL_LAYERS,
+    'reach-stations-circle',
+    'reach-stations-base',
+    'reach-focus-ring',
+    'reach-origin-circle'
   ];
 
   const ZONE_OVERLAY_HOVER_LAYERS = [
@@ -1124,7 +1129,7 @@
           // 開いている路線バナーがあれば閉じる
           closeLineBanner();
           // 地図上の駅クリック時はカメラ移動させず（shouldPan = false）、駅名看板とリングのみ表示
-          selectStation(stId, false);
+          selectStation(stId, false, { fromMap: true });
           return;
         }
       }
@@ -1137,8 +1142,8 @@
       }
     });
 
-    // カーソル & ホバーツールチップ (全駅ドット & 全駅名ラベル)
-    const hoverLayers = [...STATION_DOT_LAYERS, ...STATION_LABEL_LAYERS];
+    // カーソル & ホバーツールチップ (全駅ドット & 全駅名ラベル & 距離・運賃ドット)
+    const hoverLayers = [...STATION_DOT_LAYERS, ...STATION_LABEL_LAYERS, 'reach-stations-circle', 'reach-stations-base', 'reach-focus-ring', 'reach-origin-circle'];
     hoverLayers.forEach(layerId => {
       map.on('mousemove', layerId, (e) => {
         if (e.features && e.features.length > 0) {
@@ -1155,7 +1160,8 @@
           const f = e.features[0];
           const coords = f.geometry.coordinates.slice();
           const overlayTip = getZoneOverlayTooltipAtPoint(e.point);
-          const labelHtml = overlayTip || f.properties.name;
+          const reachTip = (!overlayTip && isReachMapActive()) ? getReachTooltipText(f.properties.id) : '';
+          const labelHtml = overlayTip || reachTip || f.properties.name;
           hoverPopup.setLngLat(coords).setHTML(`<div class="station-hover-tooltip">${labelHtml}</div>`).addTo(map);
         }
       });
@@ -3358,6 +3364,163 @@
         }
       });
 
+      // 距離・運賃マップ用 路線グラデーションレイヤー (ベース層 + ハイライト層、初期非表示・路線名ラベル直下)
+      if (!map.getSource("reach-lines-source")) {
+        map.addSource("reach-lines-source", {
+          type: "geojson",
+          tolerance: 1.5,
+          data: {
+            type: "FeatureCollection",
+            features: []
+          }
+        });
+
+        map.addLayer({
+          id: "reach-lines-unreach",
+          type: "line",
+          source: "reach-lines-source",
+          filter: ["!=", ["get", "reachable"], true],
+          layout: {
+            "visibility": "none",
+            "line-cap": "round",
+            "line-join": "round"
+          },
+          paint: {
+            "line-color": "#cbd5e1",
+            "line-width": [
+              "interpolate", ["linear"], ["zoom"],
+              5, 1.0,
+              8, 1.8,
+              10, 2.5,
+              12, 3.4,
+              15, 5.0
+            ],
+            "line-opacity": 0.25
+          }
+        });
+
+        map.addLayer({
+          id: "reach-lines-base-conventional",
+          type: "line",
+          source: "reach-lines-source",
+          filter: ["all", ["==", ["get", "reachable"], true], ["!=", ["get", "isShinkansen"], true]],
+          layout: {
+            "visibility": "none",
+            "line-cap": "round",
+            "line-join": "round"
+          },
+          paint: {
+            "line-color": "#94a3b8",
+            "line-width": [
+              "interpolate", ["linear"], ["zoom"],
+              5, 1.4,
+              8, 2.6,
+              10, 3.6,
+              12, 4.8,
+              15, 7.0
+            ],
+            "line-opacity": 0.14
+          }
+        });
+
+        map.addLayer({
+          id: "reach-lines-base-shinkansen",
+          type: "line",
+          source: "reach-lines-source",
+          filter: ["all", ["==", ["get", "reachable"], true], ["==", ["get", "isShinkansen"], true]],
+          layout: {
+            "visibility": "none",
+            "line-cap": "round",
+            "line-join": "round"
+          },
+          paint: {
+            "line-color": "#94a3b8",
+            "line-width": [
+              "interpolate", ["linear"], ["zoom"],
+              5, 2.2,
+              8, 4.0,
+              10, 5.4,
+              12, 7.2,
+              15, 9.6
+            ],
+            "line-opacity": 0.14
+          }
+        });
+
+        map.addLayer({
+          id: "reach-lines-conventional",
+          type: "line",
+          source: "reach-lines-source",
+          filter: ["all", ["==", ["get", "reachable"], true], ["!=", ["get", "isShinkansen"], true]],
+          layout: {
+            "visibility": "none",
+            "line-cap": "round",
+            "line-join": "round"
+          },
+          paint: {
+            "line-color": "#0ea5e9",
+            "line-width": [
+              "interpolate", ["linear"], ["zoom"],
+              5, 1.4,
+              8, 2.6,
+              10, 3.6,
+              12, 4.8,
+              15, 7.0
+            ],
+            "line-opacity": 0.92
+          }
+        });
+
+        map.addLayer({
+          id: "reach-lines-shinkansen",
+          type: "line",
+          source: "reach-lines-source",
+          filter: ["all", ["==", ["get", "reachable"], true], ["==", ["get", "isShinkansen"], true]],
+          layout: {
+            "visibility": "none",
+            "line-cap": "round",
+            "line-join": "round"
+          },
+          paint: {
+            "line-color": "#0ea5e9",
+            "line-width": [
+              "interpolate", ["linear"], ["zoom"],
+              5, 2.2,
+              8, 4.0,
+              10, 5.4,
+              12, 7.2,
+              15, 9.6
+            ],
+            "line-opacity": 0.94
+          }
+        });
+
+        map.addLayer({
+          id: "reach-lines-shinkansen-dash",
+          type: "line",
+          source: "reach-lines-source",
+          filter: ["all", ["==", ["get", "reachable"], true], ["==", ["get", "isShinkansen"], true]],
+          layout: {
+            "visibility": "none",
+            "line-cap": "butt",
+            "line-join": "round"
+          },
+          paint: {
+            "line-color": "#ffffff",
+            "line-width": [
+              "interpolate", ["linear"], ["zoom"],
+              5, 1.0,
+              8, 1.8,
+              10, 2.6,
+              12, 3.6,
+              15, 4.8
+            ],
+            "line-dasharray": [3, 2.5],
+            "line-opacity": 0.85
+          }
+        });
+      }
+
       map.addLayer({
         id: "line-labels",
         type: "symbol",
@@ -3525,6 +3688,65 @@
         }
       });
 
+      // 3.5 距離・運賃マップ用 色分け駅レイヤー (ベース層 + ハイライト層、初期非表示)
+      if (!map.getSource("reach-stations-source")) {
+        map.addSource("reach-stations-source", {
+          type: "geojson",
+          data: {
+            type: "FeatureCollection",
+            features: []
+          }
+        });
+
+        map.addLayer({
+          id: "reach-stations-base",
+          type: "circle",
+          source: "reach-stations-source",
+          layout: {
+            "visibility": "none",
+            "circle-sort-key": ["case", ["get", "isMega"], 3, ["get", "isMajor"], 2, ["get", "reachable"], 1, 0]
+          },
+          paint: {
+            "circle-color": "#cbd5e1",
+            "circle-stroke-color": "#ffffff",
+            "circle-stroke-width": ["case", ["get", "isMajor"], 1.3, 0.8],
+            "circle-radius": [
+              "interpolate", ["linear"], ["zoom"],
+              4, ["case", ["get", "isMega"], 3.8, ["get", "isMajor"], 2.8, 2.0],
+              8, ["case", ["get", "isMega"], 5.2, ["get", "isMajor"], 4.0, 2.8],
+              12, ["case", ["get", "isMega"], 6.6, ["get", "isMajor"], 5.2, 4.2],
+              15, ["case", ["get", "isMega"], 7.6, ["get", "isMajor"], 6.0, 5.2]
+            ],
+            "circle-opacity": 0.14,
+            "circle-stroke-opacity": 0.14
+          }
+        });
+
+        map.addLayer({
+          id: "reach-stations-circle",
+          type: "circle",
+          source: "reach-stations-source",
+          layout: {
+            "visibility": "none",
+            "circle-sort-key": ["case", ["get", "isMega"], 3, ["get", "isMajor"], 2, ["get", "reachable"], 1, 0]
+          },
+          paint: {
+            "circle-color": "#cbd5e1",
+            "circle-stroke-color": "#ffffff",
+            "circle-stroke-width": ["case", ["get", "isMajor"], 1.3, 0.8],
+            "circle-radius": [
+              "interpolate", ["linear"], ["zoom"],
+              4, ["case", ["get", "isMega"], 3.8, ["get", "isMajor"], 2.8, 2.0],
+              8, ["case", ["get", "isMega"], 5.2, ["get", "isMajor"], 4.0, 2.8],
+              12, ["case", ["get", "isMega"], 6.6, ["get", "isMajor"], 5.2, 4.2],
+              15, ["case", ["get", "isMega"], 7.6, ["get", "isMajor"], 6.0, 5.2]
+            ],
+            "circle-opacity": 0.96,
+            "circle-stroke-opacity": 0.92
+          }
+        });
+      }
+
       // 4. 選択中駅の青塗りつぶし点レイヤー (駅◯直上・駅名ラベル直下)
       if (!map.getSource("selected-station-source")) {
         map.addSource("selected-station-source", {
@@ -3551,6 +3773,98 @@
             ]
           }
         });
+      }
+
+      // 4.5 距離・運賃マップのターゲット駅ハイライト & 基準駅ピンレイヤー
+      if (!map.getSource("reach-focus-source")) {
+        map.addSource("reach-focus-source", {
+          type: "geojson",
+          data: {
+            type: "FeatureCollection",
+            features: []
+          }
+        });
+
+        map.addLayer({
+          id: "reach-focus-ring",
+          type: "circle",
+          source: "reach-focus-source",
+          layout: {
+            "visibility": "none"
+          },
+          paint: {
+            "circle-color": "rgba(255, 255, 255, 0.18)",
+            "circle-stroke-color": "#0f172a",
+            "circle-stroke-width": 2.6,
+            "circle-radius": [
+              "interpolate", ["linear"], ["zoom"],
+              4, 5.2,
+              8, 6.8,
+              12, 8.6,
+              15, 10.0
+            ]
+          }
+        });
+      }
+
+      if (!map.getSource("reach-origin-source")) {
+        map.addSource("reach-origin-source", {
+          type: "geojson",
+          data: {
+            type: "FeatureCollection",
+            features: []
+          }
+        });
+
+        map.addLayer({
+          id: "reach-origin-circle",
+          type: "circle",
+          source: "reach-origin-source",
+          layout: {
+            "visibility": "none"
+          },
+          paint: {
+            "circle-color": "#1e3a8a",
+            "circle-stroke-color": "#ffffff",
+            "circle-stroke-width": 3,
+            "circle-radius": [
+              "interpolate", ["linear"], ["zoom"],
+              4, 6.5,
+              10, 8.5,
+              14, 10.5
+            ]
+          }
+        });
+
+        if (map.getSource("reach-focus-source")) {
+          map.addLayer({
+            id: "reach-focus-label",
+            type: "symbol",
+            source: "reach-focus-source",
+            layout: {
+              "visibility": "none",
+              "text-field": ["get", "label"],
+              "text-font": ["Noto Sans Regular"],
+              "text-size": [
+                "interpolate", ["linear"], ["zoom"],
+                5, 10.5,
+                9, 12.0,
+                13, 13.5
+              ],
+              "text-anchor": "bottom",
+              "text-offset": [0, -0.9],
+              "symbol-sort-key": ["get", "sortKey"],
+              "text-allow-overlap": false,
+              "text-optional": true,
+              "text-padding": 3
+            },
+            paint: {
+              "text-color": "#0f172a",
+              "text-halo-color": "#ffffff",
+              "text-halo-width": 2.6
+            }
+          });
+        }
       }
 
       // 5. 一般駅の名前ラベル + 同一レイヤー内蔵◯コライダー (t4 → t3 → t2 → t1)
@@ -4565,6 +4879,10 @@
         applyRouteBackgroundStyle();
         return;
       }
+      if (isReachMapActive()) {
+        applyReachBackgroundStyle();
+        return;
+      }
       if (map) {
         if (map.getLayer('conventional-lines')) {
           map.setPaintProperty('conventional-lines', 'line-opacity', 1.0);
@@ -4851,12 +5169,19 @@
       handleMapPickStation(stId);
       return;
     }
+    if (REACH_STATE.mapPickMode && REACH_STATE.isOpen && options && options.fromMap) {
+      const pickedSt = STATIONS[stId];
+      if (pickedSt) {
+        setReachOriginStation(pickedSt, { pan: false });
+      }
+      return;
+    }
     const st = STATIONS[stId];
     if (!st) return;
 
     STATE.selectedStationId = stId;
 
-    // スマホで経路シートが結果表示中なら一時退避 (.is-suspended で下端外へ沈めて二重被り防止)
+    // スマホで経路シートまたは距離・運賃シートが開いていれば一時退避 (.is-suspended で二重被り防止)
     if (window.innerWidth <= 768) {
       const routePanel = document.getElementById('route-panel');
       if (routePanel && routePanel.classList.contains('has-result') && !routePanel.classList.contains('is-editing')) {
@@ -4866,6 +5191,10 @@
         routePanel.dataset.suspendedSnap = currentSnap;
         routePanel.classList.add('is-suspended');
         routePanel.style.transform = 'translateY(100%)';
+      }
+      const reachPanel = document.getElementById('reach-panel');
+      if (reachPanel && REACH_STATE.isOpen) {
+        reachPanel.classList.add('is-suspended');
       }
     }
 
@@ -5054,6 +5383,7 @@
     updateStationMarkerSizes();
     updateLabelsVisibility();
     updateSheetRouteActionButtons();
+    updateStationSheetReachInfo(stId);
 
     // 5. カメラを可視領域中央へ移動 (シート位置・可視領域が確定した後に実行)
     if (shouldPan) {
@@ -5077,7 +5407,7 @@
       sheet.classList.remove('is-peek', 'is-expanded');
     }
 
-    // スマホで退避中の経路パネルがあれば自動復帰
+    // スマホで退避中の経路パネル・距離運賃パネルがあれば自動復帰
     if (window.innerWidth <= 768 && !options.skipRouteResume) {
       const routePanel = document.getElementById('route-panel');
       if (routePanel && routePanel.classList.contains('is-suspended')) {
@@ -5089,6 +5419,10 @@
         if (typeof snapRouteSheet === 'function') {
           snapRouteSheet(resumeSnap, true);
         }
+      }
+      const reachPanel = document.getElementById('reach-panel');
+      if (reachPanel && reachPanel.classList.contains('is-suspended') && REACH_STATE.isOpen) {
+        reachPanel.classList.remove('is-suspended');
       }
     }
   }
@@ -6037,6 +6371,1403 @@
     const month = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+  }
+
+  // =======================================================
+  // 8.5 距離・運賃マップ（等距離・等運賃到達圏色分け表示）
+  // =======================================================
+  const REACH_DISTANCE_BINS = [
+    { id: 'd1', min: 0, max: 20, colorStart: '#38bdf8', colorEnd: '#0369a1', label: '0〜20 km', chipLabel: '〜20km', limit: 20 },
+    { id: 'd2', min: 20, max: 50, colorStart: '#34d399', colorEnd: '#065f46', label: '20〜50 km', chipLabel: '〜50km', limit: 50 },
+    { id: 'd3', min: 50, max: 100, colorStart: '#a3e635', colorEnd: '#3f6212', label: '50〜100 km', chipLabel: '〜100km', limit: 100 },
+    { id: 'd4', min: 100, max: 200, colorStart: '#fbbf24', colorEnd: '#b45309', label: '100〜200 km', chipLabel: '〜200km', limit: 200 },
+    { id: 'd5', min: 200, max: 400, colorStart: '#fb923c', colorEnd: '#c2410c', label: '200〜400 km', chipLabel: '〜400km', limit: 400 },
+    { id: 'd6', min: 400, max: Infinity, colorStart: '#f87171', colorEnd: '#991b1b', capMax: 1200, label: '400 km超', chipLabel: null, limit: null }
+  ];
+
+  const REACH_FARE_BINS = [
+    { id: 'f1', min: 0, max: 500, colorStart: '#38bdf8', colorEnd: '#0369a1', label: '〜¥500', chipLabel: '〜¥500', limit: 500 },
+    { id: 'f2', min: 500, max: 1000, colorStart: '#34d399', colorEnd: '#065f46', label: '〜¥1,000', chipLabel: '〜¥1,000', limit: 1000 },
+    { id: 'f3', min: 1000, max: 2000, colorStart: '#a3e635', colorEnd: '#3f6212', label: '〜¥2,000', chipLabel: '〜¥2,000', limit: 2000 },
+    { id: 'f4', min: 2000, max: 4000, colorStart: '#fbbf24', colorEnd: '#b45309', label: '〜¥4,000', chipLabel: '〜¥4,000', limit: 4000 },
+    { id: 'f5', min: 4000, max: 8000, colorStart: '#fb923c', colorEnd: '#c2410c', label: '〜¥8,000', chipLabel: '〜¥8,000', limit: 8000 },
+    { id: 'f6', min: 8000, max: Infinity, colorStart: '#f87171', colorEnd: '#991b1b', capMax: 18000, label: '¥8,000超', chipLabel: null, limit: null }
+  ];
+
+  let cachedReachLineTemplates = null;
+
+  function getReachLineTemplates() {
+    if (cachedReachLineTemplates) return cachedReachLineTemplates;
+    const templates = [];
+    const TRACKS = window.JR_TRACKS || {};
+    const routeEngine = window.JR_ROUTE_ENGINE;
+    if (!routeEngine || !routeEngine.getSegmentCoords) {
+      cachedReachLineTemplates = templates;
+      return templates;
+    }
+
+    LINES.forEach(line => {
+      const isShinkansen = (line.category === 'shinkansen');
+      const offsetMeters = line.trackOffset || 0;
+      const chains = [line.stations, ...(line.branches || [])];
+
+      chains.forEach(stIds => {
+        if (!stIds || !Array.isArray(stIds) || stIds.length < 2) return;
+        const pairs = [];
+        for (let i = 0; i < stIds.length - 1; i++) {
+          pairs.push([stIds[i], stIds[i + 1]]);
+        }
+        if (line.isLoop && stIds.length > 2 && stIds[0] !== stIds[stIds.length - 1]) {
+          pairs.push([stIds[stIds.length - 1], stIds[0]]);
+        }
+
+        pairs.forEach(([u, v]) => {
+          const stU = STATIONS[u];
+          const stV = STATIONS[v];
+          if (!stU || !stV) return;
+
+          const rawSeg = routeEngine.getSegmentCoords(TRACKS, STATIONS, line.id, u, v, LINES);
+          if (!rawSeg || rawSeg.length < 2) return;
+          const latlngs = rawSeg.map(pt => (pt[0] > 90 ? [pt[1], pt[0]] : pt));
+          const offsetLatLngs = offsetMeters !== 0 ? offsetLineMeters(latlngs, offsetMeters) : latlngs;
+          const lnglats = offsetLatLngs.map(pt => [pt[1], pt[0]]);
+
+          templates.push({
+            u,
+            v,
+            isShinkansen,
+            tMid: 0.5,
+            coords: lnglats
+          });
+        });
+      });
+    });
+
+    cachedReachLineTemplates = templates;
+    return templates;
+  }
+
+  const REACH_STATE = {
+    isOpen: false,
+    originId: null,
+    mode: 'distance',     // 'distance' | 'fare'
+    useShinkansen: false,
+    mapPickMode: false,
+    filterType: 'all',    // 'all' | 'max' | 'bin' | 'exact'
+    filterMaxValue: null,
+    filterBinIdx: -1,
+    filterExactFare: null,
+    filterSliderIdx: -1,
+    fareSteps: [],
+    fareStationsIndex: new Map(),
+    maxReachKm: 1000,
+    currentResult: null,
+    cache: new Map()
+  };
+
+  let cachedLineUniqueStationLists = null;
+  let cachedReachLineLookupMap = null;
+  let reachStationRafId = 0;
+  let reachLineDebounceTimer = null;
+  let reachSliderDebounceTimer = null;
+  let lastReachBaseLayersVisible = null;
+
+  function cancelReachSliderPending() {
+    if (reachStationRafId) {
+      cancelAnimationFrame(reachStationRafId);
+      reachStationRafId = 0;
+    }
+    if (reachLineDebounceTimer) {
+      clearTimeout(reachLineDebounceTimer);
+      reachLineDebounceTimer = null;
+    }
+    if (reachSliderDebounceTimer) {
+      clearTimeout(reachSliderDebounceTimer);
+      reachSliderDebounceTimer = null;
+    }
+  }
+
+  function getReachLineLookupMap() {
+    if (cachedReachLineLookupMap) return cachedReachLineLookupMap;
+    cachedReachLineLookupMap = new Map();
+    LINES.forEach(line => {
+      if (line && line.id) cachedReachLineLookupMap.set(line.id, line);
+    });
+    return cachedReachLineLookupMap;
+  }
+
+  function getLineUniqueStationLists() {
+    if (cachedLineUniqueStationLists) return cachedLineUniqueStationLists;
+    cachedLineUniqueStationLists = LINES.map(line => {
+      const seen = new Set();
+      const stationIds = [];
+      const addList = (arr) => {
+        if (!Array.isArray(arr)) return;
+        for (let i = 0; i < arr.length; i++) {
+          const id = arr[i];
+          if (id && !seen.has(id)) {
+            seen.add(id);
+            stationIds.push(id);
+          }
+        }
+      };
+      addList(line.stations);
+      if (Array.isArray(line.branches)) {
+        line.branches.forEach(addList);
+      }
+      return {
+        line,
+        isShinkansen: line.category === 'shinkansen',
+        stationIds
+      };
+    });
+    return cachedLineUniqueStationLists;
+  }
+
+  function isReachMapActive() {
+    return !!(REACH_STATE.isOpen && REACH_STATE.originId && REACH_STATE.currentResult);
+  }
+
+  function getReachTooltipText(stId) {
+    if (!stId || !isReachMapActive() || !REACH_STATE.currentResult) return '';
+    const st = STATIONS[stId];
+    if (!st) return '';
+    const uiName = getStationUiName(st);
+    if (stId === REACH_STATE.originId) {
+      return `${uiName}（基準駅 / 0.0 km）`;
+    }
+    const info = REACH_STATE.currentResult.stations.get(stId);
+    if (!info) {
+      return `${uiName}（到達経路なし）`;
+    }
+    return `${uiName}（${info.km.toFixed(1)} km / 約¥${info.fare.toLocaleString()}）`;
+  }
+
+  function updateStationSheetReachInfo(stId) {
+    const container = document.getElementById('sheet-reach-info');
+    if (!container) return;
+    if (!stId || !isReachMapActive() || !REACH_STATE.currentResult) {
+      container.style.display = 'none';
+      return;
+    }
+    const originSt = STATIONS[REACH_STATE.originId];
+    const originName = originSt ? getStationUiName(originSt) : REACH_STATE.originId;
+    const originEl = document.getElementById('sheet-reach-origin');
+    const kmEl = document.getElementById('sheet-reach-km');
+    const fareEl = document.getElementById('sheet-reach-fare');
+
+    if (stId === REACH_STATE.originId) {
+      if (originEl) originEl.textContent = `基準駅に設定中（${originName}）`;
+      if (kmEl) kmEl.textContent = '0.0 km';
+      if (fareEl) fareEl.textContent = '¥0';
+    } else {
+      const info = REACH_STATE.currentResult.stations.get(stId);
+      if (originEl) originEl.textContent = `${originName} からの到達情報`;
+      if (info) {
+        if (kmEl) kmEl.textContent = `${info.km.toFixed(1)} km`;
+        if (fareEl) fareEl.textContent = `概算片道 約¥${info.fare.toLocaleString()}`;
+      } else {
+        if (kmEl) kmEl.textContent = '到達経路なし';
+        if (fareEl) fareEl.textContent = '';
+      }
+    }
+    container.style.display = 'flex';
+  }
+
+  const REACH_LINE_HIGHLIGHT_LAYER_IDS = [
+    'reach-lines-conventional',
+    'reach-lines-shinkansen',
+    'reach-lines-shinkansen-dash'
+  ];
+  const REACH_BASE_LAYER_IDS = [
+    'reach-stations-base',
+    'reach-lines-base-conventional',
+    'reach-lines-base-shinkansen'
+  ];
+  const REACH_ALL_LINE_LAYER_IDS = [
+    'reach-lines-unreach',
+    'reach-lines-base-conventional',
+    'reach-lines-base-shinkansen',
+    'reach-lines-conventional',
+    'reach-lines-shinkansen',
+    'reach-lines-shinkansen-dash'
+  ];
+
+  function updateReachBaseLayersVisibility(force = false) {
+    if (!map) return;
+    const vis = (REACH_STATE.filterType !== 'all') ? 'visible' : 'none';
+    if (!force && lastReachBaseLayersVisible === vis) return;
+    lastReachBaseLayersVisible = vis;
+    REACH_BASE_LAYER_IDS.forEach(id => {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
+    });
+  }
+
+  function applyReachBackgroundStyle() {
+    if (!map) return;
+    try {
+      ['conventional-lines', 'shinkansen-lines-casing', 'shinkansen-lines-dash'].forEach(id => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+      });
+      if (map.getLayer('line-labels')) {
+        map.setPaintProperty('line-labels', 'text-opacity', 0.48);
+      }
+      STATION_DOT_LAYERS.forEach(id => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+      });
+      STATION_COLLIDER_LAYERS.forEach(id => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+      });
+      ['reach-lines-unreach', ...REACH_LINE_HIGHLIGHT_LAYER_IDS].forEach(id => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible');
+      });
+      if (map.getLayer('reach-stations-circle')) {
+        map.setLayoutProperty('reach-stations-circle', 'visibility', 'visible');
+      }
+      if (map.getLayer('reach-origin-circle')) {
+        map.setLayoutProperty('reach-origin-circle', 'visibility', 'visible');
+      }
+      updateReachBaseLayersVisibility(true);
+    } catch (e) {}
+  }
+
+  function buildReachColorExpression(isFare) {
+    const prop = isFare ? 'fare' : 'km';
+    const bins = isFare ? REACH_FARE_BINS : REACH_DISTANCE_BINS;
+    return [
+      'case',
+      ['!', ['get', 'reachable']], '#cbd5e1',
+      ['<=', ['get', prop], bins[0].max], ['interpolate', ['linear'], ['get', prop], 0, bins[0].colorStart, bins[0].max, bins[0].colorEnd],
+      ['<=', ['get', prop], bins[1].max], ['interpolate', ['linear'], ['get', prop], bins[1].min, bins[1].colorStart, bins[1].max, bins[1].colorEnd],
+      ['<=', ['get', prop], bins[2].max], ['interpolate', ['linear'], ['get', prop], bins[2].min, bins[2].colorStart, bins[2].max, bins[2].colorEnd],
+      ['<=', ['get', prop], bins[3].max], ['interpolate', ['linear'], ['get', prop], bins[3].min, bins[3].colorStart, bins[3].max, bins[3].colorEnd],
+      ['<=', ['get', prop], bins[4].max], ['interpolate', ['linear'], ['get', prop], bins[4].min, bins[4].colorStart, bins[4].max, bins[4].colorEnd],
+      ['interpolate', ['linear'], ['get', prop], bins[5].min, bins[5].colorStart, bins[5].capMax, bins[5].colorEnd]
+    ];
+  }
+
+  function buildReachFilterRangeCond(isLine = false) {
+    const isFare = (REACH_STATE.mode === 'fare');
+    const prop = isFare ? 'fare' : 'km';
+    const bins = isFare ? REACH_FARE_BINS : REACH_DISTANCE_BINS;
+
+    if (isFare && REACH_STATE.filterType === 'exact' && typeof REACH_STATE.filterExactFare === 'number') {
+      return isLine
+        ? ['<=', ['get', 'fare'], REACH_STATE.filterExactFare]
+        : ['==', ['get', 'fare'], REACH_STATE.filterExactFare];
+    }
+    if (REACH_STATE.filterType === 'max' && typeof REACH_STATE.filterMaxValue === 'number') {
+      return ['<=', ['get', prop], REACH_STATE.filterMaxValue];
+    }
+    if (REACH_STATE.filterType === 'bin' && REACH_STATE.filterBinIdx >= 0 && REACH_STATE.filterBinIdx < bins.length) {
+      const bin = bins[REACH_STATE.filterBinIdx];
+      if (REACH_STATE.filterBinIdx === 0) {
+        return ['<=', ['get', prop], bin.max];
+      }
+      if (bin.max === Infinity) {
+        return ['>', ['get', prop], bin.min];
+      }
+      return ['all', ['>', ['get', prop], bin.min], ['<=', ['get', prop], bin.max]];
+    }
+    return null;
+  }
+
+  function updateReachLayerColors() {
+    if (!map) return;
+    const isFare = (REACH_STATE.mode === 'fare');
+    const colorExpr = buildReachColorExpression(isFare);
+
+    if (map.getLayer('reach-stations-circle')) {
+      map.setPaintProperty('reach-stations-circle', 'circle-color', colorExpr);
+    }
+    if (map.getLayer('reach-lines-conventional')) {
+      map.setPaintProperty('reach-lines-conventional', 'line-color', colorExpr);
+    }
+    if (map.getLayer('reach-lines-shinkansen')) {
+      map.setPaintProperty('reach-lines-shinkansen', 'line-color', colorExpr);
+    }
+  }
+
+  function updateReachStationFilter() {
+    if (!map) return;
+    updateReachBaseLayersVisibility(false);
+    const cond = buildReachFilterRangeCond(false);
+    const stationFilter = cond ? ['all', ['==', ['get', 'reachable'], true], cond] : null;
+    if (map.getLayer('reach-stations-circle')) {
+      map.setFilter('reach-stations-circle', stationFilter);
+    }
+  }
+
+  function updateReachLineFilter() {
+    if (!map) return;
+    const cond = buildReachFilterRangeCond(true);
+    const convFilter = cond
+      ? ['all', ['==', ['get', 'reachable'], true], ['!=', ['get', 'isShinkansen'], true], cond]
+      : ['all', ['==', ['get', 'reachable'], true], ['!=', ['get', 'isShinkansen'], true]];
+    const shinkFilter = cond
+      ? ['all', ['==', ['get', 'reachable'], true], ['==', ['get', 'isShinkansen'], true], cond]
+      : ['all', ['==', ['get', 'reachable'], true], ['==', ['get', 'isShinkansen'], true]];
+
+    if (map.getLayer('reach-lines-conventional')) {
+      map.setFilter('reach-lines-conventional', convFilter);
+    }
+    if (map.getLayer('reach-lines-shinkansen')) {
+      map.setFilter('reach-lines-shinkansen', shinkFilter);
+    }
+    if (map.getLayer('reach-lines-shinkansen-dash')) {
+      map.setFilter('reach-lines-shinkansen-dash', shinkFilter);
+    }
+  }
+
+  function updateReachFiltersImmediate() {
+    updateReachStationFilter();
+    updateReachLineFilter();
+  }
+
+  function updateReachLayerPaint() {
+    updateReachLayerColors();
+    updateReachFiltersImmediate();
+  }
+
+  function renderReachabilityOnMap() {
+    if (!map || !REACH_STATE.originId || !REACH_STATE.currentResult) return;
+
+    const stationsSource = map.getSource('reach-stations-source');
+    const originSource = map.getSource('reach-origin-source');
+    const linesSource = map.getSource('reach-lines-source');
+    if (!stationsSource || !originSource) return;
+
+    const resultMap = REACH_STATE.currentResult.stations;
+    const features = [];
+    for (const id in STATIONS) {
+      const st = STATIONS[id];
+      if (!st || typeof st.lng !== 'number' || typeof st.lat !== 'number') continue;
+      if (id === REACH_STATE.originId) continue;
+
+      const info = resultMap.get(id);
+      const isMajor = isMajorStation(st);
+      const isMega = TIER1_MEGA_HUBS.has(id) || TIER1_STATION_NAMES.has(st.name);
+
+      features.push({
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [st.lng, st.lat]
+        },
+        properties: {
+          id,
+          name: getStationUiName(st),
+          km: info ? info.km : -1,
+          fare: info ? info.fare : -1,
+          reachable: !!info,
+          isMajor,
+          isMega
+        }
+      });
+    }
+
+    stationsSource.setData({
+      type: 'FeatureCollection',
+      features
+    });
+
+    if (linesSource) {
+      const templates = getReachLineTemplates();
+      const useShinkansen = !!REACH_STATE.useShinkansen;
+      const lineFeatures = [];
+      for (let i = 0; i < templates.length; i++) {
+        const tpl = templates[i];
+        let reachable = false;
+        let km = -1;
+        let fare = -1;
+        if (!tpl.isShinkansen || useShinkansen) {
+          const infoU = resultMap.get(tpl.u);
+          const infoV = resultMap.get(tpl.v);
+          if (infoU && infoV) {
+            reachable = true;
+            km = Math.round((infoU.km * (1 - tpl.tMid) + infoV.km * tpl.tMid) * 10) / 10;
+            fare = Math.round(infoU.fare * (1 - tpl.tMid) + infoV.fare * tpl.tMid);
+          }
+        }
+        lineFeatures.push({
+          type: 'Feature',
+          geometry: {
+            type: 'LineString',
+            coordinates: tpl.coords
+          },
+          properties: {
+            isShinkansen: tpl.isShinkansen,
+            reachable,
+            km,
+            fare
+          }
+        });
+      }
+      linesSource.setData({
+        type: 'FeatureCollection',
+        features: lineFeatures
+      });
+    }
+
+    const originSt = STATIONS[REACH_STATE.originId];
+    const originFeatures = [];
+    if (originSt) {
+      originFeatures.push({
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [originSt.lng, originSt.lat]
+        },
+        properties: {
+          id: originSt.id,
+          name: getStationUiName(originSt)
+        }
+      });
+    }
+    originSource.setData({
+      type: 'FeatureCollection',
+      features: originFeatures
+    });
+
+    updateReachLayerPaint();
+    applyReachBackgroundStyle();
+  }
+
+  function getReachDistanceFrontierStations(limitKm) {
+    if (!REACH_STATE.currentResult || typeof limitKm !== 'number') return [];
+    const resultMap = REACH_STATE.currentResult.stations;
+    const useShinkansen = !!REACH_STATE.useShinkansen;
+    const lineLists = getLineUniqueStationLists();
+    const bySt = new Map();
+
+    for (let i = 0; i < lineLists.length; i++) {
+      const entryLine = lineLists[i];
+      if (!useShinkansen && entryLine.isShinkansen) continue;
+      const stIds = entryLine.stationIds;
+      const line = entryLine.line;
+      let maxUnder = -1;
+      let bestId = null;
+      let hasOver = false;
+
+      for (let j = 0; j < stIds.length; j++) {
+        const id = stIds[j];
+        const info = resultMap.get(id);
+        if (!info) continue;
+        if (info.km <= limitKm) {
+          if (info.km > maxUnder) {
+            maxUnder = info.km;
+            bestId = id;
+          }
+        } else {
+          hasOver = true;
+        }
+      }
+
+      if (bestId && maxUnder > 0) {
+        const bestSt = STATIONS[bestId];
+        const isDeadEndTerminal = !!(bestSt && Array.isArray(bestSt.lines) && bestSt.lines.length === 1 && maxUnder >= limitKm * 0.8);
+        if (hasOver || isDeadEndTerminal) {
+          let entry = bySt.get(bestId);
+          if (!entry) {
+            const info = resultMap.get(bestId);
+            entry = {
+              id: bestId,
+              st: bestSt,
+              km: maxUnder,
+              fare: info ? info.fare : 0,
+              lineColor: line.color || '#4f46e5',
+              lineNames: []
+            };
+            bySt.set(bestId, entry);
+          }
+          if (!entry.lineNames.includes(line.name)) {
+            entry.lineNames.push(line.name);
+          }
+        }
+      }
+    }
+
+    if (bySt.size === 0 && limitKm > 0) {
+      const top = [];
+      for (const [id, info] of resultMap.entries()) {
+        if (id === REACH_STATE.originId || info.km <= 0 || info.km > limitKm) continue;
+        const st = STATIONS[id];
+        if (!st) continue;
+        top.push({ id, st, km: info.km, fare: info.fare, lineColor: '#4f46e5', lineNames: [] });
+      }
+      top.sort((a, b) => b.km - a.km);
+      return top.slice(0, 12);
+    }
+
+    return Array.from(bySt.values()).sort((a, b) => b.km - a.km);
+  }
+
+  function getReachExactFareStations(targetFare) {
+    if (!REACH_STATE.currentResult || typeof targetFare !== 'number' || !REACH_STATE.fareStationsIndex) return [];
+    return REACH_STATE.fareStationsIndex.get(targetFare) || [];
+  }
+
+  function updateReachMatchedOverlayAndList() {
+    const matchedSection = document.getElementById('reach-matched-section');
+    const matchedTitle = document.getElementById('reach-matched-title');
+    const matchedCount = document.getElementById('reach-matched-count');
+    const matchedList = document.getElementById('reach-matched-list');
+
+    const focusSource = map && map.getSource('reach-focus-source');
+    const hideAll = () => {
+      if (focusSource) {
+        focusSource.setData({ type: 'FeatureCollection', features: [] });
+      }
+      if (map) {
+        if (map.getLayer('reach-focus-ring')) map.setLayoutProperty('reach-focus-ring', 'visibility', 'none');
+        if (map.getLayer('reach-focus-label')) map.setLayoutProperty('reach-focus-label', 'visibility', 'none');
+      }
+      if (matchedSection) matchedSection.style.display = 'none';
+    };
+
+    if (!REACH_STATE.isOpen || !REACH_STATE.originId || !REACH_STATE.currentResult) {
+      hideAll();
+      return;
+    }
+
+    const isFare = (REACH_STATE.mode === 'fare');
+    let items = [];
+    let modeKind = null; // 'frontier' | 'exact-fare'
+
+    if (!isFare && REACH_STATE.filterType === 'max' && typeof REACH_STATE.filterMaxValue === 'number') {
+      modeKind = 'frontier';
+      items = getReachDistanceFrontierStations(REACH_STATE.filterMaxValue);
+    } else if (isFare && REACH_STATE.filterType === 'exact' && typeof REACH_STATE.filterExactFare === 'number') {
+      modeKind = 'exact-fare';
+      items = getReachExactFareStations(REACH_STATE.filterExactFare);
+    } else {
+      hideAll();
+      return;
+    }
+
+    // 地図ハイライト & ラベル更新
+    if (focusSource && map) {
+      const features = items.map((item, idx) => ({
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [item.st.lng, item.st.lat]
+        },
+        properties: {
+          id: item.id,
+          name: getStationUiName(item.st),
+          label: modeKind === 'frontier'
+            ? `${getStationUiName(item.st)} (${item.km.toFixed(1)}km)`
+            : getStationUiName(item.st),
+          sortKey: idx
+        }
+      }));
+      focusSource.setData({
+        type: 'FeatureCollection',
+        features
+      });
+      if (map.getLayer('reach-focus-ring')) map.setLayoutProperty('reach-focus-ring', 'visibility', 'visible');
+      if (map.getLayer('reach-focus-label')) map.setLayoutProperty('reach-focus-label', 'visibility', 'visible');
+    }
+
+    // パネル内リスト更新
+    if (matchedSection && matchedTitle && matchedCount && matchedList) {
+      matchedTitle.textContent = modeKind === 'frontier'
+        ? '各路線の最遠到達駅'
+        : `¥${REACH_STATE.filterExactFare.toLocaleString()} の駅`;
+      matchedCount.textContent = `${items.length}駅`;
+      matchedList.innerHTML = '';
+
+      if (items.length === 0) {
+        matchedList.innerHTML = '<div class="reach-matched-empty">該当する駅がありません</div>';
+      } else {
+        const frag = document.createDocumentFragment();
+        const limitCount = Math.min(items.length, 200);
+        for (let i = 0; i < limitCount; i++) {
+          const item = items[i];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'reach-matched-item';
+          btn.setAttribute('data-st-id', item.id);
+          const stName = getStationUiName(item.st);
+          const lineLabel = item.lineNames && item.lineNames.length > 0 ? item.lineNames.slice(0, 2).join('・') : (item.st.pref || '');
+          const rightVal = `${item.km.toFixed(1)} km`;
+          btn.innerHTML = `
+            <span class="reach-matched-main">
+              <span class="reach-matched-line-dot" style="background:${item.lineColor};"></span>
+              <span class="reach-matched-name">${stName}</span>
+              <span class="reach-matched-sub">${lineLabel}</span>
+            </span>
+            <span class="reach-matched-val">${rightVal}</span>
+          `;
+          frag.appendChild(btn);
+        }
+        if (items.length > limitCount) {
+          const more = document.createElement('div');
+          more.className = 'reach-matched-empty';
+          more.textContent = `他 ${items.length - limitCount} 駅（地図上には全駅表示）`;
+          frag.appendChild(more);
+        }
+        matchedList.appendChild(frag);
+      }
+      matchedSection.style.display = 'flex';
+    }
+  }
+
+  function prepareReachSliderBounds() {
+    if (!REACH_STATE.currentResult) {
+      REACH_STATE.maxReachKm = 1000;
+      REACH_STATE.fareSteps = [];
+      REACH_STATE.fareStationsIndex = new Map();
+      return;
+    }
+    let maxKm = 0;
+    const fareIndex = new Map();
+    const lineMap = getReachLineLookupMap();
+
+    for (const [id, info] of REACH_STATE.currentResult.stations.entries()) {
+      if (id === REACH_STATE.originId) continue;
+      if (info.km > maxKm) maxKm = info.km;
+      if (info.fare > 0) {
+        const st = STATIONS[id];
+        if (!st) continue;
+        let bucket = fareIndex.get(info.fare);
+        if (!bucket) {
+          bucket = [];
+          fareIndex.set(info.fare, bucket);
+        }
+        const lineId = st.lines && st.lines[0];
+        const lineObj = lineId ? lineMap.get(lineId) : null;
+        bucket.push({
+          id,
+          st,
+          km: info.km,
+          fare: info.fare,
+          isMajor: isMajorStation(st),
+          lineColor: (lineObj && lineObj.color) || '#4f46e5',
+          lineNames: lineObj ? [lineObj.name] : []
+        });
+      }
+    }
+
+    for (const bucket of fareIndex.values()) {
+      bucket.sort((a, b) => {
+        if (a.isMajor !== b.isMajor) return a.isMajor ? -1 : 1;
+        return a.km - b.km;
+      });
+    }
+
+    REACH_STATE.maxReachKm = Math.max(10, Math.ceil(maxKm));
+    REACH_STATE.fareStationsIndex = fareIndex;
+    REACH_STATE.fareSteps = Array.from(fareIndex.keys()).sort((a, b) => a - b);
+
+    if (REACH_STATE.mode === 'fare' && REACH_STATE.filterType === 'exact') {
+      if (REACH_STATE.fareSteps.length === 0) {
+        REACH_STATE.filterType = 'all';
+        REACH_STATE.filterExactFare = null;
+        REACH_STATE.filterSliderIdx = -1;
+      } else {
+        let idx = REACH_STATE.fareSteps.indexOf(REACH_STATE.filterExactFare);
+        if (idx < 0) {
+          idx = REACH_STATE.fareSteps.findIndex(f => f >= REACH_STATE.filterExactFare);
+          if (idx < 0) idx = REACH_STATE.fareSteps.length - 1;
+        }
+        REACH_STATE.filterSliderIdx = idx;
+        REACH_STATE.filterExactFare = REACH_STATE.fareSteps[idx];
+      }
+    }
+  }
+
+  function syncReachSliderTextAndButtonsOnly() {
+    const valueEl = document.getElementById('reach-slider-value');
+    const prevBtn = document.getElementById('btn-reach-slider-prev');
+    const nextBtn = document.getElementById('btn-reach-slider-next');
+    if (!valueEl) return;
+
+    const hasOrigin = !!(REACH_STATE.originId && REACH_STATE.currentResult);
+    const isFare = (REACH_STATE.mode === 'fare');
+    if (!isFare) {
+      const maxKm = REACH_STATE.maxReachKm || 1000;
+      if (REACH_STATE.filterType === 'max' && typeof REACH_STATE.filterMaxValue === 'number') {
+        const clamped = Math.max(1, Math.min(maxKm, Math.round(REACH_STATE.filterMaxValue)));
+        valueEl.textContent = `〜${clamped} km`;
+        if (prevBtn) prevBtn.disabled = !hasOrigin || clamped <= 1;
+        if (nextBtn) nextBtn.disabled = !hasOrigin || clamped >= maxKm;
+      } else if (REACH_STATE.filterType === 'bin' && REACH_STATE.filterBinIdx >= 0 && REACH_DISTANCE_BINS[REACH_STATE.filterBinIdx]) {
+        valueEl.textContent = REACH_DISTANCE_BINS[REACH_STATE.filterBinIdx].label;
+        if (prevBtn) prevBtn.disabled = !hasOrigin;
+        if (nextBtn) nextBtn.disabled = !hasOrigin;
+      } else {
+        valueEl.textContent = 'すべて';
+        if (prevBtn) prevBtn.disabled = !hasOrigin;
+        if (nextBtn) nextBtn.disabled = !hasOrigin;
+      }
+    } else {
+      const steps = REACH_STATE.fareSteps || [];
+      const maxIdx = Math.max(0, steps.length - 1);
+      if (REACH_STATE.filterType === 'exact' && typeof REACH_STATE.filterExactFare === 'number' && steps.length > 0) {
+        const idx = Math.max(0, Math.min(maxIdx, REACH_STATE.filterSliderIdx >= 0 ? REACH_STATE.filterSliderIdx : 0));
+        valueEl.textContent = `¥${steps[idx].toLocaleString()}`;
+        if (prevBtn) prevBtn.disabled = (idx <= 0);
+        if (nextBtn) nextBtn.disabled = (idx >= maxIdx);
+      } else if (REACH_STATE.filterType === 'max' && typeof REACH_STATE.filterMaxValue === 'number') {
+        valueEl.textContent = `〜¥${REACH_STATE.filterMaxValue.toLocaleString()}`;
+        if (prevBtn) prevBtn.disabled = !hasOrigin || steps.length === 0;
+        if (nextBtn) nextBtn.disabled = !hasOrigin || steps.length === 0;
+      } else if (REACH_STATE.filterType === 'bin' && REACH_STATE.filterBinIdx >= 0 && REACH_FARE_BINS[REACH_STATE.filterBinIdx]) {
+        valueEl.textContent = REACH_FARE_BINS[REACH_STATE.filterBinIdx].label;
+        if (prevBtn) prevBtn.disabled = !hasOrigin || steps.length === 0;
+        if (nextBtn) nextBtn.disabled = !hasOrigin || steps.length === 0;
+      } else {
+        valueEl.textContent = 'すべて';
+        if (prevBtn) prevBtn.disabled = !hasOrigin || steps.length === 0;
+        if (nextBtn) nextBtn.disabled = !hasOrigin || steps.length === 0;
+      }
+    }
+  }
+
+  function syncReachSliderUI() {
+    const box = document.getElementById('reach-slider-box');
+    const slider = document.getElementById('reach-range-slider');
+    if (!slider) return;
+
+    const hasOrigin = !!(REACH_STATE.originId && REACH_STATE.currentResult);
+    if (box) box.style.display = hasOrigin ? 'flex' : 'none';
+
+    const isFare = (REACH_STATE.mode === 'fare');
+    if (!isFare) {
+      const maxKm = REACH_STATE.maxReachKm || 1000;
+      slider.min = '1';
+      slider.max = String(maxKm);
+      slider.step = '1';
+      if (REACH_STATE.filterType === 'max' && typeof REACH_STATE.filterMaxValue === 'number') {
+        const clamped = Math.max(1, Math.min(maxKm, Math.round(REACH_STATE.filterMaxValue)));
+        slider.value = String(clamped);
+      } else {
+        slider.value = String(maxKm);
+      }
+    } else {
+      const steps = REACH_STATE.fareSteps || [];
+      const maxIdx = Math.max(0, steps.length - 1);
+      slider.min = '0';
+      slider.max = String(maxIdx);
+      slider.step = '1';
+      if (REACH_STATE.filterType === 'exact' && typeof REACH_STATE.filterExactFare === 'number' && steps.length > 0) {
+        const idx = Math.max(0, Math.min(maxIdx, REACH_STATE.filterSliderIdx >= 0 ? REACH_STATE.filterSliderIdx : 0));
+        slider.value = String(idx);
+      } else {
+        slider.value = String(maxIdx);
+      }
+    }
+    syncReachSliderTextAndButtonsOnly();
+  }
+
+  function clearReachabilityMap(options = {}) {
+    cancelReachSliderPending();
+    lastReachBaseLayersVisible = null;
+    if (options.resetOrigin) {
+      REACH_STATE.originId = null;
+      REACH_STATE.currentResult = null;
+      REACH_STATE.fareSteps = [];
+      REACH_STATE.fareStationsIndex = new Map();
+      REACH_STATE.filterType = 'all';
+      REACH_STATE.filterMaxValue = null;
+      REACH_STATE.filterBinIdx = -1;
+      REACH_STATE.filterExactFare = null;
+      REACH_STATE.filterSliderIdx = -1;
+      const originInput = document.getElementById('reach-origin-input');
+      if (originInput) clearStationInputValue(originInput);
+      const metaEl = document.getElementById('reach-calc-meta');
+      if (metaEl) metaEl.style.display = 'none';
+    }
+
+    if (map) {
+      const stationsSource = map.getSource('reach-stations-source');
+      if (stationsSource) {
+        stationsSource.setData({ type: 'FeatureCollection', features: [] });
+      }
+      const originSource = map.getSource('reach-origin-source');
+      if (originSource) {
+        originSource.setData({ type: 'FeatureCollection', features: [] });
+      }
+      const linesSource = map.getSource('reach-lines-source');
+      if (linesSource) {
+        linesSource.setData({ type: 'FeatureCollection', features: [] });
+      }
+      const focusSource = map.getSource('reach-focus-source');
+      if (focusSource) {
+        focusSource.setData({ type: 'FeatureCollection', features: [] });
+      }
+      REACH_ALL_LINE_LAYER_IDS.forEach(id => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+      });
+      if (map.getLayer('reach-stations-base')) {
+        map.setLayoutProperty('reach-stations-base', 'visibility', 'none');
+      }
+      if (map.getLayer('reach-stations-circle')) {
+        map.setLayoutProperty('reach-stations-circle', 'visibility', 'none');
+      }
+      if (map.getLayer('reach-focus-ring')) {
+        map.setLayoutProperty('reach-focus-ring', 'visibility', 'none');
+      }
+      if (map.getLayer('reach-focus-label')) {
+        map.setLayoutProperty('reach-focus-label', 'visibility', 'none');
+      }
+      if (map.getLayer('reach-origin-circle')) {
+        map.setLayoutProperty('reach-origin-circle', 'visibility', 'none');
+      }
+    }
+
+    syncReachSliderUI();
+    const matchedSection = document.getElementById('reach-matched-section');
+    if (matchedSection) matchedSection.style.display = 'none';
+
+    if (!isRouteHighlighted()) {
+      resetAllMapStyles();
+    }
+    if (STATE.selectedStationId) {
+      updateStationSheetReachInfo(STATE.selectedStationId);
+    } else {
+      updateStationSheetReachInfo(null);
+    }
+  }
+
+  function computeAndRenderReachability(options = {}) {
+    if (!REACH_STATE.originId || !window.JR_ROUTE_ENGINE || typeof window.JR_ROUTE_ENGINE.computeStationReachability !== 'function') {
+      return;
+    }
+    if (!ROUTE_ENGINE_GRAPH) {
+      ROUTE_ENGINE_GRAPH = window.JR_ROUTE_ENGINE.buildGraph(STATIONS, LINES);
+    }
+    const cacheKey = `${REACH_STATE.originId}__${REACH_STATE.useShinkansen ? 1 : 0}`;
+    let result = REACH_STATE.cache.get(cacheKey);
+    if (!result) {
+      result = window.JR_ROUTE_ENGINE.computeStationReachability(ROUTE_ENGINE_GRAPH, REACH_STATE.originId, {
+        useShinkansen: REACH_STATE.useShinkansen,
+        stations: STATIONS,
+        fareEngine: window.JR_FARE_ENGINE,
+        fareRulesData: window.JR_FARE_RULES_DATA
+      });
+      REACH_STATE.cache.set(cacheKey, result);
+    }
+    REACH_STATE.currentResult = result;
+    prepareReachSliderBounds();
+
+    const metaEl = document.getElementById('reach-calc-meta');
+    if (metaEl) {
+      metaEl.textContent = `到達 ${result.reachableCount.toLocaleString()}駅 (${result.elapsedMs}ms)`;
+      metaEl.style.display = 'inline';
+    }
+
+    if (REACH_STATE.isOpen) {
+      renderReachabilityOnMap();
+      renderReachLegendAndFilters();
+      updateReachMatchedOverlayAndList();
+    }
+    if (STATE.selectedStationId) {
+      updateStationSheetReachInfo(STATE.selectedStationId);
+    }
+
+    if (options.pan && map && STATIONS[REACH_STATE.originId]) {
+      const originSt = STATIONS[REACH_STATE.originId];
+      map.easeTo({
+        center: [originSt.lng, originSt.lat],
+        duration: 500
+      });
+    }
+  }
+
+  function setReachOriginStation(stOrId, options = {}) {
+    const st = typeof stOrId === 'string' ? STATIONS[stOrId] : stOrId;
+    if (!st) return;
+    REACH_STATE.originId = st.id;
+    const originInput = document.getElementById('reach-origin-input');
+    if (originInput) {
+      setStationInputValue(originInput, st);
+    }
+    computeAndRenderReachability({ pan: options.pan !== false });
+  }
+
+  function syncReachFilterActiveStates() {
+    const isFare = (REACH_STATE.mode === 'fare');
+    const bins = isFare ? REACH_FARE_BINS : REACH_DISTANCE_BINS;
+
+    const chipsContainer = document.getElementById('reach-filter-chips');
+    if (chipsContainer) {
+      const chips = chipsContainer.querySelectorAll('.reach-filter-chip');
+      chips.forEach(chip => {
+        const type = chip.getAttribute('data-filter-type');
+        if (type === 'all') {
+          chip.classList.toggle('active', REACH_STATE.filterType === 'all');
+        } else {
+          const limit = Number(chip.getAttribute('data-limit'));
+          const active = (REACH_STATE.filterType === 'max' && REACH_STATE.filterMaxValue === limit);
+          chip.classList.toggle('active', active);
+        }
+      });
+    }
+
+    const legendContainer = document.getElementById('reach-legend-list');
+    if (legendContainer) {
+      const items = legendContainer.querySelectorAll('.reach-legend-item');
+      items.forEach(item => {
+        const idx = Number(item.getAttribute('data-bin-idx'));
+        const bin = bins[idx];
+        if (!bin) return;
+        const isSelected = (REACH_STATE.filterType === 'bin' && REACH_STATE.filterBinIdx === idx);
+        const isDimmed = (REACH_STATE.filterType === 'bin' && REACH_STATE.filterBinIdx !== idx) ||
+                         (REACH_STATE.filterType === 'max' && typeof REACH_STATE.filterMaxValue === 'number' && bin.min >= REACH_STATE.filterMaxValue) ||
+                         (REACH_STATE.filterType === 'exact' && typeof REACH_STATE.filterExactFare === 'number' && !(REACH_STATE.filterExactFare > bin.min && REACH_STATE.filterExactFare <= bin.max) && !(idx === 0 && REACH_STATE.filterExactFare <= bin.max));
+        item.classList.toggle('active', isSelected);
+        item.classList.toggle('dimmed', isDimmed);
+      });
+    }
+
+    const fareNote = document.getElementById('reach-fare-note');
+    if (fareNote) {
+      fareNote.style.display = isFare ? 'block' : 'none';
+    }
+    syncReachSliderUI();
+  }
+
+  function renderReachLegendAndFilters(forceRebuild = false) {
+    const isFare = (REACH_STATE.mode === 'fare');
+    const modeKey = isFare ? 'fare' : 'distance';
+    const bins = isFare ? REACH_FARE_BINS : REACH_DISTANCE_BINS;
+
+    const chipsContainer = document.getElementById('reach-filter-chips');
+    const legendContainer = document.getElementById('reach-legend-list');
+    const alreadyBuilt = !forceRebuild &&
+      chipsContainer && chipsContainer.dataset.renderedMode === modeKey && chipsContainer.children.length > 0 &&
+      legendContainer && legendContainer.dataset.renderedMode === modeKey && legendContainer.children.length > 0;
+
+    if (alreadyBuilt) {
+      syncReachFilterActiveStates();
+      return;
+    }
+
+    if (chipsContainer) {
+      chipsContainer.innerHTML = '';
+      chipsContainer.dataset.renderedMode = modeKey;
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = 'reach-filter-chip';
+      allBtn.setAttribute('data-filter-type', 'all');
+      allBtn.textContent = 'すべて';
+      allBtn.addEventListener('click', () => {
+        cancelReachSliderPending();
+        REACH_STATE.filterType = 'all';
+        REACH_STATE.filterMaxValue = null;
+        REACH_STATE.filterBinIdx = -1;
+        REACH_STATE.filterExactFare = null;
+        REACH_STATE.filterSliderIdx = -1;
+        syncReachFilterActiveStates();
+        updateReachFiltersImmediate();
+        updateReachMatchedOverlayAndList();
+      });
+      chipsContainer.appendChild(allBtn);
+
+      bins.forEach(bin => {
+        if (!bin.chipLabel || bin.limit === null) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'reach-filter-chip';
+        btn.setAttribute('data-filter-type', 'max');
+        btn.setAttribute('data-limit', String(bin.limit));
+        btn.textContent = bin.chipLabel;
+        btn.addEventListener('click', () => {
+          cancelReachSliderPending();
+          const isActive = (REACH_STATE.filterType === 'max' && REACH_STATE.filterMaxValue === bin.limit);
+          if (isActive) {
+            REACH_STATE.filterType = 'all';
+            REACH_STATE.filterMaxValue = null;
+          } else {
+            REACH_STATE.filterType = 'max';
+            REACH_STATE.filterMaxValue = bin.limit;
+          }
+          REACH_STATE.filterBinIdx = -1;
+          REACH_STATE.filterExactFare = null;
+          REACH_STATE.filterSliderIdx = -1;
+          syncReachFilterActiveStates();
+          updateReachFiltersImmediate();
+          updateReachMatchedOverlayAndList();
+        });
+        chipsContainer.appendChild(btn);
+      });
+    }
+
+    if (legendContainer) {
+      legendContainer.innerHTML = '';
+      legendContainer.dataset.renderedMode = modeKey;
+      bins.forEach((bin, idx) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'reach-legend-item';
+        item.setAttribute('data-bin-idx', String(idx));
+        item.innerHTML = `<span class="reach-legend-dot" style="background:linear-gradient(90deg, ${bin.colorStart}, ${bin.colorEnd});"></span><span class="reach-legend-label">${bin.label}</span>`;
+        item.addEventListener('click', () => {
+          cancelReachSliderPending();
+          const isSelected = (REACH_STATE.filterType === 'bin' && REACH_STATE.filterBinIdx === idx);
+          if (isSelected) {
+            REACH_STATE.filterType = 'all';
+            REACH_STATE.filterBinIdx = -1;
+          } else {
+            REACH_STATE.filterType = 'bin';
+            REACH_STATE.filterBinIdx = idx;
+          }
+          REACH_STATE.filterMaxValue = null;
+          REACH_STATE.filterExactFare = null;
+          REACH_STATE.filterSliderIdx = -1;
+          syncReachFilterActiveStates();
+          updateReachFiltersImmediate();
+          updateReachMatchedOverlayAndList();
+        });
+        legendContainer.appendChild(item);
+      });
+    }
+
+    syncReachFilterActiveStates();
+  }
+
+  function setReachMode(mode) {
+    cancelReachSliderPending();
+    const nextMode = (mode === 'fare') ? 'fare' : 'distance';
+    if (REACH_STATE.mode !== nextMode) {
+      REACH_STATE.mode = nextMode;
+      REACH_STATE.filterType = 'all';
+      REACH_STATE.filterMaxValue = null;
+      REACH_STATE.filterBinIdx = -1;
+      REACH_STATE.filterExactFare = null;
+      REACH_STATE.filterSliderIdx = -1;
+    }
+    document.querySelectorAll('.reach-mode-btn').forEach(btn => {
+      const active = (btn.getAttribute('data-mode') === nextMode);
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    renderReachLegendAndFilters(true);
+    updateReachLayerPaint();
+    updateReachMatchedOverlayAndList();
+  }
+
+  function setReachMapPickMode(enabled) {
+    REACH_STATE.mapPickMode = !!enabled;
+    if (REACH_STATE.mapPickMode && ROUTE_STATE.mapPickMode) {
+      setMapPickMode(false);
+    }
+    const chk = document.getElementById('chk-reach-map-pick');
+    if (chk) chk.checked = REACH_STATE.mapPickMode;
+    const mapEl = document.getElementById('map');
+    if (mapEl) {
+      if (REACH_STATE.mapPickMode) mapEl.classList.add('is-map-pick-mode');
+      else if (!ROUTE_STATE.mapPickMode) mapEl.classList.remove('is-map-pick-mode');
+    }
+    const banner = document.getElementById('map-pick-banner');
+    if (banner) {
+      const txtEl = banner.querySelector('.map-pick-banner-text');
+      if (REACH_STATE.mapPickMode) {
+        if (txtEl) txtEl.textContent = '地図の駅をクリックして基準駅を変更中';
+        banner.style.display = 'flex';
+      } else if (!ROUTE_STATE.mapPickMode) {
+        banner.style.display = 'none';
+      }
+    }
+  }
+
+  function toggleReachPanel(forceOpen) {
+    const panel = document.getElementById('reach-panel');
+    const toggleBtn = document.getElementById('btn-toggle-reach');
+    if (!panel) return;
+
+    if (forceOpen === undefined) {
+      REACH_STATE.isOpen = !REACH_STATE.isOpen;
+    } else {
+      REACH_STATE.isOpen = !!forceOpen;
+    }
+
+    if (REACH_STATE.isOpen) {
+      if (ROUTE_STATE.isOpen) {
+        toggleRoutePanel(false);
+      }
+      if (isRouteHighlighted()) {
+        ROUTE_STATE.cheapestPlanResult = null;
+        ROUTE_STATE.lastResult = null;
+        clearRouteMapLayers();
+      }
+      if (STATE.selectedLineId) {
+        selectLine(null);
+      }
+      closeStationSheet({ skipRouteResume: true });
+      panel.classList.remove('is-suspended');
+      panel.style.display = 'flex';
+      panel.style.transform = '';
+      panel.style.transition = '';
+      if (toggleBtn) toggleBtn.classList.add('active');
+
+      renderReachLegendAndFilters();
+      if (REACH_STATE.originId) {
+        computeAndRenderReachability({ pan: false });
+      } else if (window.innerWidth > 768) {
+        setTimeout(() => {
+          const inp = document.getElementById('reach-origin-input');
+          if (inp) inp.focus();
+        }, 50);
+      }
+    } else {
+      setReachMapPickMode(false);
+      panel.style.display = 'none';
+      panel.classList.remove('is-suspended');
+      panel.style.transform = '';
+      panel.style.transition = '';
+      if (toggleBtn) toggleBtn.classList.remove('active');
+      clearReachabilityMap({ resetOrigin: false });
+    }
+  }
+
+  function initReachabilityUI() {
+    const toggleBtn = document.getElementById('btn-toggle-reach');
+    const closeBtn = document.getElementById('btn-close-reach');
+    const clearBtn = document.getElementById('btn-clear-reach');
+    const originInput = document.getElementById('reach-origin-input');
+    const originSuggest = document.getElementById('reach-origin-suggest');
+    const originClearBtn = document.getElementById('btn-reach-origin-clear');
+    const shinkansenChk = document.getElementById('chk-reach-shinkansen');
+    const mapPickChk = document.getElementById('chk-reach-map-pick');
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        toggleReachPanel();
+      });
+    }
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        toggleReachPanel(false);
+      });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        setReachMapPickMode(false);
+        clearReachabilityMap({ resetOrigin: true });
+        syncReachFilterActiveStates();
+      });
+    }
+
+    const matchedListEl = document.getElementById('reach-matched-list');
+    if (matchedListEl) {
+      matchedListEl.addEventListener('click', (e) => {
+        const itemBtn = e.target && e.target.closest ? e.target.closest('.reach-matched-item') : null;
+        if (!itemBtn) return;
+        const stId = itemBtn.getAttribute('data-st-id');
+        if (!stId) return;
+        const st = STATIONS[stId];
+        if (map && st) {
+          map.flyTo({
+            center: [st.lng, st.lat],
+            zoom: Math.max(map.getZoom(), 11.0),
+            duration: 500
+          });
+        }
+        selectStation(stId, false);
+      });
+    }
+
+    if (originInput) {
+      attachStationGhostOverlay(originInput);
+      originInput.addEventListener('input', () => {
+        if (originClearBtn) {
+          originClearBtn.style.display = originInput.value.trim() ? 'flex' : 'none';
+        }
+      });
+    }
+    if (originClearBtn && originInput) {
+      originClearBtn.addEventListener('click', () => {
+        clearStationInputValue(originInput);
+        originClearBtn.style.display = 'none';
+        clearReachabilityMap({ resetOrigin: true });
+        originInput.focus();
+      });
+    }
+    if (originInput && originSuggest) {
+      setupStationSuggest(originInput, originSuggest, (st) => {
+        setReachOriginStation(st, { pan: true });
+        if (originClearBtn) originClearBtn.style.display = 'flex';
+      }, null, { skipRouteMark: true });
+    }
+
+    document.querySelectorAll('.reach-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setReachMode(btn.getAttribute('data-mode'));
+      });
+    });
+
+    if (shinkansenChk) {
+      shinkansenChk.addEventListener('change', (e) => {
+        REACH_STATE.useShinkansen = !!e.target.checked;
+        if (REACH_STATE.originId) {
+          computeAndRenderReachability({ pan: false });
+        }
+      });
+    }
+
+    if (mapPickChk) {
+      mapPickChk.addEventListener('change', (e) => {
+        setReachMapPickMode(e.target.checked);
+      });
+    }
+
+    const rangeSlider = document.getElementById('reach-range-slider');
+    const sliderPrevBtn = document.getElementById('btn-reach-slider-prev');
+    const sliderNextBtn = document.getElementById('btn-reach-slider-next');
+
+    const updateReachStateFromSliderRaw = (rawVal) => {
+      if (!REACH_STATE.currentResult) return false;
+      if (REACH_STATE.mode === 'fare') {
+        const steps = REACH_STATE.fareSteps || [];
+        if (steps.length === 0) return false;
+        const idx = Math.max(0, Math.min(steps.length - 1, Math.round(rawVal)));
+        REACH_STATE.filterType = 'exact';
+        REACH_STATE.filterSliderIdx = idx;
+        REACH_STATE.filterExactFare = steps[idx];
+        REACH_STATE.filterMaxValue = null;
+        REACH_STATE.filterBinIdx = -1;
+      } else {
+        const maxKm = REACH_STATE.maxReachKm || 1000;
+        const kmVal = Math.max(1, Math.min(maxKm, Math.round(rawVal)));
+        REACH_STATE.filterType = 'max';
+        REACH_STATE.filterMaxValue = kmVal;
+        REACH_STATE.filterExactFare = null;
+        REACH_STATE.filterSliderIdx = -1;
+        REACH_STATE.filterBinIdx = -1;
+      }
+      return true;
+    };
+
+    const flushSliderHeavySync = () => {
+      if (reachSliderDebounceTimer) {
+        clearTimeout(reachSliderDebounceTimer);
+        reachSliderDebounceTimer = null;
+      }
+      syncReachFilterActiveStates();
+      updateReachMatchedOverlayAndList();
+    };
+
+    const applySliderImmediate = (rawVal) => {
+      cancelReachSliderPending();
+      if (!updateReachStateFromSliderRaw(rawVal)) return;
+      syncReachFilterActiveStates();
+      updateReachFiltersImmediate();
+      updateReachMatchedOverlayAndList();
+    };
+
+    if (rangeSlider) {
+      rangeSlider.addEventListener('input', (e) => {
+        if (!updateReachStateFromSliderRaw(Number(e.target.value))) return;
+        syncReachSliderTextAndButtonsOnly();
+        if (!reachStationRafId) {
+          reachStationRafId = requestAnimationFrame(() => {
+            reachStationRafId = 0;
+            updateReachStationFilter();
+          });
+        }
+        if (reachLineDebounceTimer) clearTimeout(reachLineDebounceTimer);
+        reachLineDebounceTimer = setTimeout(() => {
+          reachLineDebounceTimer = null;
+          updateReachLineFilter();
+        }, 60);
+        if (reachSliderDebounceTimer) clearTimeout(reachSliderDebounceTimer);
+        reachSliderDebounceTimer = setTimeout(flushSliderHeavySync, 100);
+      });
+
+      rangeSlider.addEventListener('change', (e) => {
+        if (!updateReachStateFromSliderRaw(Number(e.target.value))) return;
+        cancelReachSliderPending();
+        syncReachSliderTextAndButtonsOnly();
+        updateReachFiltersImmediate();
+        flushSliderHeavySync();
+      });
+    }
+    if (sliderPrevBtn) {
+      sliderPrevBtn.addEventListener('click', () => {
+        if (!REACH_STATE.currentResult) return;
+        if (REACH_STATE.mode === 'fare') {
+          const steps = REACH_STATE.fareSteps || [];
+          if (steps.length === 0) return;
+          const curIdx = (REACH_STATE.filterType === 'exact' && REACH_STATE.filterSliderIdx >= 0)
+            ? REACH_STATE.filterSliderIdx - 1
+            : steps.length - 1;
+          applySliderImmediate(Math.max(0, curIdx));
+        } else {
+          const maxKm = REACH_STATE.maxReachKm || 1000;
+          const curKm = (REACH_STATE.filterType === 'max' && typeof REACH_STATE.filterMaxValue === 'number')
+            ? REACH_STATE.filterMaxValue - 1
+            : Math.max(1, maxKm - 1);
+          applySliderImmediate(Math.max(1, curKm));
+        }
+      });
+    }
+    if (sliderNextBtn) {
+      sliderNextBtn.addEventListener('click', () => {
+        if (!REACH_STATE.currentResult) return;
+        if (REACH_STATE.mode === 'fare') {
+          const steps = REACH_STATE.fareSteps || [];
+          if (steps.length === 0) return;
+          const curIdx = (REACH_STATE.filterType === 'exact' && REACH_STATE.filterSliderIdx >= 0)
+            ? REACH_STATE.filterSliderIdx + 1
+            : 0;
+          applySliderImmediate(Math.min(steps.length - 1, curIdx));
+        } else {
+          const maxKm = REACH_STATE.maxReachKm || 1000;
+          const curKm = (REACH_STATE.filterType === 'max' && typeof REACH_STATE.filterMaxValue === 'number')
+            ? REACH_STATE.filterMaxValue + 1
+            : 10;
+          applySliderImmediate(Math.min(maxKm, curKm));
+        }
+      });
+    }
+
+    // スマホ下部シートのスワイプ閉鎖対応
+    const panel = document.getElementById('reach-panel');
+    const handle = document.getElementById('reach-sheet-handle');
+    const header = panel ? panel.querySelector('.reach-panel-header') : null;
+    if (panel) {
+      let dragging = false;
+      let startY = 0;
+      let deltaY = 0;
+      const onStart = (e) => {
+        if (window.innerWidth > 768) return;
+        if (e.target.closest('button') || e.target.closest('input')) return;
+        if (e.touches.length !== 1) return;
+        dragging = true;
+        startY = e.touches[0].clientY;
+        deltaY = 0;
+        panel.style.transition = 'none';
+      };
+      const onMove = (e) => {
+        if (!dragging) return;
+        deltaY = Math.max(0, e.touches[0].clientY - startY);
+        if (deltaY > 5 && e.cancelable) e.preventDefault();
+        panel.style.transform = `translateY(${deltaY}px)`;
+      };
+      const onEnd = () => {
+        if (!dragging) return;
+        dragging = false;
+        panel.style.transition = 'transform 0.2s ease-out';
+        if (deltaY > 80) {
+          panel.style.transform = 'translateY(100%)';
+          setTimeout(() => toggleReachPanel(false), 200);
+        } else {
+          panel.style.transform = '';
+        }
+      };
+      [handle, header].forEach(el => {
+        if (!el) return;
+        el.addEventListener('touchstart', onStart, { passive: true });
+        el.addEventListener('touchmove', onMove, { passive: false });
+        el.addEventListener('touchend', onEnd);
+      });
+    }
+
+    renderReachLegendAndFilters();
   }
 
   // =======================================================
@@ -7519,7 +9250,8 @@
     const exitMapPickBtn = document.getElementById('btn-exit-map-pick');
     if (exitMapPickBtn) {
       exitMapPickBtn.addEventListener('click', () => {
-        setMapPickMode(false);
+        if (REACH_STATE.mapPickMode) setReachMapPickMode(false);
+        if (ROUTE_STATE.mapPickMode) setMapPickMode(false);
       });
     }
     const staleBanner = document.getElementById('route-stale-banner');
@@ -7851,6 +9583,10 @@
         if (!STATE.selectedStationId) return;
         const st = STATIONS[STATE.selectedStationId];
         if (!st) return;
+        if (isReachMapActive() && REACH_STATE.originId && deptInput && !deptInput.value.trim() && !deptInput.getAttribute('data-id')) {
+          const originSt = STATIONS[REACH_STATE.originId];
+          if (originSt) setStationInputValue(deptInput, originSt);
+        }
         addViaStationRow(st);
         markInputChanged();
         prepareRoutePanelForStationAction();
@@ -7863,9 +9599,25 @@
         if (!STATE.selectedStationId) return;
         const st = STATIONS[STATE.selectedStationId];
         if (!st) return;
+        if (isReachMapActive() && REACH_STATE.originId && deptInput && !deptInput.value.trim() && !deptInput.getAttribute('data-id')) {
+          const originSt = STATIONS[REACH_STATE.originId];
+          if (originSt) setStationInputValue(deptInput, originSt);
+        }
         setStationInputValue(destInput, st);
         markInputChanged();
         prepareRoutePanelForStationAction();
+      });
+    }
+
+    const openReachFromSheetBtn = document.getElementById('btn-open-reach-from-sheet');
+    if (openReachFromSheetBtn) {
+      openReachFromSheetBtn.addEventListener('click', () => {
+        if (!STATE.selectedStationId) return;
+        const st = STATIONS[STATE.selectedStationId];
+        if (!st) return;
+        closeStationSheet({ skipRouteResume: true });
+        toggleReachPanel(true);
+        setReachOriginStation(st, { pan: false });
       });
     }
   }
@@ -10191,16 +11943,25 @@
 
   function setMapPickMode(enabled) {
     ROUTE_STATE.mapPickMode = !!enabled;
+    if (ROUTE_STATE.mapPickMode && REACH_STATE.mapPickMode) {
+      setReachMapPickMode(false);
+    }
     const chk = document.getElementById('chk-map-pick-mode');
     if (chk) chk.checked = ROUTE_STATE.mapPickMode;
     const mapEl = document.getElementById('map');
     if (mapEl) {
       if (ROUTE_STATE.mapPickMode) mapEl.classList.add('is-map-pick-mode');
-      else mapEl.classList.remove('is-map-pick-mode');
+      else if (!REACH_STATE.mapPickMode) mapEl.classList.remove('is-map-pick-mode');
     }
     const banner = document.getElementById('map-pick-banner');
     if (banner) {
-      banner.style.display = ROUTE_STATE.mapPickMode ? 'flex' : 'none';
+      const txtEl = banner.querySelector('.map-pick-banner-text');
+      if (ROUTE_STATE.mapPickMode) {
+        if (txtEl) txtEl.textContent = '地図の駅をクリックして経路に追加中';
+        banner.style.display = 'flex';
+      } else if (!REACH_STATE.mapPickMode) {
+        banner.style.display = 'none';
+      }
     }
   }
 
@@ -10216,6 +11977,9 @@
     }
 
     if (ROUTE_STATE.isOpen) {
+      if (REACH_STATE.isOpen || isReachMapActive()) {
+        toggleReachPanel(false);
+      }
       closeStationSheet({ skipRouteResume: true });
       panel.classList.remove('is-suspended');
       delete panel.dataset.suspendedSnap;
@@ -10352,7 +12116,7 @@
 
       selectedIndex = 0; // 先頭候補をデフォルトで選択状態に
       dropdownEl.style.display = 'block';
-      markInputChanged();
+      if (!options.skipRouteMark) markInputChanged();
     });
 
     inputEl.addEventListener('blur', () => {
@@ -10853,6 +12617,9 @@
   }
 
   function executeRouteSearch() {
+    if (REACH_STATE.isOpen || isReachMapActive()) {
+      toggleReachPanel(false);
+    }
     clearRouteResultStale();
     const errorMsg = document.getElementById('route-error-msg');
     const resultContainer = document.getElementById('route-result-container');
@@ -12789,13 +14556,20 @@
 
   function resetAllMapStyles() {
     if (!map) return;
+    if (isReachMapActive()) {
+      applyReachBackgroundStyle();
+      return;
+    }
     if (map.getLayer('conventional-lines')) {
+      map.setLayoutProperty('conventional-lines', 'visibility', 'visible');
       map.setPaintProperty('conventional-lines', 'line-opacity', 0.95);
     }
     if (map.getLayer('shinkansen-lines-casing')) {
+      map.setLayoutProperty('shinkansen-lines-casing', 'visibility', 'visible');
       map.setPaintProperty('shinkansen-lines-casing', 'line-opacity', 1.0);
     }
     if (map.getLayer('shinkansen-lines-dash')) {
+      map.setLayoutProperty('shinkansen-lines-dash', 'visibility', 'visible');
       map.setPaintProperty('shinkansen-lines-dash', 'line-opacity', 1.0);
     }
     if (map.getLayer('line-labels')) {

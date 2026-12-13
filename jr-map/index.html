@@ -46,15 +46,27 @@
         <div id="search-results" class="search-dropdown" style="display: none;"></div>
       </div>
 
-      <!-- ルート検索切り替えボタン -->
-      <button type="button" id="btn-toggle-route" class="btn-route-toggle" title="マルス経路探索">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="6" cy="19" r="3"/>
-          <path d="M9 19h8.5a4.5 4.5 0 0 0 0-9H7a3 3 0 0 1 0-6h11"/>
-          <circle cx="18" cy="5" r="3"/>
-        </svg>
-        <span>経路探索</span>
-      </button>
+      <!-- モード切替ボタン群 -->
+      <div class="header-actions">
+        <button type="button" id="btn-toggle-reach" class="btn-reach-toggle" title="距離・運賃マップ">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="4"/>
+            <circle cx="12" cy="12" r="1" fill="currentColor"/>
+          </svg>
+          <span>距離・運賃</span>
+        </button>
+
+        <!-- ルート検索切り替えボタン -->
+        <button type="button" id="btn-toggle-route" class="btn-route-toggle" title="マルス経路探索">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="6" cy="19" r="3"/>
+            <path d="M9 19h8.5a4.5 4.5 0 0 0 0-9H7a3 3 0 0 1 0-6h11"/>
+            <circle cx="18" cy="5" r="3"/>
+          </svg>
+          <span>経路探索</span>
+        </button>
+      </div>
     </header>
 
     <!-- 右側マップ操作コントロール -->
@@ -163,6 +175,14 @@
       </div>
 
       <div class="sheet-body">
+        <div id="sheet-reach-info" class="sheet-reach-info" style="display: none;">
+          <div class="sheet-reach-origin" id="sheet-reach-origin"></div>
+          <div class="sheet-reach-metrics">
+            <span class="sheet-reach-km" id="sheet-reach-km"></span>
+            <span class="sheet-reach-fare" id="sheet-reach-fare"></span>
+          </div>
+        </div>
+
         <div class="section-title sheet-lines-section-title">乗り入れ路線</div>
         <div class="station-lines" id="sheet-lines">
           <!-- 路線バッジを動的配置 -->
@@ -181,6 +201,7 @@
           <button type="button" class="btn-secondary btn-route-action" id="btn-set-dept">発駅設定</button>
           <button type="button" class="btn-secondary btn-route-action" id="btn-add-via">経由追加</button>
           <button type="button" class="btn-secondary btn-route-action" id="btn-set-dest">着駅設定</button>
+          <button type="button" class="btn-secondary btn-reach-action" id="btn-open-reach-from-sheet">距離・運賃マップ</button>
         </div>
       </div>
     </div>
@@ -586,6 +607,99 @@
 
         <!-- エラー・案内メッセージ -->
         <div id="route-error-msg" class="route-error-msg" style="display: none;"></div>
+      </div>
+    </div>
+
+    <!-- 距離・運賃マップパネル -->
+    <div id="reach-panel" class="reach-panel" style="display: none;">
+      <div class="reach-sheet-handle" id="reach-sheet-handle"></div>
+
+      <div class="reach-panel-header">
+        <div class="reach-panel-title">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="4"/>
+            <circle cx="12" cy="12" r="1" fill="currentColor"/>
+          </svg>
+          <span>距離・運賃マップ</span>
+        </div>
+        <button type="button" class="btn-panel-close" id="btn-close-reach" aria-label="閉">✕</button>
+      </div>
+
+      <div class="reach-panel-body">
+        <!-- 基準駅入力 -->
+        <div class="reach-origin-section">
+          <div class="reach-input-row">
+            <span class="reach-origin-badge">基</span>
+            <div class="route-field-wrapper">
+              <input type="text" id="reach-origin-input" class="route-station-input" placeholder="基準駅 (例: 東京, 三鷹)" autocomplete="off">
+              <button type="button" class="btn-input-clear" id="btn-reach-origin-clear" aria-label="消去" tabindex="-1" style="display: none;">✕</button>
+              <div class="route-suggest-dropdown" id="reach-origin-suggest" style="display: none;"></div>
+            </div>
+          </div>
+          <label class="route-checkbox-label reach-pick-toggle">
+            <input type="checkbox" id="chk-reach-map-pick">
+            <span>地図クリックで基準駅を変更</span>
+          </label>
+        </div>
+
+        <!-- 表示モード切替（距離 / 運賃） -->
+        <div class="reach-mode-group" role="tablist" aria-label="表示モード">
+          <button type="button" class="reach-mode-btn active" data-mode="distance" id="btn-reach-mode-dist" role="tab" aria-selected="true">距離（km）</button>
+          <button type="button" class="reach-mode-btn" data-mode="fare" id="btn-reach-mode-fare" role="tab" aria-selected="false">運賃（円）</button>
+        </div>
+
+        <!-- オプション -->
+        <div class="reach-options-row">
+          <label class="route-checkbox-label">
+            <input type="checkbox" id="chk-reach-shinkansen">
+            <span>新幹線を含める</span>
+          </label>
+          <span class="reach-calc-meta" id="reach-calc-meta" style="display: none;"></span>
+        </div>
+
+        <!-- 範囲フィルタ・到達スライダー -->
+        <div class="reach-filter-section">
+          <div class="reach-filter-header">
+            <span class="reach-section-label">表示範囲・スライダー</span>
+            <span id="reach-slider-value" class="reach-slider-value">すべて</span>
+          </div>
+          <div id="reach-filter-chips" class="reach-filter-chips"></div>
+          <div id="reach-slider-box" class="reach-slider-box" style="display: none;">
+            <button type="button" id="btn-reach-slider-prev" class="reach-slider-step-btn" title="手前へ" aria-label="手前へ">◀</button>
+            <input type="range" id="reach-range-slider" class="reach-range-slider" min="0" max="100" value="100" aria-label="距離・運賃スライダー">
+            <button type="button" id="btn-reach-slider-next" class="reach-slider-step-btn" title="奥へ" aria-label="奥へ">▶</button>
+          </div>
+        </div>
+
+        <!-- スライダー連動：該当駅リスト -->
+        <div id="reach-matched-section" class="reach-matched-section" style="display: none;">
+          <div class="reach-matched-header">
+            <span id="reach-matched-title" class="reach-section-label">各路線の最遠到達駅</span>
+            <span id="reach-matched-count" class="reach-matched-count">0駅</span>
+          </div>
+          <div id="reach-matched-list" class="reach-matched-list"></div>
+        </div>
+
+        <!-- カラー凡例 -->
+        <div class="reach-legend-section">
+          <div class="reach-legend-header">
+            <span class="reach-section-label">カラー凡例</span>
+            <span class="reach-legend-hint">クリックで帯域強調</span>
+          </div>
+          <div id="reach-legend-list" class="reach-legend-list"></div>
+          <div class="reach-legend-unreach">
+            <span class="reach-legend-dot" style="background: #cbd5e1;"></span>
+            <span class="reach-legend-label">到達不能駅</span>
+          </div>
+        </div>
+
+        <div id="reach-fare-note" class="reach-fare-note" style="display: none;">※概算運賃（大人片道・特例除く）</div>
+
+        <!-- フッターアクション -->
+        <div class="reach-panel-actions">
+          <button type="button" id="btn-clear-reach" class="btn-clear-route">表示クリア</button>
+        </div>
       </div>
     </div>
 

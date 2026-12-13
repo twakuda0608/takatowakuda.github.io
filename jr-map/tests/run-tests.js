@@ -1027,6 +1027,83 @@ function validateAgainstOfficialSources() {
   return errors;
 }
 
+function validateReachabilityEngine() {
+  const errors = [];
+  if (!RouteEngine || typeof RouteEngine.computeStationReachability !== 'function') {
+    errors.push('RouteEngine.computeStationReachability がエクスポートされていません');
+    return errors;
+  }
+  const graph = RouteEngine.buildGraph(LINES, STATIONS);
+
+  const tokyoSt = resolveStationId('東京');
+  const kandaSt = resolveStationId('神田', tokyoSt);
+  const yurakuchoSt = resolveStationId('有楽町', tokyoSt);
+  const shinAomoriSt = resolveStationId('新青森');
+  const mitakaSt = resolveStationId('三鷹');
+  const kichijojiSt = resolveStationId('吉祥寺', mitakaSt);
+  const musashisakaiSt = resolveStationId('武蔵境', mitakaSt);
+
+  const resTokyoOff = RouteEngine.computeStationReachability(graph, tokyoSt.id, { useShinkansen: false });
+  const resTokyoOn = RouteEngine.computeStationReachability(graph, tokyoSt.id, { useShinkansen: true });
+
+  // 1. 基準駅は 0km / 0円
+  const selfInfo = resTokyoOff.stations.get(tokyoSt.id);
+  if (!selfInfo || selfInfo.km !== 0 || selfInfo.fare !== 0) {
+    errors.push(`Reachability(${tokyoSt.id}): 基準駅は 0km/0円 のはずが ${JSON.stringify(selfInfo)}`);
+  }
+
+  // 2. 隣接駅の距離が公式営業キロと一致
+  const expectedAdj = [
+    [resTokyoOff, kandaSt, 1.3, '東京->神田'],
+    [resTokyoOff, yurakuchoSt, 0.8, '東京->有楽町']
+  ];
+  const resMitakaOff = RouteEngine.computeStationReachability(graph, mitakaSt.id, { useShinkansen: false });
+  const mitakaSelf = resMitakaOff.stations.get(mitakaSt.id);
+  if (!mitakaSelf || mitakaSelf.km !== 0 || mitakaSelf.fare !== 0) {
+    errors.push(`Reachability(${mitakaSt.id}): 基準駅は 0km/0円 のはずが ${JSON.stringify(mitakaSelf)}`);
+  }
+  expectedAdj.push([resMitakaOff, kichijojiSt, 1.6, '三鷹->吉祥寺']);
+  expectedAdj.push([resMitakaOff, musashisakaiSt, 1.6, '三鷹->武蔵境']);
+
+  for (const [res, targetSt, expectedKm, label] of expectedAdj) {
+    const info = res.stations.get(targetSt.id);
+    if (!info || info.km !== expectedKm) {
+      errors.push(`Reachability(${label}): expected km=${expectedKm}, got=${info ? info.km : 'missing'}`);
+    }
+    if (!info || typeof info.fare !== 'number' || info.fare <= 0) {
+      errors.push(`Reachability(${label}): expected positive fare, got=${info ? info.fare : 'missing'}`);
+    }
+  }
+
+  // 3. 新幹線OFF/ONで到達距離・到達駅数が変わること
+  const aomoriOff = resTokyoOff.stations.get(shinAomoriSt.id);
+  const aomoriOn = resTokyoOn.stations.get(shinAomoriSt.id);
+  if (!aomoriOff || !aomoriOn || !(aomoriOn.km < aomoriOff.km)) {
+    errors.push(`Reachability(東京->新青森): 新幹線ONで営業キロが短縮されるはず (OFF=${aomoriOff ? aomoriOff.km : 'none'}, ON=${aomoriOn ? aomoriOn.km : 'none'})`);
+  }
+  if (!(resTokyoOn.reachableCount > resTokyoOff.reachableCount)) {
+    errors.push(`Reachability(東京): 新幹線ONの方が到達駅数が多いはず (OFF=${resTokyoOff.reachableCount}, ON=${resTokyoOn.reachableCount})`);
+  }
+
+  // 4. 全到達駅で会社別キロ・幹地別キロの整合性が保たれること
+  for (const [stId, info] of resTokyoOn.stations.entries()) {
+    const compSum = Math.round(Object.values(info.companyKms).reduce((s, v) => s + v, 0) * 10) / 10;
+    const splitSum = Math.round((info.trunkKm + info.localKm) * 10) / 10;
+    if (Math.abs(compSum - info.km) > 0.11 || Math.abs(splitSum - info.km) > 0.11) {
+      errors.push(`Reachability(${stId}): キロ整合性エラー km=${info.km}, compSum=${compSum}, splitSum=${splitSum}`);
+      break;
+    }
+  }
+
+  // 5. 不正な駅IDでも例外を投げないこと
+  const resInvalid = RouteEngine.computeStationReachability(graph, '__nonexistent__', { useShinkansen: false });
+  if (!resInvalid || !(resInvalid.stations instanceof Map) || resInvalid.reachableCount !== 0) {
+    errors.push(`Reachability(invalid): 不正ID時の安全な空返却に失敗`);
+  }
+
+  return errors;
+}
+
 // -------------------------------------------------------
 // メイン実行
 // -------------------------------------------------------
@@ -1037,7 +1114,8 @@ function main() {
     ...validateHardcodedStationIds(),
     ...validateExemptionOneWayKms(),
     ...validateBorderToCenterKilos(),
-    ...validateAgainstOfficialSources()
+    ...validateAgainstOfficialSources(),
+    ...validateReachabilityEngine()
   ];
 
   if (!fs.existsSync(CASES_PATH)) {
