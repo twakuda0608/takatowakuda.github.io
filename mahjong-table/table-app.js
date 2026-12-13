@@ -3,6 +3,13 @@
  */
 import { calculateUmaOka } from "../mahjong-shared/calc-uma.js";
 import {
+  HAN_DEFS,
+  roundUp100,
+  calcBasePoints,
+  formatAgariBaseLabel,
+  calculateAgariDeltas
+} from "../mahjong-shared/calc-agari.js";
+import {
   calcDealerPay,
   getRankInScores,
   goalCutoffOpponent,
@@ -35,23 +42,6 @@ const LAST_PLAYERS_KEY = 'mahjong_table_last_players';
 const GT_MAX_WIND = [0, 1, 3];
 const GT_NAMES = ['東風戦', '半荘戦', '全荘戦'];
 
-const HAN_DEFS = [
-  { han: 1, needsFu: true },
-  { han: 2, needsFu: true },
-  { han: 3, needsFu: true },
-  { han: 4, needsFu: true },
-  { base: 2000, name: '満貫' },
-  { base: 3000, name: '跳満' },
-  { base: 4000, name: '倍満' },
-  { base: 6000, name: '三倍満' },
-  { base: 8000, name: '役満' },
-  { base: 16000, name: '二倍役満' },
-  { base: 24000, name: '三倍役満' },
-  { base: 32000, name: '四倍役満' },
-  { base: 40000, name: '五倍役満' },
-  { base: 48000, name: '六倍役満' },
-];
-
 function cleanRoomId(roomId) {
   return String(roomId || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 }
@@ -61,10 +51,6 @@ function makeRoomId() {
   const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, b => chars[b % chars.length]).join('');
-}
-
-function roundUp100(n) {
-  return Math.ceil(n / 100) * 100;
 }
 
 function toast(msg, type = 'info') {
@@ -170,6 +156,7 @@ const personalCtrl = createPersonalController({
     settingKijunten = Number(settings.kijunten || settingKijunten);
     settingHakoshita = !!settings.hakoshita;
     settingHakoshitaRiichi = !!settings.hakoshitaRiichi;
+    settingKyotakuEnd = settings.kyotakuEnd === 'exclude' ? 'exclude' : 'top';
   },
   freshState,
   syncSettingsUI,
@@ -177,8 +164,6 @@ const personalCtrl = createPersonalController({
   setBackFabVisible,
   render,
   openGoalModal,
-  roundUp100,
-  HAN_DEFS,
   WINDS,
   ROUND_WINDS,
   GT_NAMES,
@@ -428,38 +413,46 @@ function openShareModal() {
 // ── Settings & Presets ─────────────────────────
 function syncSettingsUI() {
   document.querySelectorAll('[data-gt]').forEach(b => b.classList.toggle('sel', +b.dataset.gt === settingGameType));
-  const kjSel = document.getElementById('kijuntenSelect');
-  if (kjSel) kjSel.value = String(settingKijunten);
-  const enchosenBtn = document.getElementById('enchosenToggle');
-  if (enchosenBtn) {
-    enchosenBtn.textContent = settingEnchosen ? 'ON' : 'OFF';
-    enchosenBtn.classList.toggle('sel', settingEnchosen);
-  }
-  const kijuntenWrap = document.getElementById('kijuntenWrap');
-  if (kijuntenWrap) kijuntenWrap.style.display = settingEnchosen ? 'block' : 'none';
-  const hakoshitaBtn = document.getElementById('hakoshitaToggle');
-  if (hakoshitaBtn) {
-    hakoshitaBtn.textContent = settingHakoshita ? 'ON' : 'OFF';
-    hakoshitaBtn.classList.toggle('sel', settingHakoshita);
-  }
-  const hakoshitaWrap = document.getElementById('hakoshitaRiichiWrap');
-  if (hakoshitaWrap) hakoshitaWrap.style.display = settingHakoshita ? 'block' : 'none';
-  const hakoshitaRiichiBtn = document.getElementById('hakoshitaRiichiToggle');
-  if (hakoshitaRiichiBtn) {
-    hakoshitaRiichiBtn.textContent = settingHakoshitaRiichi ? 'ON' : 'OFF';
-    hakoshitaRiichiBtn.classList.toggle('sel', settingHakoshitaRiichi);
-  }
-  const keTopBtn = document.getElementById('kyotakuEndTop');
-  const keNoneBtn = document.getElementById('kyotakuEndNone');
-  const keDesc = document.getElementById('kyotakuEndDesc');
+  document.querySelectorAll('[data-ts-gt]').forEach(b => b.classList.toggle('sel', +b.dataset.tsGt === settingGameType));
+
+  [document.getElementById('kijuntenSelect'), document.getElementById('tsKijuntenSelect')].forEach(sel => {
+    if (sel) sel.value = String(settingKijunten);
+  });
+  [document.getElementById('enchosenToggle'), document.getElementById('tsEnchosenToggle')].forEach(btn => {
+    if (!btn) return;
+    btn.textContent = settingEnchosen ? 'ON' : 'OFF';
+    btn.classList.toggle('sel', settingEnchosen);
+  });
+  [document.getElementById('kijuntenWrap'), document.getElementById('tsKijuntenWrap')].forEach(wrap => {
+    if (wrap) wrap.style.display = settingEnchosen ? 'block' : 'none';
+  });
+  [document.getElementById('hakoshitaToggle'), document.getElementById('tsHakoshitaToggle')].forEach(btn => {
+    if (!btn) return;
+    btn.textContent = settingHakoshita ? 'ON' : 'OFF';
+    btn.classList.toggle('sel', settingHakoshita);
+  });
+  [document.getElementById('hakoshitaRiichiWrap'), document.getElementById('tsHakoshitaRiichiWrap')].forEach(wrap => {
+    if (wrap) wrap.style.display = settingHakoshita ? 'block' : 'none';
+  });
+  [document.getElementById('hakoshitaRiichiToggle'), document.getElementById('tsHakoshitaRiichiToggle')].forEach(btn => {
+    if (!btn) return;
+    btn.textContent = settingHakoshitaRiichi ? 'ON' : 'OFF';
+    btn.classList.toggle('sel', settingHakoshitaRiichi);
+  });
+
   const isTop = settingKyotakuEnd === 'top';
-  if (keTopBtn) keTopBtn.classList.toggle('sel', isTop);
-  if (keNoneBtn) keNoneBtn.classList.toggle('sel', !isTop);
-  if (keDesc) {
-    keDesc.textContent = isTop
-      ? 'トップ取り: 最終局流局時に残った供託（リーチ棒）を1位に加算'
-      : '供託抜き: 最終局流局時に残った供託を1位に加算せず精算';
-  }
+  const keDescText = isTop
+    ? 'トップ取り: 最終局流局時に残った供託（リーチ棒）を1位に加算'
+    : '供託抜き: 最終局流局時に残った供託を1位に加算せず精算';
+  [document.getElementById('kyotakuEndTop'), document.getElementById('tsKyotakuEndTop')].forEach(btn => {
+    if (btn) btn.classList.toggle('sel', isTop);
+  });
+  [document.getElementById('kyotakuEndNone'), document.getElementById('tsKyotakuEndNone')].forEach(btn => {
+    if (btn) btn.classList.toggle('sel', !isTop);
+  });
+  [document.getElementById('kyotakuEndDesc'), document.getElementById('tsKyotakuEndDesc')].forEach(desc => {
+    if (desc) desc.textContent = keDescText;
+  });
 }
 
 function currentRuleSettings() {
@@ -636,7 +629,11 @@ function applyRiichi(playerIdx) {
   if (!p) return;
   if (!p.riichi && settingHakoshita && !settingHakoshitaRiichi && p.score < 1000) return;
   p.riichi = !p.riichi;
-  if (p.riichi) riichiCounts[playerIdx]++;
+  if (p.riichi) {
+    riichiCounts[playerIdx]++;
+  } else {
+    riichiCounts[playerIdx] = Math.max(0, Number(riichiCounts[playerIdx] || 0) - 1);
+  }
   p.score += p.riichi ? -1000 : 1000;
   state.kyotaku += p.riichi ? 1 : -1;
   render();
@@ -1047,17 +1044,21 @@ document.querySelectorAll('[data-gt]').forEach(btn => {
 });
 
 {
-  const kjSel = document.getElementById('kijuntenSelect');
+  const kijuntenSelects = [document.getElementById('kijuntenSelect'), document.getElementById('tsKijuntenSelect')].filter(Boolean);
   for (let v = 25000; v <= 50000; v += 100) {
-    const opt = document.createElement('option');
-    opt.value = v;
-    opt.textContent = v.toLocaleString();
-    if (v === 30000) opt.selected = true;
-    kjSel.appendChild(opt);
+    kijuntenSelects.forEach(sel => {
+      const opt = document.createElement('option');
+      opt.value = v;
+      opt.textContent = v.toLocaleString();
+      if (v === 30000) opt.selected = true;
+      sel.appendChild(opt);
+    });
   }
-  kjSel.addEventListener('change', () => { settingKijunten = +kjSel.value; syncSettingsUI(); saveGameProgress(); });
+  const kjSel = document.getElementById('kijuntenSelect');
+  kjSel?.addEventListener('change', () => { settingKijunten = +kjSel.value; syncSettingsUI(); saveGameProgress(); });
   document.getElementById('enchosenToggle').addEventListener('click', () => {
     settingEnchosen = !settingEnchosen;
+    if (!settingEnchosen) state.inEnchosen = false;
     syncSettingsUI();
     saveGameProgress();
   });
@@ -1085,6 +1086,62 @@ document.getElementById('kyotakuEndNone')?.addEventListener('click', () => {
   settingKyotakuEnd = 'exclude';
   syncSettingsUI();
   saveGameProgress();
+});
+
+function applyInGameRuleChange() {
+  if (!settingEnchosen) state.inEnchosen = false;
+  syncSettingsUI();
+  render();
+  saveGameProgress();
+  publishRoomStateNow();
+}
+
+document.getElementById('tableSettingsBtn')?.addEventListener('click', () => {
+  syncSettingsUI();
+  document.getElementById('tableSettingsModal').style.display = 'flex';
+  setBackFabVisible(false);
+});
+
+document.getElementById('tableSettingsClose')?.addEventListener('click', () => {
+  document.getElementById('tableSettingsModal').style.display = 'none';
+  setBackFabVisible(true);
+});
+
+document.querySelectorAll('[data-ts-gt]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    settingGameType = +btn.dataset.tsGt;
+    applyInGameRuleChange();
+  });
+});
+
+document.getElementById('tsKijuntenSelect')?.addEventListener('change', e => {
+  settingKijunten = +e.target.value;
+  applyInGameRuleChange();
+});
+
+document.getElementById('tsEnchosenToggle')?.addEventListener('click', () => {
+  settingEnchosen = !settingEnchosen;
+  applyInGameRuleChange();
+});
+
+document.getElementById('tsHakoshitaToggle')?.addEventListener('click', () => {
+  settingHakoshita = !settingHakoshita;
+  applyInGameRuleChange();
+});
+
+document.getElementById('tsHakoshitaRiichiToggle')?.addEventListener('click', () => {
+  settingHakoshitaRiichi = !settingHakoshitaRiichi;
+  applyInGameRuleChange();
+});
+
+document.getElementById('tsKyotakuEndTop')?.addEventListener('click', () => {
+  settingKyotakuEnd = 'top';
+  applyInGameRuleChange();
+});
+
+document.getElementById('tsKyotakuEndNone')?.addEventListener('click', () => {
+  settingKyotakuEnd = 'exclude';
+  applyInGameRuleChange();
 });
 
 document.getElementById('rulePresetSave').addEventListener('click', () => {
@@ -1518,14 +1575,7 @@ function renderLimitScores() {
     if (!el) return;
     const def = HAN_DEFS[+row.dataset.idx];
     if (!def || !def.base) return;
-    const base = def.base;
-    if (agWinType === 'ron') {
-      el.textContent = roundUp100(base * (isParent ? 6 : 4)).toLocaleString() + '点';
-    } else if (isParent) {
-      el.textContent = roundUp100(base * 2).toLocaleString() + '点オール';
-    } else {
-      el.textContent = roundUp100(base).toLocaleString() + '-' + roundUp100(base * 2).toLocaleString() + '点';
-    }
+    el.textContent = formatAgariBaseLabel(def.base, isParent, agWinType);
   });
 }
 
@@ -1542,16 +1592,10 @@ document.querySelectorAll('#hanTree .fu-row').forEach(fuRow => {
 });
 
 function calcFuScore(han, fu) {
-  let base = fu * Math.pow(2, han + 2);
-  if (base > 2000) base = 2000;
+  const info = calcBasePoints(han - 1, fu);
+  if (!info) return '';
   const isParent = state.players[agWinner].wind === '東';
-  if (agWinType === 'ron') {
-    return roundUp100(base * (isParent ? 6 : 4)).toLocaleString() + '点';
-  }
-  if (isParent) {
-    return roundUp100(base * 2).toLocaleString() + '点オール';
-  }
-  return roundUp100(base).toLocaleString() + '-' + roundUp100(base * 2).toLocaleString() + '点';
+  return formatAgariBaseLabel(info.base, isParent, agWinType);
 }
 
 function renderFuScores() {
@@ -1574,54 +1618,19 @@ function tryCalcAgari() {
     return;
   }
 
-  let base, limitName;
-  if (def.needsFu) {
-    base = agFu * Math.pow(2, def.han + 2);
-    if (base > 2000) { base = 2000; limitName = '満貫'; }
-    else limitName = '';
-  } else {
-    base = def.base;
-    limitName = def.name;
-  }
+  const calc = calculateAgariDeltas({
+    hanIdx: agHanIdx,
+    fu: agFu,
+    winType: agWinType,
+    winnerIdx: agWinner,
+    dealerIdx: agDealer,
+    players: state.players,
+    honba: state.honba,
+    kyotaku: state.kyotaku
+  });
+  if (!calc) return;
 
-  const isParent = state.players[agWinner].wind === '東';
-  const honba = state.honba;
-  const riichiPot = state.kyotaku * 1000;
-  const deltas = [0, 0, 0, 0];
-  let scoreText = '';
-
-  if (agWinType === 'ron') {
-    const pay = isParent ? roundUp100(base * 6) : roundUp100(base * 4);
-    const honbaPay = honba * 300;
-    deltas[agWinner] += pay + honbaPay + riichiPot;
-    deltas[agDealer] -= pay + honbaPay;
-    scoreText = pay.toLocaleString() + '点' + (honba ? ` +${honbaPay}(本場)` : '');
-  } else if (isParent) {
-    const each = roundUp100(base * 2);
-    const honbaEach = honba * 100;
-    let get = riichiPot;
-    for (let i = 0; i < 4; i++) {
-      if (i === agWinner) continue;
-      deltas[i] -= each + honbaEach;
-      get += each + honbaEach;
-    }
-    deltas[agWinner] = get;
-    scoreText = `オール${each.toLocaleString()}点` + (honba ? ` +${honbaEach}(本場)` : '');
-  } else {
-    const parentPay = roundUp100(base * 2);
-    const childPay = roundUp100(base);
-    const honbaEach = honba * 100;
-    let get = riichiPot;
-    for (let i = 0; i < 4; i++) {
-      if (i === agWinner) continue;
-      const pay = (state.players[i].wind === '東' ? parentPay : childPay) + honbaEach;
-      deltas[i] -= pay;
-      get += pay;
-    }
-    deltas[agWinner] = get;
-    scoreText = `親${parentPay.toLocaleString()} / 子${childPay.toLocaleString()}` + (honba ? ` +${honbaEach}(本場)` : '');
-  }
-
+  const { deltas, scoreText, limitName, riichiPot } = calc;
   agDeltas = deltas;
   let html = `<div class="ag-result-hl">${limitName ? limitName + ' ' : ''}${scoreText}</div>`;
   for (let i = 0; i < 4; i++) {
@@ -1650,7 +1659,7 @@ function advanceRoundStateAfterWindChange() {
       state.roundWind = (state.roundWind + 1) % 4;
     }
   } else if (state.roundNum > 4) {
-    const isNormalEnd = state.roundWind === GT_MAX_WIND[settingGameType];
+    const isNormalEnd = state.roundWind >= GT_MAX_WIND[settingGameType];
     if (isNormalEnd && settingEnchosen) {
       state.inEnchosen = true;
       state.roundNum = 1;
@@ -2086,17 +2095,26 @@ function finishRoundEdit(newEndScores, newLabel, roundType, extra) {
   const newRiichi = state.players.map(p => p.riichi);
 
   if (!tableRoundLog[targetIdx]) tableRoundLog[targetIdx] = { scoresBefore: startScores.slice() };
-  tableRoundLog[targetIdx].scoresBefore = startScores.map((s, i) => s - (newRiichi[i] ? 1000 : 0));
-  tableRoundLog[targetIdx].deltas = newRoundDeltas.slice();
-  tableRoundLog[targetIdx].riichiAtStart = newRiichi.slice();
-  tableRoundLog[targetIdx].type = roundType;
+  const entry = tableRoundLog[targetIdx];
+  entry.scoresBefore = startScores.map((s, i) => s - (newRiichi[i] ? 1000 : 0));
+  entry.deltas = newRoundDeltas.slice();
+  entry.riichiAtStart = newRiichi.slice();
+  entry.type = roundType;
+  delete entry.winnerIdx;
+  delete entry.winnerIdxs;
+  delete entry.loserIdx;
+  delete entry.winType;
+  delete entry.tenpai;
+  delete entry.playerIdx;
   if (roundType === 'agari') {
-    if (extra?.winnerIdxs) tableRoundLog[targetIdx].winnerIdxs = extra.winnerIdxs.slice();
-    else if (extra?.winnerIdx !== undefined) tableRoundLog[targetIdx].winnerIdx = extra.winnerIdx;
-    tableRoundLog[targetIdx].loserIdx = extra?.loserIdx ?? -1;
-    tableRoundLog[targetIdx].winType = extra?.winType || 'ron';
+    if (extra?.winnerIdxs) entry.winnerIdxs = extra.winnerIdxs.slice();
+    else if (extra?.winnerIdx !== undefined) entry.winnerIdx = extra.winnerIdx;
+    entry.loserIdx = extra?.loserIdx ?? -1;
+    entry.winType = extra?.winType || 'ron';
   } else if (roundType === 'ryukyoku') {
-    tableRoundLog[targetIdx].tenpai = (extra?.tenpai || []).slice();
+    entry.tenpai = (extra?.tenpai || []).slice();
+  } else if (roundType === 'chonbo') {
+    entry.playerIdx = extra?.playerIdx ?? -1;
   }
 
   if (gameHistory[targetIdx]) {
@@ -2222,6 +2240,13 @@ function rewindToRound(targetIdx, needConfirm = true) {
   state.inEnchosen = h.snapshot.inEnchosen ?? false;
   gameHistory = gameHistory.slice(0, targetIdx);
   tableRoundLog = tableRoundLog.slice(0, targetIdx);
+  riichiCounts = [0, 0, 0, 0];
+  tableRoundLog.forEach(ev => {
+    const ras = Array.isArray(ev?.riichiAtStart) ? ev.riichiAtStart : [];
+    for (let i = 0; i < 4; i++) {
+      if (ras[i]) riichiCounts[i]++;
+    }
+  });
   tableGameEnded = false;
   endKyotakuAwarded = 0;
   endKyotakuRecipient = -1;
@@ -2433,8 +2458,18 @@ function updateGameEndAuthUI() {
   const user = recordsUI.getCurrentUser();
   const authBox = document.getElementById('ge-auth-box');
   const recordBtn = document.getElementById('gameEndRecord');
+  const viewRecordsBtn = document.getElementById('gameEndViewRecords');
+  const rewindBtn = document.getElementById('gameEndRewind');
   const statusEl = document.getElementById('ge-record-status');
   if (!authBox || !recordBtn) return;
+
+  if (rewindBtn) {
+    rewindBtn.disabled = !!gameRecorded;
+    rewindBtn.style.display = gameRecorded ? 'none' : '';
+  }
+  if (viewRecordsBtn) {
+    viewRecordsBtn.style.display = gameRecorded ? '' : 'none';
+  }
 
   if (user) {
     authBox.style.display = 'none';
@@ -2510,11 +2545,22 @@ document.getElementById('endConfirmApply').addEventListener('click', () => {
 });
 
 document.getElementById('gameEndRewind').addEventListener('click', () => {
+  if (gameRecorded) return;
   if (gameHistory.length === 0) {
+    if (!confirm('対局終了を取り消して対局画面に戻りますか？')) return;
+    tableGameEnded = false;
+    rollbackEndKyotaku();
     document.getElementById('gameEndModal').style.display = 'none';
+    setBackFabVisible(true);
+    render();
+    publishRoomStateNow();
     return;
   }
-  rewindToRound(gameHistory.length - 1, false);
+  rewindToRound(gameHistory.length - 1, true);
+});
+
+document.getElementById('gameEndViewRecords')?.addEventListener('click', () => {
+  resetToStartScreen('records');
 });
 
 function resetToStartScreen(targetTab = 'kyoku') {
@@ -2616,17 +2662,18 @@ let mwSortedWinners = [], mwWinnerStep = 0, mwWinnerData = [];
 let mwHanIdx = -1, mwFu = -1;
 
 function calcMwRonScore(winnerIdx, hanIdx, fu) {
-  const def = HAN_DEFS[hanIdx];
-  if (!def) return 0;
-  const isParent = state.players[winnerIdx].wind === '東';
-  let base;
-  if (def.needsFu) {
-    base = fu * Math.pow(2, def.han + 2);
-    if (base > 2000) base = 2000;
-  } else {
-    base = def.base;
-  }
-  return roundUp100(base * (isParent ? 6 : 4)) + state.honba * 300;
+  const dealerIdx = (winnerIdx + 1) % 4;
+  const calc = calculateAgariDeltas({
+    hanIdx,
+    fu,
+    winType: 'ron',
+    winnerIdx,
+    dealerIdx,
+    players: state.players,
+    honba: state.honba,
+    kyotaku: 0
+  });
+  return calc ? calc.deltas[winnerIdx] : 0;
 }
 
 function sortMwWinners(winners, loserIdx) {
@@ -3151,6 +3198,14 @@ document.getElementById('cbBack').addEventListener('click', () => {
 function applyChonbo(kyokuAction) {
   if (!cbDeltas) return;
   const penaltyName = cbPenaltyType === 'mangan' ? '満貫払い' : cbPenaltyType === 'baiman' ? '倍満払い' : `${cbHan}翻${cbFu}符`;
+  const label = `チョンボ: ${state.players[cbPlayer].wind}(${state.players[cbPlayer].name}) ${penaltyName}`;
+  if (editingRoundIndex !== null) {
+    document.getElementById('chonboModal').style.display = 'none';
+    setBackFabVisible(true);
+    const endScores = state.players.map((p, i) => p.score + cbDeltas[i]);
+    finishRoundEdit(endScores, label, 'chonbo', { playerIdx: cbPlayer });
+    return;
+  }
   tableRoundLog.push({
     type: 'chonbo',
     roundLabel: `${ROUND_WINDS[state.roundWind]}${state.roundNum}局 ${state.honba}本場`,
@@ -3159,7 +3214,7 @@ function applyChonbo(kyokuAction) {
     deltas: cbDeltas.slice(),
     riichiAtStart: state.players.map(p => p.riichi),
   });
-  pushHistory(`チョンボ: ${state.players[cbPlayer].wind}(${state.players[cbPlayer].name}) ${penaltyName}`);
+  pushHistory(label);
   for (let i = 0; i < 4; i++) {
     state.players[i].score += cbDeltas[i];
     state.players[i].riichi = false;
@@ -3261,6 +3316,10 @@ document.getElementById('resetNamesBtn')?.addEventListener('click', () => {
 // ── 点数修正 ──────────────────────────────────
 let seRoundWind = 0, seRoundNum = 0;
 
+function getScoreEditTargetUnits() {
+  return 1000 - (Number(state.kyotaku) || 0) * 10;
+}
+
 function openScoreEditModal() {
   const container = document.getElementById('seRows');
   container.innerHTML = '';
@@ -3286,7 +3345,7 @@ function openScoreEditModal() {
       for (let j = 0; j < 4; j++) {
         if (j !== i) others += parseInt(document.getElementById(`sei${j}`).value, 10) || 0;
       }
-      document.getElementById(`sei${i}`).value = 1000 - others;
+      document.getElementById(`sei${i}`).value = getScoreEditTargetUnits() - others;
       updateSeSum();
     });
   }
@@ -3316,12 +3375,17 @@ for (let i = 0; i < 4; i++) {
 }
 
 function updateSeSum() {
+  const targetUnits = getScoreEditTargetUnits();
   let total = 0;
   for (let i = 0; i < 4; i++) total += parseInt(document.getElementById(`sei${i}`).value, 10) || 0;
   const pts = total * 100;
+  const targetPts = targetUnits * 100;
+  const kyotakuPts = (Number(state.kyotaku) || 0) * 1000;
   const sumEl = document.getElementById('seSumVal');
-  sumEl.textContent = pts.toLocaleString();
-  const ok = total === 1000;
+  sumEl.textContent = kyotakuPts > 0
+    ? `${pts.toLocaleString()} / ${targetPts.toLocaleString()}（供託${kyotakuPts.toLocaleString()}）`
+    : pts.toLocaleString();
+  const ok = total === targetUnits;
   sumEl.classList.toggle('ok', ok);
   sumEl.classList.toggle('ng', !ok);
   const applyBtn = document.getElementById('seApply');
@@ -3336,9 +3400,10 @@ document.getElementById('seCancel').addEventListener('click', () => {
 });
 
 document.getElementById('seApply').addEventListener('click', () => {
+  const targetUnits = getScoreEditTargetUnits();
   let total = 0;
   for (let i = 0; i < 4; i++) total += parseInt(document.getElementById(`sei${i}`).value, 10) || 0;
-  if (total !== 1000) return;
+  if (total !== targetUnits) return;
   const beforeScores = state.players.map(p => p.score);
   const newScores = [];
   for (let i = 0; i < 4; i++) newScores[i] = (parseInt(document.getElementById(`sei${i}`).value, 10) || 0) * 100;
@@ -3360,9 +3425,12 @@ document.getElementById('seApply').addEventListener('click', () => {
   state.roundWind = seRoundWind;
   state.roundNum = seRoundNum + 1;
   state.honba = Math.max(0, parseInt(document.getElementById('seHonba').value, 10) || 0);
+  const eastIdx = (kiichaSlot + (state.roundNum - 1)) % 4;
+  for (let i = 0; i < 4; i++) state.players[i].wind = WINDS[(i - eastIdx + 4) % 4];
   document.getElementById('scoreEditModal').style.display = 'none';
   setBackFabVisible(true);
   render();
+  publishRoomStateNow();
 });
 
 document.getElementById('deviceShareBtn').addEventListener('click', openShareModal);

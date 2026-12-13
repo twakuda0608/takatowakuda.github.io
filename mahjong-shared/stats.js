@@ -139,6 +139,36 @@ export function getSessionStats(group) {
 }
 
 /**
+ * 半荘を途中で東風戦として強制終了するために行われた
+ * 「南1局〜南4局の全員ノーテン・点数移動0・リーチなし流局4連続」かを判定する
+ */
+export function hasSkippedSouthDummy(roundLog) {
+  if (!Array.isArray(roundLog) || roundLog.length < 4) return false;
+  const head = roundLog.slice(0, -4);
+  if (head.some(ev => /^南/.test(String(ev?.roundLabel || '')))) return false;
+
+  const tail = roundLog.slice(-4);
+  return tail.every((ev, idx) => {
+    if (ev?.type !== 'ryukyoku') return false;
+    if (!new RegExp(`^南${idx + 1}局`).test(String(ev?.roundLabel || ''))) return false;
+    const tenpai = Array.isArray(ev.tenpai) ? ev.tenpai : [];
+    const deltas = Array.isArray(ev.deltas) ? ev.deltas : [];
+    const riichiAtStart = Array.isArray(ev.riichiAtStart) ? ev.riichiAtStart : [];
+    return !tenpai.some(Boolean)
+      && deltas.every(d => Number(d || 0) === 0)
+      && !riichiAtStart.some(Boolean);
+  });
+}
+
+/**
+ * ダミーの南場4連続流局を除外した roundLog を返す
+ */
+export function normalizeRoundLog(roundLog) {
+  if (!Array.isArray(roundLog)) return [];
+  return hasSkippedSouthDummy(roundLog) ? roundLog.slice(0, -4) : roundLog;
+}
+
+/**
  * セッション内の詳細統計（ロン/ツモ/放銃/リーチ/和了率/放銃率/打点平均等）を集計する
  */
 export function getSessionDetailedStats(group) {
@@ -165,7 +195,7 @@ export function getSessionDetailedStats(group) {
     const tg = m.tableGame;
     if (!tg) return;
     hasAnyStats = true;
-    const roundLog = Array.isArray(tg.roundLog) ? tg.roundLog : [];
+    const roundLog = normalizeRoundLog(tg.roundLog);
     const riichiCounts = Array.isArray(tg.riichiCounts) ? tg.riichiCounts : [0, 0, 0, 0];
     const tgNames = (Array.isArray(tg.playerNames) && tg.playerNames.length)
       ? tg.playerNames.slice()
@@ -280,10 +310,12 @@ export function getSingleMatchDetail(match) {
   });
 
   if (!tg) {
-    return { rankPlayers, hasTableGame: false };
+    return { rankPlayers, hasTableGame: false, southDummyExcluded: false };
   }
 
-  const roundLog = Array.isArray(tg.roundLog) ? tg.roundLog : [];
+  const rawRoundLog = Array.isArray(tg.roundLog) ? tg.roundLog : [];
+  const southDummyExcluded = hasSkippedSouthDummy(rawRoundLog);
+  const roundLog = southDummyExcluded ? rawRoundLog.slice(0, -4) : rawRoundLog;
   const riichiCounts = Array.isArray(tg.riichiCounts) ? tg.riichiCounts : [0, 0, 0, 0];
 
   const baseNames = Array.isArray(tg.playerNames) && tg.playerNames.length
@@ -379,6 +411,7 @@ export function getSingleMatchDetail(match) {
   return {
     rankPlayers,
     hasTableGame: true,
+    southDummyExcluded,
     seatNames,
     roundLog,
     riichiCounts,

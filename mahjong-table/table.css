@@ -133,19 +133,6 @@ html, body {
   white-space: nowrap;
   text-align: center;
 }
-.pname-inp {
-  display: none;
-  font-size: 12px;
-  font-weight: 600;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.15);
-  border: 1.5px solid rgba(255, 255, 255, 0.55);
-  border-radius: 6px;
-  padding: 2px 6px;
-  width: 80px;
-  text-align: center;
-  outline: none;
-}
 
 .srow {
   display: flex;
@@ -163,20 +150,6 @@ html, body {
   cursor: pointer;
   letter-spacing: -0.5px;
   transition: color 0.1s;
-}
-.sinp {
-  display: none;
-  font-size: 18px;
-  font-weight: 700;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.15);
-  border: 1.5px solid rgba(255, 255, 255, 0.55);
-  border-radius: 8px;
-  padding: 3px 6px;
-  width: 88px;
-  text-align: center;
-  outline: none;
-  -webkit-appearance: none;
 }
 
 /* Diff (+/−) button */
@@ -1183,7 +1156,8 @@ html, body {
 }
 
 /* 基準点セレクト */
-#kijuntenSelect {
+#kijuntenSelect,
+#tsKijuntenSelect {
   width: 100%;
   padding: 10px 14px;
   background: rgba(255,255,255,0.09);
@@ -1197,6 +1171,11 @@ html, body {
   -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
+}
+#kijuntenSelect option,
+#tsKijuntenSelect option {
+  background: #1c3a25;
+  color: #fff;
 }
 
 /* ── 終局選択 ─────────────────────────────── */
@@ -2394,21 +2373,6 @@ body.personal-view-active #goalModal {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.portrait-hint {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  place-items: center;
-  background: #0f3f23;
-  color: rgba(255,255,255,0.82);
-  font-size: 15px;
-  font-weight: 900;
-  text-align: center;
-  line-height: 1.8;
-  padding: 24px;
-}
-body.personal-view-active .portrait-hint { display: none; }
 /* ── 縦画面 (Portrait: aspect-ratio < 1/1) ── */
 @media not all and (min-aspect-ratio: 1/1) {
   .personal-view {
@@ -2610,6 +2574,108 @@ body.personal-view-active .portrait-hint { display: none; }
     top: -24px;
     right: 4px;
     bottom: auto;
+  }
+  .personal-result-intro {
+    align-content: center;
+    padding: clamp(14px, 4vw, 22px);
+  }
+  .personal-result-intro-inner {
+    width: min(100%, 430px);
+    gap: clamp(14px, 4vw, 22px);
+  }
+  .personal-result-intro-title {
+    font-size: clamp(38px, 13vw, 52px);
+  }
+  .personal-result-intro-list {
+    gap: 10px;
+  }
+  .personal-result-intro-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "rank name"
+      "score score";
+    gap: 4px 12px;
+    padding: 12px 16px;
+  }
+  .personal-result-intro-rank {
+    grid-area: rank;
+    font-size: clamp(22px, 7.2vw, 30px);
+  }
+  .personal-result-intro-name {
+    grid-area: name;
+    font-size: clamp(28px, 9.4vw, 40px);
+  }
+  .personal-result-intro-score {
+    grid-area: score;
+    justify-self: end;
+    max-width: 100%;
+    font-size: clamp(30px, 10vw, 44px);
+    line-height: 1.05;
+  }
+  .personal-seat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(120px, 1fr);
+    align-content: center;
+  }
+  .personal-seat-card {
+    min-height: 120px;
+    padding: 14px;
+  }
+  .personal-seat-name {
+    font-size: clamp(22px, 6.8vw, 34px);
+  }
+  .personal-result-shell {
+    display: block;
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-top: 0;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .personal-result-panel {
+    padding: 12px;
+    overflow: visible;
+    margin-bottom: 10px;
+  }
+  .personal-result-panel.scrollable {
+    overflow: visible;
+  }
+  .personal-result-panel:not(.scrollable) {
+    min-height: 0;
+  }
+  .personal-result-title {
+    font-size: clamp(18px, 5.6vw, 28px);
+  }
+  .personal-result-name {
+    font-size: clamp(14px, 4.4vw, 20px);
+  }
+  .personal-result-score {
+    font-size: clamp(15px, 4.6vw, 22px);
+  }
+  .personal-result-graph {
+    height: clamp(200px, 45vh, 320px);
+    min-height: 200px;
+  }
+  .personal-graph-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .personal-agari-card {
+    width: min(94vw, 520px);
+    max-height: calc(100dvh - max(24px, env(safe-area-inset-top)) - max(24px, env(safe-area-inset-bottom)));
+  }
+  .personal-agari-tree {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .personal-fx-layer {
+    inset:
+      calc(max(10px, env(safe-area-inset-top)) + 6px)
+      max(10px, env(safe-area-inset-right))
+      calc(max(10px, env(safe-area-inset-bottom)) + 6px)
+      max(10px, env(safe-area-inset-left));
+  }
+  .personal-fx-delta {
+    font-size: clamp(19px, 6vw, 30px);
+    padding: 6px 10px;
   }
 }
 
@@ -2817,109 +2883,6 @@ body.personal-view-active .portrait-hint { display: none; }
     top: -24px;
     right: 4px;
     bottom: auto;
-  }
-}
-  .personal-result-intro {
-    align-content: center;
-    padding: clamp(14px, 4vw, 22px);
-  }
-  .personal-result-intro-inner {
-    width: min(100%, 430px);
-    gap: clamp(14px, 4vw, 22px);
-  }
-  .personal-result-intro-title {
-    font-size: clamp(38px, 13vw, 52px);
-  }
-  .personal-result-intro-list {
-    gap: 10px;
-  }
-  .personal-result-intro-row {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      "rank name"
-      "score score";
-    gap: 4px 12px;
-    padding: 12px 16px;
-  }
-  .personal-result-intro-rank {
-    grid-area: rank;
-    font-size: clamp(22px, 7.2vw, 30px);
-  }
-  .personal-result-intro-name {
-    grid-area: name;
-    font-size: clamp(28px, 9.4vw, 40px);
-  }
-  .personal-result-intro-score {
-    grid-area: score;
-    justify-self: end;
-    max-width: 100%;
-    font-size: clamp(30px, 10vw, 44px);
-    line-height: 1.05;
-  }
-  .personal-seat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: minmax(120px, 1fr);
-    align-content: center;
-  }
-  .personal-seat-card {
-    min-height: 120px;
-    padding: 14px;
-  }
-  .personal-seat-name {
-    font-size: clamp(22px, 6.8vw, 34px);
-  }
-  .personal-result-shell {
-    display: block;
-    height: 100%;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding-top: 0;
-    padding-bottom: max(18px, env(safe-area-inset-bottom));
-  }
-  .personal-result-panel {
-    padding: 12px;
-    overflow: visible;
-    margin-bottom: 10px;
-  }
-  .personal-result-panel.scrollable {
-    overflow: visible;
-  }
-  .personal-result-panel:not(.scrollable) {
-    min-height: 0;
-  }
-  .personal-result-title {
-    font-size: clamp(18px, 5.6vw, 28px);
-  }
-  .personal-result-name {
-    font-size: clamp(14px, 4.4vw, 20px);
-  }
-  .personal-result-score {
-    font-size: clamp(15px, 4.6vw, 22px);
-  }
-  .personal-result-graph {
-    height: clamp(200px, 45vh, 320px);
-    min-height: 200px;
-  }
-  .personal-graph-legend {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .personal-agari-card {
-    width: min(94vw, 520px);
-    max-height: calc(100dvh - max(24px, env(safe-area-inset-top)) - max(24px, env(safe-area-inset-bottom)));
-  }
-  .personal-agari-tree {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .personal-fx-layer {
-    inset:
-      calc(max(10px, env(safe-area-inset-top)) + 6px)
-      max(10px, env(safe-area-inset-right))
-      calc(max(10px, env(safe-area-inset-bottom)) + 6px)
-      max(10px, env(safe-area-inset-left));
-  }
-  .personal-fx-delta {
-    font-size: clamp(19px, 6vw, 30px);
-    padding: 6px 10px;
   }
 }
 

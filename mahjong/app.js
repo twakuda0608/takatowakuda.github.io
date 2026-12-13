@@ -344,7 +344,7 @@ function computeTab4() {
     const manualTotal = Array.from(
       document.querySelectorAll('#opponents4 .opp-row:not([data-auto]) .opp-score')
     ).reduce((s, inp) => s + Number(inp.value || 0) * 100, 0);
-    autoRow.querySelector('.opp-score').value = (100000 - myScore - manualTotal) / 100;
+    autoRow.querySelector('.opp-score').value = (100000 - kyoutaku - myScore - manualTotal) / 100;
   }
   const isMyOya = el('my-role4').value === 'oya';
   const opponents = Array.from(document.querySelectorAll('#opponents4 .opp-row')).map((row, i) => ({

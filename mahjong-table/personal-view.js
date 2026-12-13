@@ -1,6 +1,8 @@
 /**
  * 麻雀テーブル 個人端末表示（子機ビュー: ?view=personal&room=...）
  */
+import { HAN_DEFS, calculateAgariDeltas } from "../mahjong-shared/calc-agari.js";
+import { normalizeRoundLog } from "../mahjong-shared/stats.js";
 
 export function createPersonalController(ctx) {
   let personalSeatIndex = Number(localStorage.getItem(`mahjong_personal_seat_${ctx.getTableRoomId()}`) ?? -1);
@@ -152,7 +154,7 @@ export function createPersonalController(ctx) {
 
   function personalTimeline() {
     const state = ctx.getState();
-    const tableRoundLog = ctx.getTableRoundLog();
+    const tableRoundLog = normalizeRoundLog(ctx.getTableRoundLog());
     const n = state.players.length;
     const initial = tableRoundLog.length && Array.isArray(tableRoundLog[0]?.scoresBefore)
       ? tableRoundLog[0].scoresBefore.slice(0, n).map(score => Number(score || 0))
@@ -210,7 +212,7 @@ export function createPersonalController(ctx) {
 
   function personalStats() {
     const state = ctx.getState();
-    const tableRoundLog = ctx.getTableRoundLog();
+    const tableRoundLog = normalizeRoundLog(ctx.getTableRoundLog());
     const riichiCounts = ctx.getRiichiCounts();
     const stats = state.players.map(() => ({ ron: 0, tsumo: 0, houju: 0, riichi: 0 }));
     tableRoundLog.forEach(ev => {
@@ -229,7 +231,7 @@ export function createPersonalController(ctx) {
 
   function personalRoundHistory() {
     const state = ctx.getState();
-    const tableRoundLog = ctx.getTableRoundLog();
+    const tableRoundLog = normalizeRoundLog(ctx.getTableRoundLog());
     const myIdx = Number.isInteger(personalSeatIndex) ? personalSeatIndex : -1;
     return tableRoundLog.map((ev, i) => {
       const deltas = Array.isArray(ev.deltas) ? ev.deltas : [];
@@ -316,7 +318,7 @@ export function createPersonalController(ctx) {
           `).join('')}
         </div>
       </div>`).join('');
-    const limits = ctx.HAN_DEFS.slice(4, 9).map((def, i) => {
+    const limits = HAN_DEFS.slice(4, 9).map((def, i) => {
       const idx = i + 4;
       return `<div class="han-row limit-row${personalAgariInput.hanIdx === idx ? ' sel' : ''}" data-p-limit="${idx}">${def.name}</div>`;
     }).join('');
@@ -324,7 +326,7 @@ export function createPersonalController(ctx) {
       <div class="han-group">
         <div class="han-row yakuman-folder${personalYakumanOpen || personalAgariInput.hanIdx >= 9 ? ' open' : ''}" data-p-folder="yakuman"><span class="arr">▶</span>二倍以上</div>
         <div class="fu-children${personalYakumanOpen || personalAgariInput.hanIdx >= 9 ? ' open' : ''}">
-          ${ctx.HAN_DEFS.slice(9).map((def, i) => {
+          ${HAN_DEFS.slice(9).map((def, i) => {
             const idx = i + 9;
             return `<div class="han-row limit-row${personalAgariInput.hanIdx === idx ? ' sel' : ''}" data-p-limit="${idx}">${def.name}</div>`;
           }).join('')}
@@ -334,14 +336,14 @@ export function createPersonalController(ctx) {
   }
 
   function personalAgariReady() {
-    const def = ctx.HAN_DEFS[personalAgariInput.hanIdx];
+    const def = HAN_DEFS[personalAgariInput.hanIdx];
     return !!def
       && (def.needsFu ? personalAgariInput.fu >= 0 : true)
       && (personalAgariInput.winType === 'tsumo' || personalAgariInput.dealerIdx >= 0);
   }
 
   function personalAgariHandReady() {
-    const def = ctx.HAN_DEFS[personalAgariInput.hanIdx];
+    const def = HAN_DEFS[personalAgariInput.hanIdx];
     return !!def && (def.needsFu ? personalAgariInput.fu >= 0 : true);
   }
 
@@ -356,52 +358,16 @@ export function createPersonalController(ctx) {
 
   function calcPersonalAgariPreview() {
     const state = ctx.getState();
-    const winnerIdx = personalSeatIndex;
-    const def = ctx.HAN_DEFS[personalAgariInput.hanIdx];
-    if (!def) return null;
-    let base = def.needsFu
-      ? personalAgariInput.fu * Math.pow(2, def.han + 2)
-      : def.base;
-    if (def.needsFu && base > 2000) base = 2000;
-    const isParent = state.players[winnerIdx]?.wind === '東';
-    const honba = state.honba;
-    const riichiPot = state.kyotaku * 1000;
-    const deltas = [0, 0, 0, 0];
-    let scoreText = '';
-    if (personalAgariInput.winType === 'ron') {
-      const pay = isParent ? ctx.roundUp100(base * 6) : ctx.roundUp100(base * 4);
-      const honbaPay = honba * 300;
-      deltas[winnerIdx] += pay + honbaPay + riichiPot;
-      deltas[personalAgariInput.dealerIdx] -= pay + honbaPay;
-      scoreText = `${pay.toLocaleString()}点${honba ? ` +${honbaPay}(本場)` : ''}`;
-    } else if (isParent) {
-      const each = ctx.roundUp100(base * 2);
-      const honbaEach = honba * 100;
-      let get = riichiPot;
-      for (let i = 0; i < 4; i++) {
-        if (i === winnerIdx) continue;
-        deltas[i] -= each + honbaEach;
-        get += each + honbaEach;
-      }
-      deltas[winnerIdx] = get;
-      scoreText = `オール${each.toLocaleString()}点${honba ? ` +${honbaEach}(本場)` : ''}`;
-    } else {
-      const parentPay = ctx.roundUp100(base * 2);
-      const childPay = ctx.roundUp100(base);
-      const honbaEach = honba * 100;
-      let get = riichiPot;
-      for (let i = 0; i < 4; i++) {
-        if (i === winnerIdx) continue;
-        const pay = (state.players[i]?.wind === '東' ? parentPay : childPay) + honbaEach;
-        deltas[i] -= pay;
-        get += pay;
-      }
-      deltas[winnerIdx] = get;
-      scoreText = `親${parentPay.toLocaleString()} / 子${childPay.toLocaleString()}`;
-      if (honba) scoreText += ` +${honbaEach}(本場)`;
-    }
-    const hanName = def.needsFu ? `${def.han}翻${personalAgariInput.fu}符` : def.name;
-    return { deltas, scoreText, hanName, riichiPot };
+    return calculateAgariDeltas({
+      hanIdx: personalAgariInput.hanIdx,
+      fu: personalAgariInput.fu,
+      winType: personalAgariInput.winType,
+      winnerIdx: personalSeatIndex,
+      dealerIdx: personalAgariInput.dealerIdx,
+      players: state.players,
+      honba: state.honba,
+      kyotaku: state.kyotaku
+    });
   }
 
   function renderPersonalAgariConfirm() {
@@ -482,7 +448,8 @@ export function createPersonalController(ctx) {
   }
 
   async function cancelPersonalRequest(targetType) {
-    const targetRequestId = personalActionRequests[targetType];
+    const reqEntry = personalActionRequests[targetType];
+    const targetRequestId = (reqEntry && typeof reqEntry === 'object') ? reqEntry.id : reqEntry;
     await sendPersonalRequest('cancel', { targetType, targetRequestId: targetRequestId || '' });
     personalActionRequests[targetType] = null;
     renderPersonalView();
@@ -516,7 +483,7 @@ export function createPersonalController(ctx) {
         personalAgariInput.dealerIdx = -1;
         personalAgariInput.confirm = false;
         personalAgariDealerPrompt = false;
-        if (personalAgariInput.hanIdx >= 0 && ctx.HAN_DEFS[personalAgariInput.hanIdx]?.needsFu && !personalFuAllowed(personalAgariInput.hanIdx, personalAgariInput.fu)) {
+        if (personalAgariInput.hanIdx >= 0 && HAN_DEFS[personalAgariInput.hanIdx]?.needsFu && !personalFuAllowed(personalAgariInput.hanIdx, personalAgariInput.fu)) {
           personalAgariInput.fu = -1;
         }
         maybePersonalAgariConfirm();
@@ -643,8 +610,7 @@ export function createPersonalController(ctx) {
           ${renderPersonalGraphLegend()}
           ${buildPersonalGraph(timeline)}
         </section>
-      </div>
-      <div class="portrait-hint">横向きにしてください<br>この画面は横向き専用です</div>`;
+      </div>`;
   }
 
   function renderPersonalResultIntro() {
@@ -668,8 +634,7 @@ export function createPersonalController(ctx) {
             `).join('')}
           </div>
         </div>
-      </div>
-      <div class="portrait-hint">横向きにしてください<br>この画面は横向き専用です</div>`;
+      </div>`;
   }
 
   function drawPersonalPointMoveFx(deltas, moveInfo = null) {
@@ -704,7 +669,6 @@ export function createPersonalController(ctx) {
         fill: 'forwards'
       });
     };
-    flows.forEach(() => {});
     flows.forEach(flow => {
       const fromCard = root.querySelector(`.personal-score-card[data-player-idx="${flow.from}"]`);
       const toCard = root.querySelector(`.personal-score-card[data-player-idx="${flow.to}"]`);
@@ -856,6 +820,15 @@ export function createPersonalController(ctx) {
     if (ctx.isPersonalView && personalRoomLoaded && nextRoundLog.length > prevRoundLogLength) {
       personalActionRequests = { riichi: null, agari: null };
     }
+    if (personalActionRequests.riichi) {
+      const req = personalActionRequests.riichi;
+      const sentAt = (req && typeof req === 'object') ? Number(req.sentAt || 0) : 0;
+      const reflectedOnParent = !!nextState.players[personalSeatIndex]?.riichi;
+      const snapshotAfterSend = Number(payload.updatedAt || 0) >= sentAt;
+      if (reflectedOnParent || snapshotAfterSend) {
+        personalActionRequests.riichi = null;
+      }
+    }
     ctx.setTableRoundLog(nextRoundLog);
 
     if (shouldAnimateMove) {
@@ -964,7 +937,6 @@ export function createPersonalController(ctx) {
               </button>
             `).join('')}
           </div>
-          <div class="portrait-hint">横向きにしてください<br>この画面は横向き専用です</div>
         </div>`;
       root.querySelectorAll('[data-seat]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1050,7 +1022,6 @@ export function createPersonalController(ctx) {
           </div>
         </div>
         <div class="personal-fx-layer"></div>
-        <div class="portrait-hint">横向きにしてください<br>この画面は横向き専用です</div>
       </div>
       ${renderPersonalAgariModal()}`;
 
@@ -1082,9 +1053,11 @@ export function createPersonalController(ctx) {
         }
         riichiBtn.disabled = true;
         riichiBtn.textContent = '送信中';
+        const sentAt = Date.now();
         sendPersonalRequest('riichi')
           .then(id => {
-            personalActionRequests.riichi = id || true;
+            const currentRiichi = !!ctx.getState()?.players?.[personalSeatIndex]?.riichi;
+            personalActionRequests.riichi = currentRiichi ? null : { id: id || '', sentAt };
             renderPersonalView();
           })
           .catch(() => {

@@ -478,7 +478,7 @@ export function createRecordsUI({ onAuthChanged, onProfileChanged, onSettingsSyn
       return html;
     }
 
-    const { seatNames, roundLog, riichiCounts, timeline, stats, totalRounds } = detail;
+    const { seatNames, roundLog, riichiCounts, timeline, stats, totalRounds, southDummyExcluded } = detail;
     const n = seatNames.length;
     const playerChip = idx => `<span class="detail-player-chip" style="--p-color:${COLORS[idx] || '#fff'}">${escHtml(seatNames[idx] || '?')}</span>`;
     const fmtScore = score => Number(score || 0).toLocaleString();
@@ -556,6 +556,10 @@ export function createRecordsUI({ onAuthChanged, onProfileChanged, onSettingsSyn
       </table>
       </div>
       <div class="detail-stats-note">※和了平均・放銃平均＝1回あたりの平均打点 / 立直和了＝リーチ時の和了率 / 立直討死＝リーチ時の放銃率 / 流局聴牌＝流局時のテンパイ率</div>`;
+
+    if (southDummyExcluded) {
+      html += `<div class="detail-stats-note" style="margin-top:-8px">※南1〜南4のノーテン流局4連続は東風終了扱いとして集計・表示から除外しています</div>`;
+    }
 
     if (roundLog.length > 0) {
       html += `<div class="detail-sec-lbl" style="margin-top:16px">ラウンド履歴</div>
@@ -694,6 +698,19 @@ export function createRecordsUI({ onAuthChanged, onProfileChanged, onSettingsSyn
   });
 
   // ── Inline Edit Row ─────────────────────────
+  function calcExpectedMatchSum(match) {
+    const raw = Number(match?.tableGame?.kyotakuExcluded || 0);
+    if (!raw || !Number.isFinite(raw) || raw <= 0) return 0;
+    const origSum = Math.round((match.players || []).reduce((s, p) => s + (Number(p?.pt) || 0), 0) * 10) / 10;
+    const candA = -Math.round((raw >= 100 ? raw / 1000 : raw / 10) * 10) / 10;
+    const candB = -Math.round((raw / 1000) * 10) / 10;
+    const candC = -Math.round((raw / 10) * 10) / 10;
+    if (Math.abs(origSum - candA) < 1e-9) return candA;
+    if (Math.abs(origSum - candB) < 1e-9) return candB;
+    if (Math.abs(origSum - candC) < 1e-9) return candC;
+    return candA;
+  }
+
   function buildEditRow(match, displayRow, colPlayers) {
     const tr = document.createElement('tr');
     tr.className = 'rec-edit-row';
@@ -744,11 +761,17 @@ export function createRecordsUI({ onAuthChanged, onProfileChanged, onSettingsSyn
     actionTd.append(sumSpan, saveBtn, cancelBtn);
     tr.appendChild(actionTd);
 
+    const expectedSum = calcExpectedMatchSum(match);
+
     function checkSum() {
       const sum = inputs.reduce((s, item) => s + (Number(item.ptInp.value) || 0), 0);
       const rounded = Math.round(sum * 10) / 10;
-      const ok = Math.abs(rounded) < 1e-9;
-      sumSpan.textContent = ok ? '合計:0' : `${rounded > 0 ? '+' : ''}${rounded.toFixed(1)}`;
+      const ok = Math.abs(rounded - expectedSum) < 1e-9;
+      if (ok) {
+        sumSpan.textContent = expectedSum === 0 ? '合計:0' : `合計:${rounded.toFixed(1)} (供託抜)`;
+      } else {
+        sumSpan.textContent = `${rounded > 0 ? '+' : ''}${rounded.toFixed(1)}`;
+      }
       sumSpan.className = 'rec-edit-sum ' + (ok ? 'ok' : 'ng');
       saveBtn.disabled = !ok;
     }
@@ -760,7 +783,7 @@ export function createRecordsUI({ onAuthChanged, onProfileChanged, onSettingsSyn
 
     saveBtn.addEventListener('click', async () => {
       const sum = inputs.reduce((s, item) => s + (Number(item.ptInp.value) || 0), 0);
-      if (Math.abs(Math.round(sum * 10) / 10) > 1e-9) return;
+      if (Math.abs((Math.round(sum * 10) / 10) - expectedSum) > 1e-9) return;
       const updatedPlayers = inputs.map((item, i) => ({
         ...item.original,
         name: cleanName(item.nameInp.value, `P${i + 1}`),
@@ -838,6 +861,13 @@ export function createRecordsUI({ onAuthChanged, onProfileChanged, onSettingsSyn
     if (persist) {
       saveCalcSettings(settings);
       onSettingsSynced?.(settings);
+      document.querySelectorAll('#rec-sessions-list a.rec-session-btn.accent').forEach(a => {
+        try {
+          const u = new URL(a.getAttribute('href'), location.origin);
+          u.searchParams.set('rate', String(settings.rate));
+          a.setAttribute('href', u.pathname + u.search + u.hash);
+        } catch {}
+      });
     }
 
     const rankedSlots = getManualRankedSlots();
@@ -899,6 +929,31 @@ export function createRecordsUI({ onAuthChanged, onProfileChanged, onSettingsSyn
     if (submitBtn) submitBtn.disabled = !currentUser;
   }
 
+  function prefillManualNames() {
+    let lastPlayers = [];
+    try {
+      const raw = localStorage.getItem('mahjong_table_last_players');
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) {
+        lastPlayers = parsed.slice(0, 4).map(n => cleanName(n));
+      }
+    } catch {}
+
+    const inputs = [1, 2, 3, 4].map(slot => el(`rec-m-name-${slot}`));
+    inputs.forEach((inp, i) => {
+      if (inp && !inp.value.trim() && lastPlayers[i]) {
+        inp.value = lastPlayers[i];
+      }
+    });
+
+    const firstInp = inputs[0];
+    const cleanMyName = cleanName(myName);
+    if (firstInp && !firstInp.value.trim() && cleanMyName) {
+      const usedElsewhere = inputs.slice(1).some(inp => inp && inp.value.trim() === cleanMyName);
+      if (!usedElsewhere) firstInp.value = cleanMyName;
+    }
+  }
+
   function initManualEntry() {
     const toggleBtn = el('rec-manual-toggle');
     const card = el('rec-manual-card');
@@ -908,7 +963,10 @@ export function createRecordsUI({ onAuthChanged, onProfileChanged, onSettingsSyn
 
     toggleBtn.addEventListener('click', () => {
       const open = card.style.display === 'none';
-      if (open) syncManualSettingsDOM(loadCalcSettings());
+      if (open) {
+        syncManualSettingsDOM(loadCalcSettings());
+        prefillManualNames();
+      }
       card.style.display = open ? 'block' : 'none';
       computeManualEntry(false);
     });
@@ -1048,7 +1106,8 @@ export function createRecordsUI({ onAuthChanged, onProfileChanged, onSettingsSyn
       const sessionStats = getSessionStats(group);
       const settleNames = sessionStats.map(s => s.name).join(',');
       const settlePts = sessionStats.map(s => (Math.round(s.total * 10) / 10).toFixed(1)).join(',');
-      const settleUrl = `/mahjong/?names=${encodeURIComponent(settleNames)}&pts=${encodeURIComponent(settlePts)}#t2`;
+      const { rate } = loadCalcSettings();
+      const settleUrl = `/mahjong/?names=${encodeURIComponent(settleNames)}&pts=${encodeURIComponent(settlePts)}&rate=${encodeURIComponent(rate)}#t2`;
 
       return `<div class="rec-session-card">
         <div class="rec-session-header">
