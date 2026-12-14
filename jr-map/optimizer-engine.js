@@ -341,6 +341,38 @@
     return subRouteResult;
   }
 
+  function populateSliceMarsString(subRouteResult, subLineRuns, fareRules, subDeptName, subDestName, stations, subSegments, options) {
+    if (!subRouteResult) return;
+    let marsString = '';
+    let marsNamesList = [];
+    if (RouteEngine && RouteEngine.buildMarsTicketViaString) {
+      try {
+        const viaRes = RouteEngine.buildMarsTicketViaString(subLineRuns, fareRules, subDeptName, subDestName, stations, subSegments, options);
+        if (viaRes && viaRes.marsFormatString) {
+          marsString = viaRes.marsFormatString;
+          marsNamesList = viaRes.marsNamesList || [];
+        }
+      } catch (e) {}
+    }
+    if (!marsString) {
+      marsNamesList = subLineRuns.map(r => r.marsName || r.lineName).filter(Boolean);
+      marsString = marsNamesList.join('・');
+    }
+    subRouteResult.marsString = marsString;
+    subRouteResult.marsFormat = marsString;
+    subRouteResult.marsNamesList = marsNamesList;
+
+    if (fareRules && Array.isArray(marsNamesList) && marsNamesList.length > 0) {
+      const postOmissionCount = marsNamesList.length;
+      fareRules.marsRouteCount = postOmissionCount;
+      fareRules.isMarsIssuable = (postOmissionCount <= 16);
+      fareRules.marsIssuableStatus = fareRules.isMarsIssuable
+        ? `マルス発券可能（経由線数: ${postOmissionCount} / 16経路以内）`
+        : `マルス発券不可・出札補充券対応（経由線数: ${postOmissionCount} / 16経路超過）`;
+      fareRules.marsNamesList = marsNamesList;
+    }
+  }
+
   /**
    * メモ化付き厳密サブ区間評価ヘルパー
    * 親 routeResult の fullSegments[i .. j-1] をそのまま切り出し、厳密運賃・マルス経由・ジオメトリを構築する
@@ -352,14 +384,22 @@
 
     const fareType = options.fareType || 'adult';
     const buildGeometry = !!options.buildGeometry;
+    const skipMarsString = !!options.skipMarsString;
     const cache = options.cache || null;
     const cacheKey = `${i}:${j}:${fareType}`;
 
     if (cache && cache.has(cacheKey)) {
       const cached = cache.get(cacheKey);
-      if (buildGeometry && cached && cached.routeResult && (!cached.routeResult.geometryLatlngs || cached.routeResult.geometryLatlngs.length === 0)) {
-        const md = options._masterData || resolveMasterData(options);
-        attachSliceGeometry(cached.routeResult, md.stations, md.lines, md.tracks);
+      if (cached && cached.routeResult) {
+        if (!skipMarsString && !cached.routeResult.marsString) {
+          const md = options._masterData || resolveMasterData(options);
+          const rr = cached.routeResult;
+          populateSliceMarsString(rr, rr.lineRuns || [], rr.fareRules, rr.deptName, rr.destName, md.stations, rr.fullSegments || [], options);
+        }
+        if (buildGeometry && (!cached.routeResult.geometryLatlngs || cached.routeResult.geometryLatlngs.length === 0)) {
+          const md = options._masterData || resolveMasterData(options);
+          attachSliceGeometry(cached.routeResult, md.stations, md.lines, md.tracks);
+        }
       }
       return cached;
     }
@@ -551,33 +591,8 @@
       : null;
     subRouteResult.fareRules = fareRules;
 
-    let marsString = '';
-    let marsNamesList = [];
-    if (RouteEngine && RouteEngine.buildMarsTicketViaString) {
-      try {
-        const viaRes = RouteEngine.buildMarsTicketViaString(subLineRuns, fareRules, subDeptName, subDestName, stations, subSegments, options);
-        if (viaRes && viaRes.marsFormatString) {
-          marsString = viaRes.marsFormatString;
-          marsNamesList = viaRes.marsNamesList || [];
-        }
-      } catch (e) {}
-    }
-    if (!marsString) {
-      marsNamesList = subLineRuns.map(r => r.marsName || r.lineName).filter(Boolean);
-      marsString = marsNamesList.join('・');
-    }
-    subRouteResult.marsString = marsString;
-    subRouteResult.marsFormat = marsString;
-    subRouteResult.marsNamesList = marsNamesList;
-
-    if (fareRules && Array.isArray(marsNamesList) && marsNamesList.length > 0) {
-      const postOmissionCount = marsNamesList.length;
-      fareRules.marsRouteCount = postOmissionCount;
-      fareRules.isMarsIssuable = (postOmissionCount <= 16);
-      fareRules.marsIssuableStatus = fareRules.isMarsIssuable
-        ? `マルス発券可能（経由線数: ${postOmissionCount} / 16経路以内）`
-        : `マルス発券不可・出札補充券対応（経由線数: ${postOmissionCount} / 16経路超過）`;
-      fareRules.marsNamesList = marsNamesList;
+    if (!skipMarsString) {
+      populateSliceMarsString(subRouteResult, subLineRuns, fareRules, subDeptName, subDestName, stations, subSegments, options);
     }
 
     if (buildGeometry) {
@@ -617,6 +632,458 @@
       cache.set(cacheKey, ticketObj);
     }
     return ticketObj;
+  }
+
+  /**
+   * 途中下車し放題区間（stopoverRanges）をルート上の駅インデックスへ解決・正規化
+   */
+  function resolveStopoverRanges(routeResult, stopoverRanges, stations) {
+    if (!Array.isArray(stopoverRanges) || stopoverRanges.length === 0) {
+      return { active: false, valid: true, ranges: [] };
+    }
+    const segs = (routeResult && Array.isArray(routeResult.fullSegments)) ? routeResult.fullSegments : [];
+    const N = segs.length;
+    if (N === 0) {
+      return {
+        active: true,
+        valid: false,
+        ranges: [],
+        errorReason: {
+          code: 'INVALID_STOPOVER_RANGE',
+          message: '途中下車し放題区間を適用できる経路がありません。',
+          canBypassWithShinkansen: false,
+          shinkansenBypassSuggestions: []
+        }
+      };
+    }
+
+    const nodeIds = [segs[0].from, ...segs.map(s => s.to)];
+    const resolved = [];
+
+    for (const raw of stopoverRanges) {
+      if (!raw) continue;
+      let startIdx = -1;
+      let endIdx = -1;
+
+      if (Number.isInteger(raw.startIdx) && Number.isInteger(raw.endIdx)) {
+        startIdx = raw.startIdx;
+        endIdx = raw.endIdx;
+      } else if (raw.fromId && raw.toId) {
+        startIdx = nodeIds.indexOf(raw.fromId);
+        if (startIdx >= 0 && startIdx < N) {
+          for (let idx = startIdx + 1; idx <= N; idx++) {
+            if (nodeIds[idx] === raw.toId) {
+              endIdx = idx;
+              break;
+            }
+          }
+        }
+      }
+
+      if (startIdx < 0 || endIdx > N || startIdx >= endIdx) {
+        const fromLabel = raw.fromId && stations && stations[raw.fromId] ? stations[raw.fromId].name : (raw.fromId || String(raw.startIdx));
+        const toLabel = raw.toId && stations && stations[raw.toId] ? stations[raw.toId].name : (raw.toId || String(raw.endIdx));
+        return {
+          active: true,
+          valid: false,
+          ranges: [],
+          errorReason: {
+            code: 'INVALID_STOPOVER_RANGE',
+            message: `指定された途中下車し放題区間（${fromLabel}〜${toLabel}）を経路上で特定できませんでした。`,
+            canBypassWithShinkansen: false,
+            shinkansenBypassSuggestions: []
+          }
+        };
+      }
+
+      const fromId = nodeIds[startIdx];
+      const toId = nodeIds[endIdx];
+      const fromName = (stations && stations[fromId] && stations[fromId].name) || fromId;
+      const toName = (stations && stations[toId] && stations[toId].name) || toId;
+      resolved.push({ startIdx, endIdx, fromId, toId, fromName, toName });
+    }
+
+    if (resolved.length === 0) {
+      return { active: false, valid: true, ranges: [] };
+    }
+
+    return { active: true, valid: true, ranges: resolved };
+  }
+
+  /**
+   * 5大都市近郊区間の O(1) 完結判定用累積和テーブル構築
+   */
+  function buildSuburbanAreaContext(segs, nodeIds, stations, lines) {
+    if (!FareEngine || !FareEngine.SUBURBAN_DEFINITION || !FareEngine.buildSuburbanStationSets) {
+      return { isSuburbanOnlyFast: () => false };
+    }
+    const N = segs.length;
+    const stationSets = FareEngine.buildSuburbanStationSets(lines, stations);
+    if (!stationSets) {
+      return { isSuburbanOnlyFast: () => false };
+    }
+
+    const areaPrefixList = [];
+    for (const [areaKey, def] of Object.entries(FareEngine.SUBURBAN_DEFINITION)) {
+      const areaSet = stationSets[areaKey];
+      if (!areaSet) continue;
+
+      const cumSt = new Int32Array(N + 2);
+      for (let idx = 0; idx <= N; idx++) {
+        cumSt[idx + 1] = cumSt[idx] + (areaSet.has(nodeIds[idx]) ? 1 : 0);
+      }
+
+      const cumEd = new Int32Array(N + 1);
+      for (let s = 0; s < N; s++) {
+        const seg = segs[s];
+        let ok = false;
+        if (seg && seg.lineId) {
+          const isRuleShink = (FareRulesData && FareRulesData.isRuleShinkansenSegment)
+            ? FareRulesData.isRuleShinkansenSegment(seg)
+            : (!!(seg.isShinkansen || seg.lineId.startsWith('shinkansen-')) && seg.lineId !== 'shinkansen-yamagata' && seg.lineId !== 'shinkansen-akita');
+          if (isRuleShink) {
+            if (areaKey === 'osaka' && FareEngine.evaluateSuburbanArea) {
+              ok = !!FareEngine.evaluateSuburbanArea([seg], [seg.from, seg.to], stations, lines, [seg]).isSuburbanOnly;
+            }
+          } else if (seg.lineId !== 'shinkansen-yamagata') {
+            const effLineId = (seg.lineId === 'shinkansen-akita') ? 'tazawako-line' : seg.lineId;
+            ok = !!(def.fullLines.has(effLineId) || def.boundedLines[effLineId]);
+          }
+        }
+        cumEd[s + 1] = cumEd[s] + (ok ? 1 : 0);
+      }
+
+      areaPrefixList.push({ areaKey, cumSt, cumEd });
+    }
+
+    return {
+      isSuburbanOnlyFast(i, j) {
+        const nodeCount = j - i + 1;
+        const edgeCount = j - i;
+        for (let a = 0; a < areaPrefixList.length; a++) {
+          const entry = areaPrefixList[a];
+          if ((entry.cumSt[j + 1] - entry.cumSt[i]) === nodeCount &&
+              (entry.cumEd[j] - entry.cumEd[i]) === edgeCount) {
+            return true;
+          }
+        }
+        return false;
+      }
+    };
+  }
+
+  function buildStopoverConstraintState(routeResult, options, md, nodeIds, segs, zoneMembershipByNode, cumTotal) {
+    const { stations, lines } = md;
+    const N = segs.length;
+    const resolution = resolveStopoverRanges(routeResult, options.stopoverRanges, stations);
+    if (!resolution.active) {
+      return { active: false, valid: true, ranges: [] };
+    }
+    if (!resolution.valid) {
+      return {
+        active: true,
+        valid: false,
+        ranges: [],
+        errorReason: resolution.errorReason
+      };
+    }
+
+    const allowSplitInsideRange = !!options.allowSplitInsideStopoverRange;
+    const inStopoverRange = new Uint8Array(N + 1);
+    const forbiddenSplitNode = new Uint8Array(N + 1);
+
+    for (const r of resolution.ranges) {
+      for (let k = r.startIdx; k <= r.endIdx; k++) {
+        inStopoverRange[k] = 1;
+      }
+      if (!allowSplitInsideRange) {
+        for (let k = r.startIdx + 1; k < r.endIdx; k++) {
+          forbiddenSplitNode[k] = 1;
+        }
+      }
+    }
+
+    const cumStopoverTarget = new Int32Array(N + 1);
+    for (let k = 0; k < N; k++) {
+      cumStopoverTarget[k + 1] = cumStopoverTarget[k] + inStopoverRange[k];
+    }
+
+    const suburbanCtx = buildSuburbanAreaContext(segs, nodeIds, stations, lines);
+
+    // 親ルートの branchExemptions における途中下車不可駅インデックスを事前解決
+    const parentBranchEx = Array.isArray(routeResult.branchExemptions) ? routeResult.branchExemptions : [];
+
+    function hasStopoverTarget(i, j) {
+      return (j - i >= 2) && ((cumStopoverTarget[j] - cumStopoverTarget[i + 1]) > 0);
+    }
+
+    function getTargetIndicesInInterval(i, j) {
+      const out = [];
+      for (let k = i + 1; k < j; k++) {
+        if (inStopoverRange[k]) out.push(k);
+      }
+      return out;
+    }
+
+    function getTargetIdsInInterval(i, j) {
+      const out = [];
+      for (let k = i + 1; k < j; k++) {
+        if (inStopoverRange[k]) out.push(nodeIds[k]);
+      }
+      return out;
+    }
+
+    function hasStaticBranchConflict(i, j) {
+      if (parentBranchEx.length > 0) {
+        const subDeptId = nodeIds[i];
+        const subDestId = nodeIds[j];
+        for (const ex of parentBranchEx) {
+          if (typeof ex.startSegIdx === 'number' && typeof ex.endSegIdx === 'number' &&
+              ex.startSegIdx >= i && ex.endSegIdx <= j - 1) {
+            const forbiddenIds = ex.forbiddenEndpointIds || [];
+            if (!forbiddenIds.includes(subDeptId) && !forbiddenIds.includes(subDestId)) {
+              const nonSet = new Set(Array.isArray(ex.nonStopoverStationIds) ? ex.nonStopoverStationIds : (ex.turnaroundStationId ? [ex.turnaroundStationId] : []));
+              for (let k = i + 1; k < j; k++) {
+                if (inStopoverRange[k] && nonSet.has(nodeIds[k])) return true;
+              }
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    function hasPotentialZoneOverlap(i, j) {
+      const zDept = zoneMembershipByNode[i];
+      const zDest = zoneMembershipByNode[j];
+      if ((!zDept || zDept.size === 0) && (!zDest || zDest.size === 0)) return false;
+      for (let k = i + 1; k < j; k++) {
+        if (!inStopoverRange[k]) continue;
+        const zK = zoneMembershipByNode[k];
+        if (!zK || zK.size === 0) continue;
+        for (const zId of zK) {
+          if ((zDept && zDept.has(zId)) || (zDest && zDest.has(zId))) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function getApproxKmAfterBranch(i, j) {
+      let km = (cumTotal[j] - cumTotal[i]) / 10;
+      if (parentBranchEx.length > 0) {
+        const subDeptId = nodeIds[i];
+        const subDestId = nodeIds[j];
+        for (const ex of parentBranchEx) {
+          if (typeof ex.startSegIdx === 'number' && typeof ex.endSegIdx === 'number' &&
+              ex.startSegIdx >= i && ex.endSegIdx <= j - 1) {
+            const forbiddenIds = ex.forbiddenEndpointIds || [];
+            if (!forbiddenIds.includes(subDeptId) && !forbiddenIds.includes(subDestId)) {
+              km = Math.max(0, km - (ex.shortenKm || 0));
+            }
+          }
+        }
+      }
+      return km;
+    }
+
+    return {
+      active: true,
+      valid: true,
+      allowSplitInsideRange,
+      ranges: resolution.ranges,
+      inStopoverRange,
+      forbiddenSplitNode,
+      isSuburbanOnlyFast: suburbanCtx.isSuburbanOnlyFast,
+      hasStopoverTarget,
+      getTargetIndicesInInterval,
+      getTargetIdsInInterval,
+      hasStaticBranchConflict,
+      hasPotentialZoneOverlap,
+      getApproxKmAfterBranch
+    };
+  }
+
+  function isTicketValidForStopover(ticketOrRouteResult, i, j, constraintState, nodeIds, stations) {
+    if (!constraintState || !constraintState.active) return true;
+    const rr = (ticketOrRouteResult && ticketOrRouteResult.routeResult) ? ticketOrRouteResult.routeResult : ticketOrRouteResult;
+    if (!rr || !rr.success || !rr.fareRules || rr.fareRules.isAvailable === false) return false;
+    if (!constraintState.hasStopoverTarget(i, j)) return true;
+    if (rr.fareRules.stopoverAllowed !== true) return false;
+    const targetIds = constraintState.getTargetIdsInInterval(i, j);
+    return canStopoverAll(rr, targetIds, stations);
+  }
+
+  function annotateTicketStopoverCoverage(ticket, i, j, constraintState, nodeIds, stations) {
+    if (!ticket) return ticket;
+    if (!constraintState || !constraintState.active) {
+      return {
+        ...ticket,
+        coversStopoverRange: false,
+        coveredStopoverRanges: [],
+        stopoverStations: [],
+        stopoverTargetIds: []
+      };
+    }
+
+    const coveredRanges = [];
+    for (const r of constraintState.ranges) {
+      const covered = constraintState.allowSplitInsideRange
+        ? (i < r.endIdx && j > r.startIdx)
+        : (i <= r.startIdx && r.endIdx <= j);
+      if (covered) {
+        coveredRanges.push({
+          startIdx: r.startIdx,
+          endIdx: r.endIdx,
+          fromId: r.fromId,
+          toId: r.toId,
+          fromName: r.fromName,
+          toName: r.toName
+        });
+      }
+    }
+
+    const targetIds = constraintState.getTargetIdsInInterval(i, j);
+    const targetNames = targetIds.map(id => (stations && stations[id] && stations[id].name) || id);
+    const coversStopoverRange = coveredRanges.length > 0 && (targetIds.length > 0 || coveredRanges.some(r => i <= r.startIdx && r.endIdx <= j));
+
+    return {
+      ...ticket,
+      coversStopoverRange,
+      coveredStopoverRanges: coveredRanges,
+      stopoverTargetIds: targetIds,
+      stopoverStations: targetNames
+    };
+  }
+
+  function suggestShinkansenBypassesForStopover(routeResult, constraintState, options, md) {
+    if (!RouteEngine || !RouteEngine.searchMarsRoute) return [];
+    const { stations, lines, graph } = md;
+    const segs = routeResult.fullSegments || [];
+    const N = segs.length;
+    const nodeIds = [segs[0].from, ...segs.map(s => s.to)];
+    const deptId = routeResult.deptId;
+    const destId = routeResult.destId;
+
+    // 経由駅 + 指定途中下車し放題区間の端点を通過順に維持
+    const keyIdxSet = new Set();
+    const viaSet = new Set(Array.isArray(routeResult.viaIds) ? routeResult.viaIds : []);
+    for (let idx = 1; idx < N; idx++) {
+      if (viaSet.has(nodeIds[idx])) keyIdxSet.add(idx);
+    }
+    for (const r of constraintState.ranges) {
+      if (r.startIdx > 0 && r.startIdx < N) keyIdxSet.add(r.startIdx);
+      if (r.endIdx > 0 && r.endIdx < N) keyIdxSet.add(r.endIdx);
+    }
+    const midStops = [];
+    const seenMid = new Set();
+    Array.from(keyIdxSet).sort((a, b) => a - b).forEach(idx => {
+      const id = nodeIds[idx];
+      if (id !== deptId && id !== destId && !seenMid.has(id)) {
+        seenMid.add(id);
+        midStops.push(id);
+      }
+    });
+
+    const searchCache = new Map();
+    const cachedSearchFn = (dId, mids, aId, opts = {}) => {
+      const key = `${dId}|${(mids || []).join(',')}|${aId}|${JSON.stringify(opts.shinkansenSegments || [])}|${opts.searchMode || ''}`;
+      if (searchCache.has(key)) return searchCache.get(key);
+      const r = RouteEngine.searchMarsRoute(dId, mids, aId, {
+        ...opts,
+        stations,
+        lines,
+        graph,
+        tracks: {},
+        skipGeometry: true
+      });
+      searchCache.set(key, r);
+      return r;
+    };
+
+    const bypasses = findSuburbanBypassesWithShinkansen(deptId, midStops, destId, routeResult, stations, cachedSearchFn, {
+      fareType: options.fareType || 'adult'
+    });
+    if (!bypasses || bypasses.length === 0) return [];
+
+    const suggestions = [];
+    for (const bp of bypasses) {
+      const bpRoute = bp.routeResult;
+      if (!bpRoute || !bpRoute.success) continue;
+      const bpSplit = findOptimalSplitTickets(bpRoute, {
+        fareType: options.fareType || 'adult',
+        stopoverRanges: options.stopoverRanges,
+        allowSplitInsideStopoverRange: options.allowSplitInsideStopoverRange,
+        suggestShinkansenBypass: false,
+        skipGeometry: true,
+        _masterData: md
+      });
+      if (!bpSplit || !bpSplit.hasValidSolution) continue;
+      suggestions.push({
+        pair: bp.pair,
+        viaIds: bpRoute.viaIds || midStops,
+        shinkansenSegments: bpRoute.shinkansenSegments || [],
+        throughFare: bp.fare,
+        effectiveThroughFare: bp.effectiveFare,
+        cheapestValidFare: bpSplit.cheapestSplitFare,
+        isSeparate: !!bp.isSeparate,
+        totalKm: bpRoute.totalKm,
+        marsString: bpRoute.marsString || ''
+      });
+    }
+    return suggestions;
+  }
+
+  function diagnoseStopoverInfeasibility(routeResult, constraintState, options, md) {
+    const fr = routeResult && routeResult.fareRules;
+    const totalKm = (routeResult && typeof routeResult.totalKm === 'number') ? routeResult.totalKm : 0;
+    const basisKm = (fr && typeof fr.effectiveBasisKm === 'number') ? fr.effectiveBasisKm : totalKm;
+
+    if (totalKm <= 100.0) {
+      return {
+        code: 'DISTANCE_UNDER_100KM',
+        message: `経路全体の営業キロが100km以下（${totalKm.toFixed(1)}km）のため、前後の区間をまとめても途中下車可能な乗車券（100km超）を構成できません。`,
+        totalKm,
+        canBypassWithShinkansen: false,
+        shinkansenBypassSuggestions: []
+      };
+    }
+
+    if (fr && fr.isSuburbanOnly === true) {
+      const suburbanAreaName = fr.suburbanAreaName || '大都市近郊区間';
+      const suggestions = (options.suggestShinkansenBypass !== false)
+        ? suggestShinkansenBypassesForStopover(routeResult, constraintState, options, md)
+        : [];
+      const top = suggestions[0];
+      const message = top
+        ? `${suburbanAreaName}内完結のため、100kmを超えても下車前途無効となります。新幹線1区間（例：${top.pair.name}）を組み込むと近郊区間特例が解除され、途中下車し放題にできます。`
+        : `${suburbanAreaName}内完結のため、100kmを超えても下車前途無効となります。一部区間に新幹線を含めると近郊区間特例が解除され、途中下車可能になります。`;
+      return {
+        code: 'SUBURBAN_ONLY',
+        suburbanAreaName,
+        message,
+        canBypassWithShinkansen: suggestions.length > 0,
+        shinkansenBypassSuggestions: suggestions
+      };
+    }
+
+    if (basisKm <= 100.0) {
+      return {
+        code: 'DISTANCE_UNDER_100KM',
+        message: `運賃計算上の営業キロが100km以下（${basisKm.toFixed(1)}km）のため、途中下車可能な乗車券（100km超）を構成できません。`,
+        totalKm,
+        canBypassWithShinkansen: false,
+        shinkansenBypassSuggestions: []
+      };
+    }
+
+    return {
+      code: 'ZONE_OR_EXEMPTION_CONFLICT',
+      message: '指定区間内の駅が特定都区市内・山手線内または区間外乗車特例（折り返し・分岐駅通過等）の途中下車不可駅に該当するため、条件を満たす乗車券を構成できません。',
+      canBypassWithShinkansen: false,
+      shinkansenBypassSuggestions: []
+    };
   }
 
   /**
@@ -1037,11 +1504,67 @@
       return adultFare;
     }
 
+    const exactCache = new Map();
+    const directShortestCache = new Map();
+    const evalOptsBase = {
+      fareType,
+      buildGeometry: false,
+      skipMarsString: true,
+      cache: exactCache,
+      directShortestCache,
+      _masterData: md
+    };
+
+    const constraintState = buildStopoverConstraintState(routeResult, options, md, nodeIds, segs, zoneMembershipByNode, cumTotal);
+    if (constraintState.active && !constraintState.valid) {
+      return {
+        md,
+        stations,
+        segs,
+        N,
+        maxSplits,
+        nodeIds,
+        keySplitIndices: [],
+        nodeJunctionScore,
+        constraintState,
+        throughSatisfiesStopover: false
+      };
+    }
+
+    const activeKeySplitIndices = constraintState.active
+      ? keySplitIndices.filter(idx => !constraintState.forbiddenSplitNode[idx])
+      : keySplitIndices;
+
     const stride = N + 1;
     const subFareTable = new Float64Array(stride * stride);
     for (let i = 0; i < N; i++) {
       const rowOffset = i * stride;
       for (let j = i + 1; j <= N; j++) {
+        if (constraintState.active) {
+          if ((i > 0 && constraintState.forbiddenSplitNode[i]) || (j < N && constraintState.forbiddenSplitNode[j])) {
+            subFareTable[rowOffset + j] = Infinity;
+            continue;
+          }
+          if (constraintState.hasStopoverTarget(i, j)) {
+            if (constraintState.isSuburbanOnlyFast(i, j) ||
+                constraintState.getApproxKmAfterBranch(i, j) <= 85.0 ||
+                constraintState.hasStaticBranchConflict(i, j)) {
+              subFareTable[rowOffset + j] = Infinity;
+              continue;
+            }
+            const est = estimateSubFare(i, j);
+            if (Number.isFinite(est) &&
+                (constraintState.getApproxKmAfterBranch(i, j) <= 155.0 || constraintState.hasPotentialZoneOverlap(i, j))) {
+              const t = buildExactSubTicket(routeResult, i, j, evalOptsBase);
+              if (!isTicketValidForStopover(t, i, j, constraintState, nodeIds, stations)) {
+                subFareTable[rowOffset + j] = Infinity;
+                continue;
+              }
+            }
+            subFareTable[rowOffset + j] = est;
+            continue;
+          }
+        }
         subFareTable[rowOffset + j] = estimateSubFare(i, j);
       }
     }
@@ -1055,7 +1578,7 @@
     for (let j = 1; j <= N; j++) {
       dp[1][j] = subFareTable[j];
       tie[1][j] = j * j;
-      prevIdx[1][j] = 0;
+      prevIdx[1][j] = subFareTable[j] < INF ? 0 : -1;
     }
 
     for (let k = 2; k <= maxSplits; k++) {
@@ -1065,13 +1588,17 @@
       const tieCur = tie[k];
       const prevCur = prevIdx[k];
       for (let j = k; j <= N; j++) {
+        if (constraintState.active && j < N && constraintState.forbiddenSplitNode[j]) continue;
         let bestCost = INF;
         let bestTie = INF;
         let bestI = -1;
         for (let i = k - 1; i < j; i++) {
+          if (constraintState.active && constraintState.forbiddenSplitNode[i]) continue;
           const prevCost = dpPrev[i];
           if (prevCost >= INF) continue;
-          const candCost = prevCost + subFareTable[i * stride + j];
+          const edgeCost = subFareTable[i * stride + j];
+          if (edgeCost >= INF) continue;
+          const candCost = prevCost + edgeCost;
           const len = j - i;
           // 同額時: 区間長二乗和(バランス)を小さく、主要接続駅(junctionScore)を大きく優先
           const candTie = tiePrev[i] + len * len - nodeJunctionScore[i] * 2.0;
@@ -1087,20 +1614,25 @@
       }
     }
 
-    const exactCache = new Map();
-    const directShortestCache = new Map();
-    const evalOptsBase = {
-      fareType,
-      buildGeometry: false,
-      cache: exactCache,
-      directShortestCache,
-      _masterData: md
-    };
-
     function getExactSubFare(i, j) {
+      if (constraintState.active) {
+        if ((i > 0 && constraintState.forbiddenSplitNode[i]) || (j < N && constraintState.forbiddenSplitNode[j])) {
+          return Infinity;
+        }
+      }
       const t = buildExactSubTicket(routeResult, i, j, evalOptsBase);
-      return t ? t.fare : Infinity;
+      if (!t || !Number.isFinite(t.fare) || (t.routeResult && t.routeResult.fareRules && t.routeResult.fareRules.isAvailable === false)) {
+        return Infinity;
+      }
+      if (constraintState.active && !isTicketValidForStopover(t, i, j, constraintState, nodeIds, stations)) {
+        return Infinity;
+      }
+      return t.fare;
     }
+
+    const throughSatisfiesStopover = constraintState.active
+      ? isTicketValidForStopover(routeResult, 0, N, constraintState, nodeIds, stations)
+      : true;
 
     return {
       md,
@@ -1109,7 +1641,7 @@
       N,
       maxSplits,
       nodeIds,
-      keySplitIndices,
+      keySplitIndices: activeKeySplitIndices,
       nodeJunctionScore,
       stride,
       subFareTable,
@@ -1119,7 +1651,9 @@
       prevIdx,
       exactCache,
       directShortestCache,
-      getExactSubFare
+      getExactSubFare,
+      constraintState,
+      throughSatisfiesStopover
     };
   }
 
@@ -1212,24 +1746,61 @@
     const throughFareRaw = (routeResult && routeResult.fareRules) ? getTicketPrice(routeResult.fareRules, fareType) : Infinity;
     const throughFare = Number.isFinite(throughFareRaw) ? throughFareRaw : 0;
 
+    const hasStopoverOpt = Array.isArray(options.stopoverRanges) && options.stopoverRanges.length > 0;
+
     if (!routeResult || !routeResult.success || !Array.isArray(routeResult.fullSegments) || routeResult.fullSegments.length < 2) {
+      const infeasibleReason = hasStopoverOpt ? {
+        code: 'INVALID_STOPOVER_RANGE',
+        message: '分割可能な経路がないため途中下車し放題区間を適用できません。',
+        canBypassWithShinkansen: false,
+        shinkansenBypassSuggestions: []
+      } : null;
       return {
         success: true,
         throughFare,
         hasCheaperSplit: false,
         cheapestSplitFare: throughFare,
         maxSavings: 0,
+        hasStopoverConstraint: hasStopoverOpt,
+        hasValidSolution: !hasStopoverOpt,
+        throughSatisfiesStopover: !hasStopoverOpt,
+        resolvedStopoverRanges: [],
+        infeasibleReason,
         splits: []
       };
     }
 
     if (routeResult.isOneWayTrip === false || !routeResult.fareRules || routeResult.fareRules.isAvailable === false || !Number.isFinite(throughFareRaw)) {
+      let infeasibleReason = null;
+      if (hasStopoverOpt) {
+        const mdEarly = resolveMasterData(options);
+        const segsEarly = routeResult.fullSegments || [];
+        const nodeIdsEarly = segsEarly.length > 0 ? [segsEarly[0].from, ...segsEarly.map(s => s.to)] : [];
+        const earlyResolution = resolveStopoverRanges(routeResult, options.stopoverRanges, mdEarly.stations);
+        if (routeResult.isOneWayTrip !== false && earlyResolution.valid && routeResult.fareRules && routeResult.fareRules.isSuburbanOnly === true) {
+          infeasibleReason = diagnoseStopoverInfeasibility(routeResult, { active: true, valid: true, ranges: earlyResolution.ranges }, options, mdEarly);
+        } else {
+          infeasibleReason = {
+            code: routeResult.isOneWayTrip === false ? 'NOT_ONE_WAY_TRIP' : 'UNAVAILABLE_ROUTE',
+            message: routeResult.isOneWayTrip === false
+              ? '重複区間を含む経路のため、途中下車し放題制約付きの分割探索を行えません。'
+              : '発売不可区間を含む経路のため、途中下車し放題制約付きの分割探索を行えません。',
+            canBypassWithShinkansen: false,
+            shinkansenBypassSuggestions: []
+          };
+        }
+      }
       return {
         success: true,
         throughFare,
         hasCheaperSplit: false,
-        cheapestSplitFare: throughFare,
+        cheapestSplitFare: hasStopoverOpt ? null : throughFare,
         maxSavings: 0,
+        hasStopoverConstraint: hasStopoverOpt,
+        hasValidSolution: !hasStopoverOpt,
+        throughSatisfiesStopover: !hasStopoverOpt,
+        resolvedStopoverRanges: [],
+        infeasibleReason,
         splits: []
       };
     }
@@ -1237,14 +1808,45 @@
     const ctx = prepareSplitSearchContext(routeResult, { ...options, fareType, maxSplits: maxSplitsOpt });
     const {
       md, stations, N, maxSplits, nodeIds, keySplitIndices, nodeJunctionScore,
-      prevIdx, exactCache, directShortestCache, getExactSubFare
+      stride, subFareTable, INF, dp, tie, prevIdx, exactCache, directShortestCache, getExactSubFare,
+      constraintState, throughSatisfiesStopover
     } = ctx;
 
+    const hasStopoverConstraint = !!(constraintState && constraintState.active);
+
+    if (hasStopoverConstraint && !constraintState.valid) {
+      return {
+        success: true,
+        throughFare: throughFareRaw,
+        hasCheaperSplit: false,
+        cheapestSplitFare: null,
+        maxSavings: 0,
+        hasStopoverConstraint: true,
+        hasValidSolution: false,
+        throughSatisfiesStopover: false,
+        resolvedStopoverRanges: [],
+        infeasibleReason: constraintState.errorReason,
+        splits: []
+      };
+    }
+
     const splits = [];
-    let bestFareSoFar = throughFareRaw;
+    let bestFareSoFar = (!hasStopoverConstraint || throughSatisfiesStopover) ? throughFareRaw : Infinity;
 
     for (let k = 2; k <= maxSplits; k++) {
       if (prevIdx[k][N] === -1) continue;
+
+      const tryEvaluatePath = (rawPath) => {
+        if (!Array.isArray(rawPath) || rawPath.length !== k + 1 || rawPath[0] !== 0 || rawPath[k] !== N) return null;
+        const refined = refineSplitBoundariesLocally(rawPath, k, N, keySplitIndices, nodeJunctionScore, getExactSubFare);
+        let total = 0;
+        for (let m = 0; m < k; m++) {
+          const subF = getExactSubFare(refined[m], refined[m + 1]);
+          if (!Number.isFinite(subF)) return null;
+          total += subF;
+        }
+        return { boundaries: refined, exactTotalFare: total };
+      };
 
       // DPパスの復元: [0, p_1, ..., p_{k-1}, N]
       let boundaries = new Array(k + 1);
@@ -1260,23 +1862,41 @@
         boundaries[m - 1] = p;
         cur = p;
       }
-      if (!valid || boundaries[0] !== 0) continue;
 
-      // 境界前後 ±2駅 + 重要境界候補 (keySplitIndices) の座標降下局所最適化
-      boundaries = refineSplitBoundariesLocally(boundaries, k, N, keySplitIndices, nodeJunctionScore, getExactSubFare);
-
-      // 厳密合計運賃の算出
-      let exactTotalFare = 0;
-      let allValid = true;
-      for (let m = 0; m < k; m++) {
-        const subF = getExactSubFare(boundaries[m], boundaries[m + 1]);
-        if (!Number.isFinite(subF)) {
-          allValid = false;
-          break;
+      let evaluated = valid ? tryEvaluatePath(boundaries) : null;
+      if (k === 2) {
+        const dpBest2 = dp[2][N];
+        const scanSet = new Set(keySplitIndices);
+        if (N <= 60) {
+          for (let p = 1; p < N; p++) scanSet.add(p);
+        } else {
+          for (let p = 1; p < N; p++) {
+            const est = subFareTable[p] + subFareTable[p * stride + N];
+            if (est <= dpBest2 + 500) scanSet.add(p);
+          }
         }
-        exactTotalFare += subF;
+        for (const p of scanSet) {
+          if (constraintState && constraintState.active && constraintState.forbiddenSplitNode[p]) continue;
+          const f2 = getExactSubFare(0, p) + getExactSubFare(p, N);
+          if (!Number.isFinite(f2)) continue;
+          if (!evaluated || f2 < evaluated.exactTotalFare ||
+              (f2 === evaluated.exactTotalFare && nodeJunctionScore[p] > nodeJunctionScore[evaluated.boundaries[1]])) {
+            evaluated = { boundaries: [0, p, N], exactTotalFare: f2 };
+          }
+        }
+      } else if (!evaluated && hasStopoverConstraint) {
+        const altPaths = collectEqualBestDpPaths(k, N, dp, tie, subFareTable, stride, nodeJunctionScore, INF, 16);
+        for (const alt of altPaths) {
+          const candEval = tryEvaluatePath(alt);
+          if (candEval && (!evaluated || candEval.exactTotalFare < evaluated.exactTotalFare)) {
+            evaluated = candEval;
+          }
+        }
       }
-      if (!allValid) continue;
+      if (!evaluated) continue;
+
+      boundaries = evaluated.boundaries;
+      const exactTotalFare = evaluated.exactTotalFare;
 
       // パレート最適フィルタ: 直前までの最安（通し含む）より厳密に安い場合のみ採用
       if (exactTotalFare < bestFareSoFar) {
@@ -1292,11 +1912,14 @@
             _masterData: md
           });
           // 同じ境界でも他段と共有されないよう、必要なラベル等を複製したオブジェクトにする
-          splitTickets.push({
-            ...subT,
-            stopoverStations: [],
-            stopoverTargetIds: []
-          });
+          splitTickets.push(annotateTicketStopoverCoverage(
+            { ...subT },
+            boundaries[m],
+            boundaries[m + 1],
+            constraintState,
+            nodeIds,
+            stations
+          ));
         }
 
         const splitStationIds = boundaries.slice(1, -1).map(idx => nodeIds[idx]);
@@ -1320,12 +1943,30 @@
       splits[splits.length - 1].isCheapest = true;
     }
 
+    const hasValidSolution = !hasStopoverConstraint || throughSatisfiesStopover || splits.length > 0;
+    const infeasibleReason = (hasStopoverConstraint && !hasValidSolution)
+      ? diagnoseStopoverInfeasibility(routeResult, constraintState, options, md)
+      : null;
+
+    const cheapestSplitFare = splits.length > 0
+      ? splits[splits.length - 1].totalFare
+      : (hasValidSolution ? throughFareRaw : null);
+    const hasCheaperSplit = splits.length > 0 && splits[splits.length - 1].totalFare < throughFareRaw;
+    const maxSavings = (splits.length > 0 && splits[splits.length - 1].savings > 0)
+      ? splits[splits.length - 1].savings
+      : 0;
+
     return {
       success: true,
       throughFare: throughFareRaw,
-      hasCheaperSplit: splits.length > 0,
-      cheapestSplitFare: splits.length > 0 ? splits[splits.length - 1].totalFare : throughFareRaw,
-      maxSavings: splits.length > 0 ? splits[splits.length - 1].savings : 0,
+      hasCheaperSplit,
+      cheapestSplitFare,
+      maxSavings,
+      hasStopoverConstraint,
+      hasValidSolution,
+      throughSatisfiesStopover: hasStopoverConstraint ? throughSatisfiesStopover : true,
+      resolvedStopoverRanges: hasStopoverConstraint ? constraintState.ranges : [],
+      infeasibleReason,
       splits
     };
   }
@@ -1417,15 +2058,37 @@
     const throughFareRaw = (routeResult && routeResult.fareRules) ? getTicketPrice(routeResult.fareRules, fareType) : Infinity;
     const throughFare = Number.isFinite(throughFareRaw) ? throughFareRaw : 0;
 
+    const hasStopoverOpt = Array.isArray(options.stopoverRanges) && options.stopoverRanges.length > 0;
+
     if (!routeResult || !routeResult.success || !Array.isArray(routeResult.fullSegments) || routeResult.fullSegments.length < 1 ||
         routeResult.isOneWayTrip === false || !routeResult.fareRules || routeResult.fareRules.isAvailable === false || !Number.isFinite(throughFareRaw)) {
+      let infeasibleReason = null;
+      if (hasStopoverOpt) {
+        const mdEarly = resolveMasterData(options);
+        const earlyResolution = resolveStopoverRanges(routeResult, options.stopoverRanges, mdEarly.stations);
+        if (routeResult && routeResult.isOneWayTrip !== false && earlyResolution.valid && routeResult.fareRules && routeResult.fareRules.isSuburbanOnly === true) {
+          infeasibleReason = diagnoseStopoverInfeasibility(routeResult, { active: true, valid: true, ranges: earlyResolution.ranges }, options, mdEarly);
+        } else {
+          infeasibleReason = {
+            code: (routeResult && routeResult.isOneWayTrip === false) ? 'NOT_ONE_WAY_TRIP' : 'UNAVAILABLE_ROUTE',
+            message: 'この経路は途中下車し放題制約付きの分割比較を行えません。',
+            canBypassWithShinkansen: false,
+            shinkansenBypassSuggestions: []
+          };
+        }
+      }
       return {
         success: false,
         fareType,
         throughFare,
         hasCheaperSplit: false,
-        cheapestSplitFare: throughFare,
+        cheapestSplitFare: hasStopoverOpt ? null : throughFare,
         maxSavings: 0,
+        hasStopoverConstraint: hasStopoverOpt,
+        hasValidSolution: false,
+        throughSatisfiesStopover: false,
+        resolvedStopoverRanges: [],
+        infeasibleReason,
         levels: []
       };
     }
@@ -1433,8 +2096,27 @@
     const ctx = prepareSplitSearchContext(routeResult, { ...options, fareType, maxSplits: maxSplitsOpt });
     const {
       md, stations, N, maxSplits, nodeIds, keySplitIndices, nodeJunctionScore,
-      stride, subFareTable, INF, dp, tie, prevIdx, exactCache, directShortestCache, getExactSubFare
+      stride, subFareTable, INF, dp, tie, prevIdx, exactCache, directShortestCache, getExactSubFare,
+      constraintState, throughSatisfiesStopover
     } = ctx;
+
+    const hasStopoverConstraint = !!(constraintState && constraintState.active);
+    if (hasStopoverConstraint && !constraintState.valid) {
+      return {
+        success: true,
+        fareType,
+        throughFare: throughFareRaw,
+        hasCheaperSplit: false,
+        cheapestSplitFare: null,
+        maxSavings: 0,
+        hasStopoverConstraint: true,
+        hasValidSolution: false,
+        throughSatisfiesStopover: false,
+        resolvedStopoverRanges: [],
+        infeasibleReason: constraintState.errorReason,
+        levels: []
+      };
+    }
 
     const throughValidDays = (routeResult.fareRules && routeResult.fareRules.validityDays) ? routeResult.fareRules.validityDays : 1;
     const throughStopover = !!(routeResult.fareRules && routeResult.fareRules.stopoverAllowed);
@@ -1442,7 +2124,7 @@
       attachSliceGeometry(routeResult, md.stations, md.lines, md.tracks);
     }
 
-    const throughTicket = {
+    const throughTicket = annotateTicketStopoverCoverage({
       role: 'single',
       isSplitSlice: false,
       sliceStart: 0,
@@ -1465,32 +2147,35 @@
       extensionDropStation: null,
       description: '',
       routeResult
-    };
+    }, 0, N, constraintState, nodeIds, stations);
 
-    const levels = [{
-      splitCount: 1,
-      splitBreaks: 0,
-      bestFare: throughFareRaw,
-      totalFare: throughFareRaw,
-      diffFromThrough: 0,
-      savings: 0,
-      diffFromPrev: 0,
-      savingsFromPrev: 0,
-      isCheapestOverall: false,
-      patterns: [{
-        boundaries: [0, N],
-        patternKey: `0,${N}`,
-        splitStationIds: [],
-        splitStationNames: [],
+    const levels = [];
+    if (!hasStopoverConstraint || throughSatisfiesStopover) {
+      levels.push({
+        splitCount: 1,
+        splitBreaks: 0,
+        bestFare: throughFareRaw,
         totalFare: throughFareRaw,
         diffFromThrough: 0,
         savings: 0,
-        tickets: [throughTicket]
-      }]
-    }];
+        diffFromPrev: 0,
+        savingsFromPrev: 0,
+        isCheapestOverall: false,
+        patterns: [{
+          boundaries: [0, N],
+          patternKey: `0,${N}`,
+          splitStationIds: [],
+          splitStationNames: [],
+          totalFare: throughFareRaw,
+          diffFromThrough: 0,
+          savings: 0,
+          tickets: [throughTicket]
+        }]
+      });
+    }
 
     // パレート最適（厳密単調減少）フィルタ: 直前までの最安より厳密に安い場合のみ採用
-    let bestFareSoFar = throughFareRaw;
+    let bestFareSoFar = (!hasStopoverConstraint || throughSatisfiesStopover) ? throughFareRaw : Infinity;
 
     for (let k = 2; k <= maxSplits; k++) {
       if (prevIdx[k][N] === -1) continue;
@@ -1618,11 +2303,14 @@
             directShortestCache,
             _masterData: md
           });
-          splitTickets.push({
-            ...subT,
-            stopoverStations: [],
-            stopoverTargetIds: []
-          });
+          splitTickets.push(annotateTicketStopoverCoverage(
+            { ...subT },
+            w.boundaries[m],
+            w.boundaries[m + 1],
+            constraintState,
+            nodeIds,
+            stations
+          ));
         }
         const splitStationIds = w.boundaries.slice(1, -1).map(idx => nodeIds[idx]);
         const splitStationNames = splitStationIds.map(id => (stations[id] && stations[id].name) || id);
@@ -1638,6 +2326,7 @@
         };
       });
 
+      const hasPrevLevel = levels.length > 0 && Number.isFinite(prevBestFare);
       levels.push({
         splitCount: k,
         splitBreaks: k - 1,
@@ -1645,8 +2334,8 @@
         totalFare: minExactFare,
         diffFromThrough: minExactFare - throughFareRaw,
         savings: throughFareRaw - minExactFare,
-        diffFromPrev: minExactFare - prevBestFare,
-        savingsFromPrev: prevBestFare - minExactFare,
+        diffFromPrev: hasPrevLevel ? (minExactFare - prevBestFare) : 0,
+        savingsFromPrev: hasPrevLevel ? (prevBestFare - minExactFare) : 0,
         isCheapestOverall: false,
         patterns
       });
@@ -1657,13 +2346,23 @@
       lastLevel.isCheapestOverall = true;
     }
 
+    const hasValidSolution = !hasStopoverConstraint || levels.length > 0;
+    const infeasibleReason = (hasStopoverConstraint && !hasValidSolution)
+      ? diagnoseStopoverInfeasibility(routeResult, constraintState, options, md)
+      : null;
+
     return {
       success: true,
       fareType,
       throughFare: throughFareRaw,
-      hasCheaperSplit: levels.length > 1,
-      cheapestSplitFare: bestFareSoFar,
-      maxSavings: Math.max(0, throughFareRaw - bestFareSoFar),
+      hasCheaperSplit: hasValidSolution && bestFareSoFar < throughFareRaw,
+      cheapestSplitFare: hasValidSolution ? bestFareSoFar : null,
+      maxSavings: hasValidSolution ? Math.max(0, throughFareRaw - bestFareSoFar) : 0,
+      hasStopoverConstraint,
+      hasValidSolution,
+      throughSatisfiesStopover: hasStopoverConstraint ? throughSatisfiesStopover : true,
+      resolvedStopoverRanges: hasStopoverConstraint ? constraintState.ranges : [],
+      infeasibleReason,
       levels
     };
   }
@@ -3779,6 +4478,7 @@
     evaluateManualSplitAtStation,
     evaluateManualSplitAtStations,
     buildExactSubTicket,
+    resolveStopoverRanges,
     findSuburbanBypassesWithShinkansen,
     getTicketPrice,
     canStopoverAll,

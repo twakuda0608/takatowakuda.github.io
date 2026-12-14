@@ -76,6 +76,17 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
       </button>
 
+      <!-- コンパスボタン（方角表示＆北向きリセット） -->
+      <button type="button" id="btn-map-compass" class="ctrl-btn ctrl-btn-standalone compass-btn" title="北向きリセット" aria-label="北向きリセット">
+        <svg id="map-compass-needle" class="compass-needle-svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <circle cx="12" cy="12" r="10.2" fill="none" stroke="rgba(148, 163, 184, 0.35)" stroke-width="1"/>
+          <text x="12" y="6.3" text-anchor="middle" font-size="5.6" font-weight="900" fill="#ef4444" font-family="system-ui, -apple-system, sans-serif">N</text>
+          <polygon points="12,7.2 14.8,14 12,12.8 9.2,14" fill="#ef4444"/>
+          <polygon points="12,20.5 14.8,14 12,15.2 9.2,14" fill="#94a3b8"/>
+          <circle cx="12" cy="14" r="1" fill="#ffffff" stroke="#475569" stroke-width="0.6"/>
+        </svg>
+      </button>
+
       <div class="control-group">
         <button type="button" id="btn-zoom-in" class="ctrl-btn" title="拡大" aria-label="拡大">
           <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -452,7 +463,10 @@
               </svg>
               <span>分割・区切り比較</span>
             </button>
-            <span id="route-split-action-status" class="route-split-action-status" style="display: none;"></span>
+            <div id="route-split-action-status-wrap" class="route-split-action-status-wrap" style="display: none;">
+              <span id="route-split-action-status" class="route-split-action-status"></span>
+              <button type="button" id="btn-clear-stopover-action" class="btn-clear-stopover-quick" style="display: none;">解除</button>
+            </div>
           </div>
 
           <!-- 適用中分割チケット切替パネル（モーダルで適用した時のみ表示） -->
@@ -461,6 +475,7 @@
               <span id="route-split-summary-text" class="route-split-summary-text">分割購入</span>
               <button type="button" id="btn-reset-to-through" class="btn-reset-to-through">分割解除</button>
             </div>
+            <div id="route-split-stopover-diff" class="route-split-stopover-diff" style="display: none;"></div>
             <div id="route-split-tabs" class="route-split-tabs" style="display: none;"></div>
             <div id="route-split-tickets-list" class="cheapest-tickets-list route-split-tickets-list" style="display: none;"></div>
           </div>
@@ -623,7 +638,27 @@
           </svg>
           <span>距離・運賃マップ</span>
         </div>
-        <button type="button" class="btn-panel-close" id="btn-close-reach" aria-label="閉">✕</button>
+        <div class="reach-header-actions">
+          <button type="button" id="btn-reach-collapse" class="reach-compact-toggle-btn reach-collapse-btn" style="display: none;">地図を見る ▼</button>
+          <button type="button" class="btn-panel-close" id="btn-close-reach" aria-label="閉">✕</button>
+        </div>
+      </div>
+
+      <!-- スマホコンパクトモード用ヘッダー行 -->
+      <div class="reach-compact-bar" id="reach-compact-bar">
+        <div class="reach-compact-info">
+          <span class="reach-origin-badge reach-compact-badge">基</span>
+          <span id="reach-compact-origin" class="reach-compact-origin"></span>
+          <div class="reach-compact-mode-toggle" role="tablist" aria-label="表示モード切替">
+            <button type="button" class="reach-compact-mode-btn active" data-mode="distance" id="btn-reach-compact-dist" role="tab" aria-selected="true">距離</button>
+            <button type="button" class="reach-compact-mode-btn" data-mode="fare" id="btn-reach-compact-fare" role="tab" aria-selected="false">運賃</button>
+          </div>
+          <span id="reach-compact-value" class="reach-slider-value reach-compact-value">すべて</span>
+        </div>
+        <div class="reach-compact-actions">
+          <button type="button" id="btn-reach-expand" class="reach-compact-toggle-btn">詳細 ▲</button>
+          <button type="button" id="btn-close-reach-compact" class="btn-panel-close reach-compact-close" aria-label="閉">✕</button>
+        </div>
       </div>
 
       <div class="reach-panel-body">
@@ -755,6 +790,31 @@
         <div class="split-modal-body" id="split-modal-body">
           <!-- タブA：自動分割一覧 -->
           <div id="split-tab-auto" class="split-tab-pane active" role="tabpanel">
+            <!-- 途中下車し放題区間指定エリア -->
+            <div id="stopover-range-bar" class="stopover-range-bar" style="display: none;">
+              <div class="stopover-range-header">
+                <span class="stopover-range-title">途中下車し放題区間</span>
+                <span id="stopover-range-pill" class="stopover-range-pill" style="display: none;"></span>
+              </div>
+              <div id="stopover-range-controls" class="stopover-range-controls">
+                <div class="stopover-range-selects">
+                  <div class="stopover-select-group">
+                    <label for="stopover-range-from" class="stopover-select-label">開始駅 (B)</label>
+                    <select id="stopover-range-from" class="stopover-select"></select>
+                  </div>
+                  <span class="stopover-range-arrow" aria-hidden="true">〜</span>
+                  <div class="stopover-select-group">
+                    <label for="stopover-range-to" class="stopover-select-label">終了駅 (C)</label>
+                    <select id="stopover-range-to" class="stopover-select"></select>
+                  </div>
+                  <div class="stopover-range-actions">
+                    <button type="button" id="btn-apply-stopover-range" class="btn-apply-stopover-range">適用</button>
+                    <button type="button" id="btn-clear-stopover-range" class="btn-clear-stopover-range" disabled>解除</button>
+                  </div>
+                </div>
+              </div>
+              <div id="stopover-range-feedback" class="stopover-range-feedback" style="display: none;"></div>
+            </div>
             <div id="split-auto-loading" class="split-auto-loading" style="display: none;">分割パターンを計算中...</div>
             <div id="split-auto-levels-list" class="split-auto-levels-list"></div>
             <div id="split-auto-preview" class="split-auto-preview" style="display: none;">

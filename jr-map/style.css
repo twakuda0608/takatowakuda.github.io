@@ -476,6 +476,30 @@ body.theme-light .view-presets {
   border-color: #0d9488;
 }
 
+.compass-btn {
+  padding: 0;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.compass-btn:hover {
+  background: var(--card-hover);
+  border-color: rgba(100, 116, 139, 0.45);
+  color: var(--text-main);
+}
+.compass-btn .compass-needle-svg {
+  display: block;
+  transform-origin: center center;
+  will-change: transform;
+}
+.compass-btn.is-rotated {
+  border-color: #ef4444;
+  background: rgba(254, 242, 242, 0.96);
+  box-shadow: 0 2px 10px rgba(239, 68, 68, 0.22);
+}
+.compass-btn.is-rotated:hover {
+  background: #fee2e2;
+  border-color: #dc2626;
+}
+
 /* エリア選択ポップオーバー */
 .area-preset-menu {
   position: absolute;
@@ -2265,6 +2289,7 @@ body.theme-dark .sheet-header.jr-station-sign {
   display: flex;
   align-items: flex-end;
   white-space: nowrap;
+  transform-origin: left center;
   z-index: 2;
   margin: 0;
   padding: 0;
@@ -2917,6 +2942,30 @@ body.theme-dark .sheet-header.jr-station-sign {
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
+  }
+
+  /* スマホ幅マルス券面: 有効期間と料金表示の余白・長体圧縮スケーリング確保 */
+  .validity-date-line {
+    left: calc(64 * var(--u));
+  }
+  .validity-date-line .v-num {
+    font-size: calc(27 * var(--u));
+  }
+  .validity-date-line .v-txt {
+    font-size: calc(20.5 * var(--u));
+  }
+  .stopover-line {
+    left: calc(64 * var(--u));
+    font-size: calc(20.5 * var(--u));
+  }
+  .ticket-fare-box {
+    right: calc(32 * var(--u));
+  }
+  .ticket-fare-box .fare-currency {
+    font-size: calc(25 * var(--u));
+  }
+  .ticket-fare-box .fare-amount {
+    font-size: calc(38 * var(--u));
   }
 }
 
@@ -6027,6 +6076,47 @@ label {
   width: 100%;
 }
 
+.reach-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.reach-compact-bar {
+  display: none;
+}
+
+.reach-compact-toggle-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.reach-compact-toggle-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+@media (min-width: 769px) {
+  .reach-compact-bar,
+  .reach-collapse-btn {
+    display: none !important;
+  }
+}
+
 @media (max-width: 768px) {
   .reach-panel {
     position: fixed !important;
@@ -6066,5 +6156,441 @@ label {
   .reach-panel-body {
     padding: 10px 14px 14px;
     gap: 10px;
+  }
+
+  /* スマホ：スライダー専用コンパクトモード */
+  .reach-panel.is-compact {
+    max-height: none !important;
+    border-radius: 16px 16px 0 0 !important;
+    box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.22) !important;
+  }
+  .reach-panel.is-compact .reach-sheet-handle {
+    margin: 6px auto 2px;
+    height: 4px;
+  }
+  .reach-panel.is-compact .reach-panel-header {
+    display: none !important;
+  }
+  .reach-panel.is-compact .reach-compact-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 10px 6px;
+    flex-shrink: 0;
+  }
+  .reach-compact-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+  .reach-compact-badge {
+    width: 20px;
+    height: 20px;
+    font-size: 10px;
+  }
+  .reach-compact-origin {
+    font-size: 13px;
+    font-weight: 800;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .reach-compact-mode-toggle {
+    display: inline-flex;
+    align-items: center;
+    background: #f1f5f9;
+    padding: 2px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+  .reach-compact-mode-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+  .reach-compact-mode-btn.active {
+    background: #ffffff;
+    color: #4f46e5;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  }
+  .reach-compact-value {
+    font-size: 11px;
+    padding: 2px 6px;
+    flex-shrink: 0;
+  }
+  .reach-compact-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .reach-compact-close {
+    padding: 3px 6px;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .reach-panel.is-compact .reach-panel-body {
+    padding: 2px 12px 10px;
+    gap: 0;
+    overflow: visible;
+  }
+  .reach-panel.is-compact .reach-origin-section,
+  .reach-panel.is-compact .reach-mode-group,
+  .reach-panel.is-compact .reach-options-row,
+  .reach-panel.is-compact .reach-filter-header,
+  .reach-panel.is-compact .reach-filter-chips,
+  .reach-panel.is-compact .reach-matched-section,
+  .reach-panel.is-compact .reach-legend-section,
+  .reach-panel.is-compact .reach-fare-note,
+  .reach-panel.is-compact .reach-panel-actions {
+    display: none !important;
+  }
+  .reach-panel.is-compact .reach-filter-section {
+    gap: 0;
+  }
+
+  /* スマホ：スライダーのつまみ拡大＆タッチ領域確保 */
+  .reach-slider-box {
+    padding: 8px;
+    gap: 10px;
+    margin-top: 0;
+  }
+  .reach-slider-step-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 12px;
+  }
+  .reach-range-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 32px;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    touch-action: pan-x;
+  }
+  .reach-range-slider::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 999px;
+    background: #cbd5e1;
+  }
+  .reach-range-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #4f46e5;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+    margin-top: -10px;
+    cursor: pointer;
+  }
+  .reach-range-slider::-moz-range-track {
+    height: 8px;
+    border-radius: 999px;
+    background: #cbd5e1;
+  }
+  .reach-range-slider::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #4f46e5;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+    cursor: pointer;
+  }
+}
+
+/* =======================================================
+   途中下車し放題区間指定 UI & 結果バッジ
+   ======================================================= */
+.route-split-action-status-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.route-split-action-status.is-error {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+  cursor: pointer;
+}
+
+.stopover-range-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.stopover-range-bar.is-active {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+.stopover-range-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.stopover-range-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.stopover-range-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-clear-stopover-quick {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-clear-stopover-quick:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.stopover-range-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stopover-range-selects {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.stopover-select-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.stopover-select-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.stopover-select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+
+.stopover-select:focus {
+  outline: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.16);
+}
+
+.stopover-range-arrow {
+  padding-bottom: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.stopover-range-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-apply-stopover-range {
+  border: none;
+  background: #059669;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.btn-apply-stopover-range:hover:not(:disabled) {
+  background: #047857;
+}
+
+.btn-apply-stopover-range:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-clear-stopover-range {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-clear-stopover-range:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.btn-clear-stopover-range:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stopover-range-feedback {
+  padding: 7px 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stopover-range-feedback.is-success {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+.stopover-range-feedback.is-warn {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.stopover-range-feedback.is-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.stopover-bypass-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn-stopover-shinkansen-bypass {
+  border: 1px solid #0284c7;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-stopover-shinkansen-bypass:hover {
+  background: #bae6fd;
+  color: #0c4a6e;
+}
+
+.cheapest-ticket-badge.badge-stopover-unlimited {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+.route-split-stopover-diff {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #065f46;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 7px;
+  padding: 5px 8px;
+}
+
+@media (max-width: 768px) {
+  .stopover-range-selects {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+  .stopover-range-arrow {
+    display: none;
+  }
+  .stopover-range-actions {
+    justify-content: flex-end;
+  }
+  .stopover-select {
+    font-size: 14px;
   }
 }

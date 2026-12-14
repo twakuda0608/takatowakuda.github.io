@@ -4219,6 +4219,128 @@
         "success": false
       },
       "note": "複数駅手動区切り境界ケース：空配列指定はエラー返却"
+    },
+    {
+      "id": "split-stopover-mitaka-oyama-takasaki-shinkansen",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split",
+      "input": {
+        "dept": "三鷹",
+        "dest": "三鷹",
+        "via": ["小山", "高崎"],
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "東京", "to": "上野" }],
+        "stopoverRanges": [{ "from": "小山", "to": "高崎" }]
+      },
+      "expected": {
+        "hasStopoverConstraint": true,
+        "hasValidSolution": true,
+        "throughFare": 5390,
+        "hasCheaperSplit": true,
+        "cheapestSplitFareMax": 5220,
+        "verifyStopoverRanges": true,
+        "coveringTicketMinKm": 100.1
+      },
+      "note": "途中下車し放題制約（三鷹→東京〜上野新幹線→小山→高崎→三鷹、小山〜高崎指定）：小山〜高崎(91.7km)を東京〜上野新幹線を含む100km超・近郊非完結切符にまとめつつ残りを最安分割"
+    },
+    {
+      "id": "split-stopover-odawara-nagoya-shizuoka-hamamatsu",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split",
+      "input": {
+        "dept": "小田原",
+        "dest": "名古屋",
+        "useShinkansen": false,
+        "stopoverRanges": [{ "from": "静岡", "to": "浜松" }]
+      },
+      "expected": {
+        "hasStopoverConstraint": true,
+        "hasValidSolution": true,
+        "throughFare": 5190,
+        "hasCheaperSplit": true,
+        "verifyStopoverRanges": true,
+        "coveringTicketMinKm": 100.1
+      },
+      "note": "途中下車し放題制約（片道A〜Dで100km以下のB〜C指定）：静岡〜浜松(76.9km)に前後区間を吸収し100km超の途中下車可能切符にまとめ、他区間を分割最安化"
+    },
+    {
+      "id": "split-stopover-tokyo-toyohashi-zone-omori-atami",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split",
+      "input": {
+        "dept": "東京",
+        "dest": "豊橋",
+        "useShinkansen": false,
+        "stopoverRanges": [{ "from": "大森", "to": "熱海" }]
+      },
+      "expected": {
+        "hasStopoverConstraint": true,
+        "hasValidSolution": true,
+        "throughSatisfiesStopover": false,
+        "throughFare": 5280,
+        "verifyStopoverRanges": true,
+        "coveringTicketMinKm": 100.1
+      },
+      "note": "途中下車し放題制約×特定都区市内衝突回避：東京→豊橋通し(293.6km)は東京都区内適用により蒲田下車不可だが、200km以下に分割することで蒲田を含め途中下車可能にする"
+    },
+    {
+      "id": "split-stopover-tokyo-toyohashi-zone-tamachi-atami-conflict",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split",
+      "input": {
+        "dept": "東京",
+        "dest": "豊橋",
+        "useShinkansen": false,
+        "stopoverRanges": [{ "from": "田町", "to": "熱海" }]
+      },
+      "expected": {
+        "hasStopoverConstraint": true,
+        "hasValidSolution": false,
+        "infeasibleReasonCode": "ZONE_OR_EXEMPTION_CONFLICT"
+      },
+      "note": "途中下車し放題制約×ゾーン下車不可衝突：田町〜熱海は品川が東京山手線内・東京都区内の両方と衝突するため解なしを返却"
+    },
+    {
+      "id": "split-stopover-mitaka-oyama-takasaki-suburban-infeasible",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split",
+      "input": {
+        "dept": "三鷹",
+        "dest": "三鷹",
+        "via": ["小山", "高崎"],
+        "useShinkansen": false,
+        "stopoverRanges": [{ "from": "小山", "to": "高崎" }]
+      },
+      "expected": {
+        "hasStopoverConstraint": true,
+        "hasValidSolution": false,
+        "infeasibleReasonCode": "SUBURBAN_ONLY",
+        "hasShinkansenBypassSuggestion": true
+      },
+      "note": "途中下車し放題制約×大都市近郊区間完結（新幹線なし）：解なし＋近郊区間理由＋新幹線1区間組み込み提案を返却"
+    },
+    {
+      "id": "split-stopover-tokyo-odawara-under-100km-infeasible",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split",
+      "input": {
+        "dept": "東京",
+        "dest": "小田原",
+        "useShinkansen": false,
+        "stopoverRanges": [{ "from": "大船", "to": "国府津" }]
+      },
+      "expected": {
+        "hasStopoverConstraint": true,
+        "hasValidSolution": false,
+        "infeasibleReasonCode": "DISTANCE_UNDER_100KM"
+      },
+      "note": "途中下車し放題制約×全区間100km以下：解なし（100km以下理由）を返却"
     }
   ]
 }

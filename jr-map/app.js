@@ -963,6 +963,15 @@
     }
   }
 
+  function updateCompassUI() {
+    const btn = document.getElementById('btn-map-compass');
+    const needle = document.getElementById('map-compass-needle');
+    if (!btn || !needle || !map) return;
+    const bearing = map.getBearing() || 0;
+    needle.style.transform = `rotate(${-bearing}deg)`;
+    btn.classList.toggle('is-rotated', Math.abs(bearing) >= 1);
+  }
+
   // 地図インスタンスの初期化 (MapLibre GL JS - WebGL 連続ベクター描画)
   function initMap() {
     const initialView = PRESETS.kanto;
@@ -987,13 +996,17 @@
       zoom: initialView.zoom,
       minZoom: 4,
       maxZoom: 18,
-      dragRotate: false,
+      dragRotate: true,
       pitchWithRotate: false,
       touchPitch: false,
       attributionControl: false,
       localIdeographFontFamily: "'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif"
     });
     window.JR_MAP = map;
+
+    map.on('rotate', updateCompassUI);
+    map.on('rotateend', updateCompassUI);
+    updateCompassUI();
 
     hoverPopup = new maplibregl.Popup({
       closeButton: false,
@@ -5847,6 +5860,9 @@
       panel.classList.add('mobile-sheet-half');
       closeStationSheet({ skipRouteResume: true });
     }
+    fitTicketRowWidth();
+    fitValidityWidth();
+    fitStopoverWidth();
   }
 
   function restoreRouteSheetHalfNoFlicker() {
@@ -5867,6 +5883,9 @@
     }
     void panel.offsetHeight; // force reflow
     panel.style.visibility = '';
+    fitTicketRowWidth();
+    fitValidityWidth();
+    fitStopoverWidth();
   }
 
   function setupRouteSheetMobileInteractions() {
@@ -6252,6 +6271,14 @@
     document.getElementById('btn-zoom-out').addEventListener('click', () => {
       map.zoomOut();
     });
+    const btnCompass = document.getElementById('btn-map-compass');
+    if (btnCompass) {
+      btnCompass.addEventListener('click', () => {
+        if (map && typeof map.resetNorth === 'function') {
+          map.resetNorth({ duration: 400 });
+        }
+      });
+    }
 
     document.getElementById('btn-sheet-close').addEventListener('click', closeStationSheet);
 
@@ -6276,6 +6303,7 @@
       updateSearchPlaceholder();
       fitTicketRowWidth();
       fitTicketViaWidth();
+      fitValidityWidth();
       fitStopoverWidth();
       const sheet = document.getElementById('station-sheet');
       if (sheet && sheet.style.display !== 'none') {
@@ -6306,6 +6334,9 @@
           routePanel.style.transform = '';
           routePanel.style.transition = '';
         }
+      }
+      if (typeof syncReachCompactUI === 'function') {
+        syncReachCompactUI();
       }
     });
 
@@ -6449,6 +6480,7 @@
 
   const REACH_STATE = {
     isOpen: false,
+    isMobileCompact: false,
     originId: null,
     mode: 'distance',     // 'distance' | 'fare'
     useShinkansen: false,
@@ -7080,9 +7112,15 @@
 
   function syncReachSliderTextAndButtonsOnly() {
     const valueEl = document.getElementById('reach-slider-value');
+    const compactValueEl = document.getElementById('reach-compact-value');
     const prevBtn = document.getElementById('btn-reach-slider-prev');
     const nextBtn = document.getElementById('btn-reach-slider-next');
-    if (!valueEl) return;
+    if (!valueEl && !compactValueEl) return;
+
+    const setValueText = (txt) => {
+      if (valueEl) valueEl.textContent = txt;
+      if (compactValueEl) compactValueEl.textContent = txt;
+    };
 
     const hasOrigin = !!(REACH_STATE.originId && REACH_STATE.currentResult);
     const isFare = (REACH_STATE.mode === 'fare');
@@ -7090,15 +7128,15 @@
       const maxKm = REACH_STATE.maxReachKm || 1000;
       if (REACH_STATE.filterType === 'max' && typeof REACH_STATE.filterMaxValue === 'number') {
         const clamped = Math.max(1, Math.min(maxKm, Math.round(REACH_STATE.filterMaxValue)));
-        valueEl.textContent = `〜${clamped} km`;
+        setValueText(`〜${clamped} km`);
         if (prevBtn) prevBtn.disabled = !hasOrigin || clamped <= 1;
         if (nextBtn) nextBtn.disabled = !hasOrigin || clamped >= maxKm;
       } else if (REACH_STATE.filterType === 'bin' && REACH_STATE.filterBinIdx >= 0 && REACH_DISTANCE_BINS[REACH_STATE.filterBinIdx]) {
-        valueEl.textContent = REACH_DISTANCE_BINS[REACH_STATE.filterBinIdx].label;
+        setValueText(REACH_DISTANCE_BINS[REACH_STATE.filterBinIdx].label);
         if (prevBtn) prevBtn.disabled = !hasOrigin;
         if (nextBtn) nextBtn.disabled = !hasOrigin;
       } else {
-        valueEl.textContent = 'すべて';
+        setValueText('すべて');
         if (prevBtn) prevBtn.disabled = !hasOrigin;
         if (nextBtn) nextBtn.disabled = !hasOrigin;
       }
@@ -7107,19 +7145,19 @@
       const maxIdx = Math.max(0, steps.length - 1);
       if (REACH_STATE.filterType === 'exact' && typeof REACH_STATE.filterExactFare === 'number' && steps.length > 0) {
         const idx = Math.max(0, Math.min(maxIdx, REACH_STATE.filterSliderIdx >= 0 ? REACH_STATE.filterSliderIdx : 0));
-        valueEl.textContent = `¥${steps[idx].toLocaleString()}`;
+        setValueText(`¥${steps[idx].toLocaleString()}`);
         if (prevBtn) prevBtn.disabled = (idx <= 0);
         if (nextBtn) nextBtn.disabled = (idx >= maxIdx);
       } else if (REACH_STATE.filterType === 'max' && typeof REACH_STATE.filterMaxValue === 'number') {
-        valueEl.textContent = `〜¥${REACH_STATE.filterMaxValue.toLocaleString()}`;
+        setValueText(`〜¥${REACH_STATE.filterMaxValue.toLocaleString()}`);
         if (prevBtn) prevBtn.disabled = !hasOrigin || steps.length === 0;
         if (nextBtn) nextBtn.disabled = !hasOrigin || steps.length === 0;
       } else if (REACH_STATE.filterType === 'bin' && REACH_STATE.filterBinIdx >= 0 && REACH_FARE_BINS[REACH_STATE.filterBinIdx]) {
-        valueEl.textContent = REACH_FARE_BINS[REACH_STATE.filterBinIdx].label;
+        setValueText(REACH_FARE_BINS[REACH_STATE.filterBinIdx].label);
         if (prevBtn) prevBtn.disabled = !hasOrigin || steps.length === 0;
         if (nextBtn) nextBtn.disabled = !hasOrigin || steps.length === 0;
       } else {
-        valueEl.textContent = 'すべて';
+        setValueText('すべて');
         if (prevBtn) prevBtn.disabled = !hasOrigin || steps.length === 0;
         if (nextBtn) nextBtn.disabled = !hasOrigin || steps.length === 0;
       }
@@ -7166,6 +7204,7 @@
     cancelReachSliderPending();
     lastReachBaseLayersVisible = null;
     if (options.resetOrigin) {
+      REACH_STATE.isMobileCompact = false;
       REACH_STATE.originId = null;
       REACH_STATE.currentResult = null;
       REACH_STATE.fareSteps = [];
@@ -7177,6 +7216,8 @@
       REACH_STATE.filterSliderIdx = -1;
       const originInput = document.getElementById('reach-origin-input');
       if (originInput) clearStationInputValue(originInput);
+      const originClearBtn = document.getElementById('btn-reach-origin-clear');
+      if (originClearBtn) originClearBtn.style.display = 'none';
       const metaEl = document.getElementById('reach-calc-meta');
       if (metaEl) metaEl.style.display = 'none';
     }
@@ -7221,6 +7262,7 @@
     syncReachSliderUI();
     const matchedSection = document.getElementById('reach-matched-section');
     if (matchedSection) matchedSection.style.display = 'none';
+    syncReachCompactUI();
 
     if (!isRouteHighlighted()) {
       resetAllMapStyles();
@@ -7264,6 +7306,7 @@
       renderReachLegendAndFilters();
       updateReachMatchedOverlayAndList();
     }
+    syncReachCompactUI();
     if (STATE.selectedStationId) {
       updateStationSheetReachInfo(STATE.selectedStationId);
     }
@@ -7277,6 +7320,42 @@
     }
   }
 
+  function syncReachCompactUI() {
+    const panel = document.getElementById('reach-panel');
+    if (!panel) return;
+    const isMobile = window.innerWidth <= 768;
+    if (!isMobile) {
+      panel.style.transform = '';
+      panel.style.transition = '';
+    }
+    const hasOrigin = !!(REACH_STATE.originId && REACH_STATE.currentResult);
+    const isCompact = !!(isMobile && REACH_STATE.isOpen && hasOrigin && REACH_STATE.isMobileCompact);
+    panel.classList.toggle('is-compact', isCompact);
+
+    const originEl = document.getElementById('reach-compact-origin');
+    if (originEl) {
+      const originSt = REACH_STATE.originId ? STATIONS[REACH_STATE.originId] : null;
+      originEl.textContent = originSt ? getStationUiName(originSt) : '';
+    }
+
+    const collapseBtn = document.getElementById('btn-reach-collapse');
+    if (collapseBtn) {
+      collapseBtn.style.display = (isMobile && hasOrigin && !isCompact) ? 'inline-flex' : 'none';
+    }
+
+    const nextMode = (REACH_STATE.mode === 'fare') ? 'fare' : 'distance';
+    document.querySelectorAll('.reach-mode-btn, .reach-compact-mode-btn').forEach(btn => {
+      const active = (btn.getAttribute('data-mode') === nextMode);
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  }
+
+  function setReachMobileCompact(compact) {
+    REACH_STATE.isMobileCompact = !!compact;
+    syncReachCompactUI();
+  }
+
   function setReachOriginStation(stOrId, options = {}) {
     const st = typeof stOrId === 'string' ? STATIONS[stOrId] : stOrId;
     if (!st) return;
@@ -7284,6 +7363,13 @@
     const originInput = document.getElementById('reach-origin-input');
     if (originInput) {
       setStationInputValue(originInput, st);
+    }
+    const originClearBtn = document.getElementById('btn-reach-origin-clear');
+    if (originClearBtn) {
+      originClearBtn.style.display = 'flex';
+    }
+    if (window.innerWidth <= 768 && options.autoCompact !== false) {
+      REACH_STATE.isMobileCompact = true;
     }
     computeAndRenderReachability({ pan: options.pan !== false });
   }
@@ -7440,7 +7526,7 @@
       REACH_STATE.filterExactFare = null;
       REACH_STATE.filterSliderIdx = -1;
     }
-    document.querySelectorAll('.reach-mode-btn').forEach(btn => {
+    document.querySelectorAll('.reach-mode-btn, .reach-compact-mode-btn').forEach(btn => {
       const active = (btn.getAttribute('data-mode') === nextMode);
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -7505,18 +7591,26 @@
       if (toggleBtn) toggleBtn.classList.add('active');
 
       renderReachLegendAndFilters();
+      if (window.innerWidth <= 768) {
+        REACH_STATE.isMobileCompact = !!REACH_STATE.originId;
+      } else {
+        REACH_STATE.isMobileCompact = false;
+      }
       if (REACH_STATE.originId) {
         computeAndRenderReachability({ pan: false });
-      } else if (window.innerWidth > 768) {
-        setTimeout(() => {
-          const inp = document.getElementById('reach-origin-input');
-          if (inp) inp.focus();
-        }, 50);
+      } else {
+        syncReachCompactUI();
+        if (window.innerWidth > 768) {
+          setTimeout(() => {
+            const inp = document.getElementById('reach-origin-input');
+            if (inp) inp.focus();
+          }, 50);
+        }
       }
     } else {
       setReachMapPickMode(false);
       panel.style.display = 'none';
-      panel.classList.remove('is-suspended');
+      panel.classList.remove('is-suspended', 'is-compact');
       panel.style.transform = '';
       panel.style.transition = '';
       if (toggleBtn) toggleBtn.classList.remove('active');
@@ -7527,6 +7621,9 @@
   function initReachabilityUI() {
     const toggleBtn = document.getElementById('btn-toggle-reach');
     const closeBtn = document.getElementById('btn-close-reach');
+    const closeCompactBtn = document.getElementById('btn-close-reach-compact');
+    const expandBtn = document.getElementById('btn-reach-expand');
+    const collapseBtn = document.getElementById('btn-reach-collapse');
     const clearBtn = document.getElementById('btn-clear-reach');
     const originInput = document.getElementById('reach-origin-input');
     const originSuggest = document.getElementById('reach-origin-suggest');
@@ -7542,6 +7639,21 @@
     if (closeBtn) {
       closeBtn.addEventListener('click', () => {
         toggleReachPanel(false);
+      });
+    }
+    if (closeCompactBtn) {
+      closeCompactBtn.addEventListener('click', () => {
+        toggleReachPanel(false);
+      });
+    }
+    if (expandBtn) {
+      expandBtn.addEventListener('click', () => {
+        setReachMobileCompact(false);
+      });
+    }
+    if (collapseBtn) {
+      collapseBtn.addEventListener('click', () => {
+        setReachMobileCompact(true);
       });
     }
     if (clearBtn) {
@@ -7594,7 +7706,7 @@
       }, null, { skipRouteMark: true });
     }
 
-    document.querySelectorAll('.reach-mode-btn').forEach(btn => {
+    document.querySelectorAll('.reach-mode-btn, .reach-compact-mode-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         setReachMode(btn.getAttribute('data-mode'));
       });
@@ -7725,45 +7837,79 @@
       });
     }
 
-    // スマホ下部シートのスワイプ閉鎖対応
+    // スマホ下部シートのスワイプ開閉・閉鎖対応
     const panel = document.getElementById('reach-panel');
     const handle = document.getElementById('reach-sheet-handle');
     const header = panel ? panel.querySelector('.reach-panel-header') : null;
+    const compactBar = document.getElementById('reach-compact-bar');
     if (panel) {
       let dragging = false;
       let startY = 0;
-      let deltaY = 0;
+      let rawDeltaY = 0;
       const onStart = (e) => {
         if (window.innerWidth > 768) return;
-        if (e.target.closest('button') || e.target.closest('input')) return;
+        if (e.target.closest('button') || e.target.closest('input') || e.target.closest('#reach-slider-box')) return;
         if (e.touches.length !== 1) return;
         dragging = true;
         startY = e.touches[0].clientY;
-        deltaY = 0;
+        rawDeltaY = 0;
         panel.style.transition = 'none';
       };
       const onMove = (e) => {
         if (!dragging) return;
-        deltaY = Math.max(0, e.touches[0].clientY - startY);
-        if (deltaY > 5 && e.cancelable) e.preventDefault();
-        panel.style.transform = `translateY(${deltaY}px)`;
+        rawDeltaY = e.touches[0].clientY - startY;
+        const isCompact = panel.classList.contains('is-compact');
+        if (isCompact) {
+          if (Math.abs(rawDeltaY) > 5 && e.cancelable) e.preventDefault();
+          const downY = Math.max(0, rawDeltaY);
+          panel.style.transform = downY > 0 ? `translateY(${downY}px)` : '';
+        } else {
+          const downY = Math.max(0, rawDeltaY);
+          if (downY > 5 && e.cancelable) e.preventDefault();
+          panel.style.transform = `translateY(${downY}px)`;
+        }
       };
       const onEnd = () => {
         if (!dragging) return;
         dragging = false;
+        const isCompact = panel.classList.contains('is-compact');
         panel.style.transition = 'transform 0.2s ease-out';
-        if (deltaY > 80) {
-          panel.style.transform = 'translateY(100%)';
-          setTimeout(() => toggleReachPanel(false), 200);
+        if (isCompact) {
+          if (rawDeltaY < -35) {
+            panel.style.transform = '';
+            setReachMobileCompact(false);
+          } else if (rawDeltaY > 60) {
+            panel.style.transform = 'translateY(100%)';
+            setTimeout(() => toggleReachPanel(false), 200);
+          } else {
+            panel.style.transform = '';
+          }
         } else {
-          panel.style.transform = '';
+          if (rawDeltaY > 80) {
+            if (REACH_STATE.originId && REACH_STATE.currentResult) {
+              panel.style.transform = '';
+              setReachMobileCompact(true);
+            } else {
+              panel.style.transform = 'translateY(100%)';
+              setTimeout(() => toggleReachPanel(false), 200);
+            }
+          } else {
+            panel.style.transform = '';
+          }
         }
       };
-      [handle, header].forEach(el => {
+      [handle, header, compactBar].forEach(el => {
         if (!el) return;
         el.addEventListener('touchstart', onStart, { passive: true });
         el.addEventListener('touchmove', onMove, { passive: false });
         el.addEventListener('touchend', onEnd);
+        el.addEventListener('touchcancel', () => {
+          if (dragging) {
+            dragging = false;
+            panel.style.transition = 'transform 0.2s ease-out';
+            panel.style.transform = '';
+          }
+        });
       });
     }
 
@@ -7797,6 +7943,11 @@
     splitModalManualIndices: [],
     splitModalManualCache: new Map(),
     splitModalLimitTimer: null,
+    stopoverRanges: [],      // [{ startIdx, endIdx, fromId, toId, fromName, toName }]
+    stopoverInfeasibleReason: null,
+    stopoverLastFeedback: null,
+    unconstrainedSplitFare: null,
+    pendingStopoverRanges: null,
     favoriteModalMode: 'save', // 'save' | 'rename'
     favoriteEditId: null,
     cheapestPlanResult: null, // 最安きっぷ結果オブジェクト
@@ -9419,7 +9570,9 @@
           const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
           ROUTE_STATE.allSplitsResult = null;
           ROUTE_STATE.splitModalManualCache.clear();
-          if (ROUTE_STATE.appliedSplitPlan) {
+          if (ROUTE_STATE.stopoverRanges && ROUTE_STATE.stopoverRanges.length > 0) {
+            recomputeWithStopoverConstraint(baseRes);
+          } else if (ROUTE_STATE.appliedSplitPlan) {
             recalcAppliedSplitForFareType(baseRes);
           } else {
             renderMarsTicket(baseRes);
@@ -10011,6 +10164,27 @@
     if (destName) fitStationSlot(destName);
   }
 
+  function fitValidityWidth() {
+    const validityEl = document.getElementById('ticket-validity-text');
+    if (!validityEl || validityEl.style.display === 'none' || !validityEl.textContent) return;
+    validityEl.style.transform = '';
+    const card = document.getElementById('mars-ticket-card');
+    const fareBox = document.getElementById('ticket-fare-box');
+    const cardW = card ? card.clientWidth : 0;
+    if (cardW <= 0) return;
+    const u = cardW / 640;
+    const leftEdge = validityEl.offsetLeft;
+    const rightLimit = (fareBox && fareBox.offsetLeft > leftEdge)
+      ? (fareBox.offsetLeft - 12 * u)
+      : (cardW - 36 * u);
+    const availableW = rightLimit - leftEdge;
+    const contentW = Math.max(validityEl.scrollWidth, validityEl.offsetWidth);
+    if (availableW > 0 && contentW > availableW) {
+      const ratio = Math.max(0.45, availableW / contentW);
+      validityEl.style.transform = `scaleX(${ratio.toFixed(3)})`;
+    }
+  }
+
   function fitStopoverWidth() {
     const stopoverEl = document.getElementById('ticket-stopover-text');
     if (!stopoverEl || stopoverEl.style.display === 'none' || !stopoverEl.textContent) return;
@@ -10280,6 +10454,7 @@
         const ed = eDate.getDate();
         validityTextEl.innerHTML = `<span class="v-num">${m}</span><span class="v-txt">月</span><span class="v-num">${d}</span><span class="v-txt">日から</span><span class="v-num">${em}</span><span class="v-txt">月</span><span class="v-num">${ed}</span><span class="v-txt">日まで有効</span>`;
       }
+      fitValidityWidth();
     }
 
     const stopoverTextEl = document.getElementById('ticket-stopover-text');
@@ -11216,6 +11391,7 @@
           requireOneWay: !!ROUTE_STATE.requireOneWay,
           useShinkansen: ROUTE_STATE.useShinkansen,
           shsegs: (ROUTE_STATE.shinkansenSegments || []).map(s => ({ fromId: s.fromId, toId: s.toId })),
+          stopoverRanges: (ROUTE_STATE.stopoverRanges || []).map(r => ({ fromId: r.fromId, toId: r.toId })),
           fareType: ROUTE_STATE.currentFareType || 'adult',
           fare: fare,
           km: result.totalKm,
@@ -11238,7 +11414,8 @@
           h.destId === item.destId &&
           JSON.stringify(h.viaIds) === JSON.stringify(item.viaIds) &&
           h.useShinkansen === item.useShinkansen &&
-          JSON.stringify(h.shsegs || []) === JSON.stringify(item.shsegs || []);
+          JSON.stringify(h.shsegs || []) === JSON.stringify(item.shsegs || []) &&
+          JSON.stringify(h.stopoverRanges || []) === JSON.stringify(item.stopoverRanges || []);
       });
       if (existingIdx >= 0) {
         history.splice(existingIdx, 1);
@@ -11424,6 +11601,10 @@
       renderShinkansenSegmentsList();
     }
 
+    ROUTE_STATE.pendingStopoverRanges = (!isCheapest && Array.isArray(h.stopoverRanges) && h.stopoverRanges.length > 0)
+      ? h.stopoverRanges.map(r => ({ fromId: r.fromId, toId: r.toId }))
+      : null;
+
     ROUTE_STATE.currentFareType = h.fareType || 'adult';
     const fareBtns = document.querySelectorAll('.fare-type-btn');
     fareBtns.forEach(b => {
@@ -11538,6 +11719,7 @@
       requireOneWay: !!ROUTE_STATE.requireOneWay,
       useShinkansen: !!ROUTE_STATE.useShinkansen,
       shsegs: (ROUTE_STATE.shinkansenSegments || []).map(s => ({ fromId: s.fromId, toId: s.toId })),
+      stopoverRanges: (ROUTE_STATE.stopoverRanges || []).map(r => ({ fromId: r.fromId, toId: r.toId })),
       fareType,
       fare,
       km: baseRes.totalKm || 0
@@ -11558,7 +11740,8 @@
       a.destId === b.destId &&
       JSON.stringify(a.viaIds || []) === JSON.stringify(b.viaIds || []) &&
       !!a.useShinkansen === !!b.useShinkansen &&
-      JSON.stringify(a.shsegs || []) === JSON.stringify(b.shsegs || []);
+      JSON.stringify(a.shsegs || []) === JSON.stringify(b.shsegs || []) &&
+      JSON.stringify(a.stopoverRanges || []) === JSON.stringify(b.stopoverRanges || []);
   }
 
   function updateFavoriteSaveButtonsUI() {
@@ -11600,6 +11783,7 @@
       preferStopover: seed.preferStopover,
       useShinkansen: seed.useShinkansen,
       shsegs: seed.shsegs,
+      stopoverRanges: seed.stopoverRanges || [],
       fareType: seed.fareType,
       fare: seed.fare,
       km: seed.km
@@ -11835,6 +12019,10 @@
       const segStrs = shsegs.map(s => `${s.fromId}:${s.toId}`);
       params.set('shsegs', segStrs.join(','));
     }
+    if (mode !== 'cheapest' && ROUTE_STATE.stopoverRanges && ROUTE_STATE.stopoverRanges.length > 0) {
+      const rangeStrs = ROUTE_STATE.stopoverRanges.map(r => `${r.fromId}:${r.toId}`);
+      params.set('stopover', rangeStrs.join(','));
+    }
     const fareType = result.selectedFareType || ROUTE_STATE.currentFareType;
     if (fareType && fareType !== 'adult') {
       params.set('fare', fareType);
@@ -11922,6 +12110,20 @@
       renderShinkansenSegmentsList();
     }
 
+    ROUTE_STATE.pendingStopoverRanges = null;
+    if (mode !== 'cheapest') {
+      const stopoverParam = params.get('stopover');
+      if (stopoverParam && stopoverParam.includes(':')) {
+        const parsedRanges = stopoverParam.split(',').map(p => p.trim()).filter(Boolean).map(pair => {
+          const [fId, tId] = pair.split(':');
+          return (fId && tId && STATIONS[fId] && STATIONS[tId]) ? { fromId: fId, toId: tId } : null;
+        }).filter(Boolean);
+        if (parsedRanges.length > 0) {
+          ROUTE_STATE.pendingStopoverRanges = parsedRanges;
+        }
+      }
+    }
+
     const fare = params.get('fare');
     if (fare === 'child' || fare === 'student') {
       ROUTE_STATE.currentFareType = fare;
@@ -12003,6 +12205,7 @@
       if (ROUTE_STATE.lastResult) {
         fitTicketRowWidth();
         fitTicketViaWidth(ROUTE_STATE.lastResult.marsString || '(直通)');
+        fitValidityWidth();
         fitStopoverWidth();
       }
 
@@ -12803,6 +13006,16 @@
       return;
     }
 
+    const prevStopoverSeed = ROUTE_STATE.pendingStopoverRanges ||
+      ((ROUTE_STATE.stopoverRanges && ROUTE_STATE.stopoverRanges.length > 0)
+        ? ROUTE_STATE.stopoverRanges.map(r => ({ fromId: r.fromId, toId: r.toId }))
+        : null);
+    ROUTE_STATE.pendingStopoverRanges = null;
+    ROUTE_STATE.stopoverRanges = [];
+    ROUTE_STATE.stopoverInfeasibleReason = null;
+    ROUTE_STATE.stopoverLastFeedback = null;
+    ROUTE_STATE.unconstrainedSplitFare = null;
+
     ROUTE_STATE.baseRouteResult = result;
     ROUTE_STATE.lastResult = result;
     ROUTE_STATE.routeSplitResult = null;
@@ -12818,6 +13031,25 @@
 
     if (cheapestContainer) cheapestContainer.style.display = 'none';
 
+    if (prevStopoverSeed && prevStopoverSeed.length > 0 && window.JR_OPTIMIZER_ENGINE && window.JR_OPTIMIZER_ENGINE.resolveStopoverRanges) {
+      const resolved = window.JR_OPTIMIZER_ENGINE.resolveStopoverRanges(result, prevStopoverSeed, STATIONS);
+      if (resolved && resolved.active && resolved.valid && Array.isArray(resolved.ranges) && resolved.ranges.length > 0) {
+        ROUTE_STATE.stopoverRanges = resolved.ranges;
+      }
+    }
+
+    // 重複区間あり時の案内バー制御
+    if (overlapGuide) {
+      overlapGuide.style.display = (!result.isOneWayTrip) ? 'flex' : 'none';
+    }
+
+    // デフォルトでは自動分割パネルを表示せず、通し1枚＋「分割・区切り比較」ボタンを表示
+    applyThroughRouteResult(result);
+
+    if (ROUTE_STATE.stopoverRanges.length > 0) {
+      recomputeWithStopoverConstraint(result);
+    }
+
     // URLクエリ同期 & 探索履歴保存
     syncRouteToUrl({
       ...result,
@@ -12829,18 +13061,11 @@
     });
     saveRouteHistory(result);
 
-    // 重複区間あり時の案内バー制御
-    if (overlapGuide) {
-      overlapGuide.style.display = (!result.isOneWayTrip) ? 'flex' : 'none';
-    }
-
-    // デフォルトでは自動分割パネルを表示せず、通し1枚＋「分割・区切り比較」ボタンを表示
-    applyThroughRouteResult(result);
-
     resultContainer.style.display = 'block';
     const activeTicketResult = ROUTE_STATE.lastResult || result;
     fitTicketRowWidth();
     fitTicketViaWidth(activeTicketResult.marsString || '(直通)');
+    fitValidityWidth();
     fitStopoverWidth();
 
     // スマホ結果表示モード (ボトムシート Half 展開 & サマリーバー更新)
@@ -12942,15 +13167,22 @@
   function isRouteEligibleForSplit(baseResult) {
     if (!baseResult || !baseResult.success) return { eligible: false, reason: '経路がありません。' };
     if (baseResult.isOneWayTrip === false) return { eligible: false, reason: '重複区間を含む経路は分割比較できません。' };
-    if (!baseResult.fareRules || baseResult.fareRules.isAvailable === false) return { eligible: false, reason: '発売不可区間を含むため分割比較できません。' };
     if (!Array.isArray(baseResult.fullSegments) || baseResult.fullSegments.length < 2) return { eligible: false, reason: '通過駅が1駅以下のため分割比較できません。' };
+    if (!baseResult.fareRules || baseResult.fareRules.isAvailable === false) {
+      if (baseResult.fareRules && baseResult.fareRules.isSuburbanOnly === true) {
+        return { eligible: true, suburbanLoopOnly: true, reason: '' };
+      }
+      return { eligible: false, reason: '発売不可区間を含むため分割比較できません。' };
+    }
     return { eligible: true, reason: '' };
   }
 
   function updateRouteSplitActionBar(baseResult) {
     const actionBar = document.getElementById('route-split-action-bar');
     const openBtn = document.getElementById('btn-open-split-modal');
+    const statusWrap = document.getElementById('route-split-action-status-wrap');
     const statusEl = document.getElementById('route-split-action-status');
+    const clearActionBtn = document.getElementById('btn-clear-stopover-action');
     if (!actionBar || !openBtn) return;
 
     if (ROUTE_STATE.searchMode !== 'route' || !baseResult || !baseResult.success) {
@@ -12963,13 +13195,38 @@
     openBtn.disabled = !check.eligible;
     openBtn.title = check.eligible ? '自動分割一覧・途中駅区切りを比較' : check.reason;
 
-    if (statusEl) {
-      if (ROUTE_STATE.appliedSplitPlan && check.eligible) {
+    if (statusWrap && statusEl) {
+      const hasStopover = Array.isArray(ROUTE_STATE.stopoverRanges) && ROUTE_STATE.stopoverRanges.length > 0;
+      const rangeLabel = hasStopover ? formatStopoverRangesLabel(ROUTE_STATE.stopoverRanges) : '';
+
+      if (hasStopover && isStopoverBarEligible(baseResult)) {
+        if (ROUTE_STATE.stopoverInfeasibleReason) {
+          statusEl.textContent = `途中下車し放題不可: ${rangeLabel}（クリックで対策確認）`;
+          statusEl.classList.add('is-error');
+          statusEl.title = ROUTE_STATE.stopoverInfeasibleReason.message || '';
+        } else if (ROUTE_STATE.appliedSplitPlan && ROUTE_STATE.appliedSplitPlan.hasStopoverConstraint) {
+          statusEl.textContent = `途中下車し放題: ${rangeLabel}`;
+          statusEl.classList.remove('is-error');
+          statusEl.title = ROUTE_STATE.appliedSplitPlan.label || '';
+        } else {
+          statusEl.textContent = `途中下車し放題: ${rangeLabel}`;
+          statusEl.classList.remove('is-error');
+          statusEl.title = '';
+        }
+        statusWrap.style.display = 'inline-flex';
+        if (clearActionBtn) clearActionBtn.style.display = 'inline-flex';
+      } else if (ROUTE_STATE.appliedSplitPlan && check.eligible) {
         statusEl.textContent = `適用中：${ROUTE_STATE.appliedSplitPlan.shortLabel}`;
-        statusEl.style.display = 'inline-flex';
+        statusEl.classList.remove('is-error');
+        statusEl.title = '';
+        statusWrap.style.display = 'inline-flex';
+        if (clearActionBtn) clearActionBtn.style.display = 'none';
       } else {
         statusEl.textContent = '';
-        statusEl.style.display = 'none';
+        statusEl.classList.remove('is-error');
+        statusEl.title = '';
+        statusWrap.style.display = 'none';
+        if (clearActionBtn) clearActionBtn.style.display = 'none';
       }
     }
   }
@@ -12993,6 +13250,7 @@
     renderRouteSectionsList(baseResult.sections || []);
     fitTicketRowWidth();
     fitTicketViaWidth(baseResult.marsString || '(直通)');
+    fitValidityWidth();
     fitStopoverWidth();
     drawRouteOnMap(baseResult);
     updateRouteSplitActionBar(baseResult);
@@ -13007,15 +13265,352 @@
     }
   }
 
+  function formatStopoverRangesLabel(ranges) {
+    if (!Array.isArray(ranges) || ranges.length === 0) return '';
+    return ranges.map(r => `${r.fromName || r.fromId}〜${r.toName || r.toId}`).join('・');
+  }
+
+  function isStopoverBarEligible(baseResult) {
+    return ROUTE_STATE.searchMode === 'route' &&
+      !!(baseResult && baseResult.success && baseResult.isOneWayTrip !== false &&
+         Array.isArray(baseResult.fullSegments) && baseResult.fullSegments.length >= 2);
+  }
+
+  function populateStopoverRangeSelects(baseResult) {
+    const fromSel = document.getElementById('stopover-range-from');
+    const toSel = document.getElementById('stopover-range-to');
+    if (!fromSel || !toSel || !baseResult || !Array.isArray(baseResult.fullSegments)) return;
+
+    const segs = baseResult.fullSegments;
+    const N = segs.length;
+    const nodeIds = [segs[0].from, ...segs.map(s => s.to)];
+    const viaSet = new Set(Array.isArray(baseResult.viaIds) ? baseResult.viaIds : []);
+
+    let cumTenths = 0;
+    const optionsHtml = [];
+    for (let idx = 0; idx <= N; idx++) {
+      if (idx > 0) {
+        const prevSeg = segs[idx - 1];
+        cumTenths += Math.round((prevSeg.dist !== undefined ? prevSeg.dist : (prevSeg.km || 0)) * 10);
+      }
+      const stId = nodeIds[idx];
+      const st = (typeof STATIONS !== 'undefined' && STATIONS[stId]) ? STATIONS[stId] : null;
+      const stName = st ? getStationUiName(st) : stId;
+      const isTransfer = idx > 0 && idx < N && segs[idx - 1].lineId !== segs[idx].lineId;
+      const tags = [];
+      if (idx === 0) tags.push('発');
+      else if (idx === N) tags.push('着');
+      else if (viaSet.has(stId)) tags.push('経由');
+      else if (isTransfer) tags.push('乗換');
+      const tagStr = tags.length > 0 ? `[${tags.join('/')}] ` : '';
+      optionsHtml.push(`<option value="${idx}" data-station-id="${escapeHtml(stId)}">${escapeHtml(tagStr + stName)} (${(cumTenths / 10).toFixed(1)}km)</option>`);
+    }
+
+    const html = optionsHtml.join('');
+    fromSel.innerHTML = html;
+    toSel.innerHTML = html;
+
+    const activeRange = (ROUTE_STATE.stopoverRanges && ROUTE_STATE.stopoverRanges.length > 0)
+      ? ROUTE_STATE.stopoverRanges[0]
+      : null;
+
+    if (activeRange) {
+      fromSel.value = String(activeRange.startIdx);
+      toSel.value = String(activeRange.endIdx);
+    } else {
+      const viaIndices = [];
+      for (let idx = 1; idx < N; idx++) {
+        if (viaSet.has(nodeIds[idx])) viaIndices.push(idx);
+      }
+      const defStart = viaIndices.length >= 2 ? viaIndices[0] : (viaIndices.length === 1 ? 0 : 0);
+      const defEnd = viaIndices.length >= 2 ? viaIndices[viaIndices.length - 1] : (viaIndices.length === 1 ? viaIndices[0] : N);
+      fromSel.value = String(defStart);
+      toSel.value = String(defEnd);
+    }
+
+    const applyBtn = document.getElementById('btn-apply-stopover-range');
+    if (applyBtn) {
+      applyBtn.disabled = (fromSel.value === toSel.value);
+    }
+  }
+
+  function renderStopoverRangeFeedback(feedback) {
+    const fbEl = document.getElementById('stopover-range-feedback');
+    if (!fbEl) return;
+    if (!feedback || !feedback.message) {
+      fbEl.innerHTML = '';
+      fbEl.className = 'stopover-range-feedback';
+      fbEl.style.display = 'none';
+      return;
+    }
+
+    fbEl.className = 'stopover-range-feedback ' +
+      (feedback.type === 'error' ? 'is-error' : (feedback.type === 'warn' ? 'is-warn' : 'is-success'));
+    let html = `<div>${escapeHtml(feedback.message)}</div>`;
+
+    if (Array.isArray(feedback.bypassSuggestions) && feedback.bypassSuggestions.length > 0) {
+      html += '<div class="stopover-bypass-actions">';
+      feedback.bypassSuggestions.forEach((s, idx) => {
+        const label = `${s.pair ? s.pair.name : '新幹線'}組込・再検索` + (Number.isFinite(s.cheapestValidFare) ? `（￥${s.cheapestValidFare.toLocaleString()}）` : '');
+        html += `<button type="button" class="btn-stopover-shinkansen-bypass" data-bypass-idx="${idx}">${escapeHtml(label)}</button>`;
+      });
+      html += '</div>';
+    }
+
+    fbEl.innerHTML = html;
+    fbEl.style.display = 'flex';
+
+    if (Array.isArray(feedback.bypassSuggestions) && feedback.bypassSuggestions.length > 0) {
+      fbEl.querySelectorAll('.btn-stopover-shinkansen-bypass').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.getAttribute('data-bypass-idx'), 10);
+          const sugg = feedback.bypassSuggestions[idx];
+          if (sugg) applyShinkansenBypassSuggestion(sugg);
+        });
+      });
+    }
+  }
+
+  function renderStopoverRangeBar(baseResult, feedback = undefined) {
+    const bar = document.getElementById('stopover-range-bar');
+    const pill = document.getElementById('stopover-range-pill');
+    const clearBtn = document.getElementById('btn-clear-stopover-range');
+    if (!bar) return;
+
+    if (!isStopoverBarEligible(baseResult)) {
+      bar.style.display = 'none';
+      renderStopoverRangeFeedback(null);
+      return;
+    }
+
+    bar.style.display = 'flex';
+    const hasActive = Array.isArray(ROUTE_STATE.stopoverRanges) && ROUTE_STATE.stopoverRanges.length > 0;
+    bar.classList.toggle('is-active', hasActive);
+
+    populateStopoverRangeSelects(baseResult);
+
+    if (pill) {
+      if (hasActive) {
+        pill.textContent = formatStopoverRangesLabel(ROUTE_STATE.stopoverRanges);
+        pill.style.display = 'inline-flex';
+      } else {
+        pill.textContent = '';
+        pill.style.display = 'none';
+      }
+    }
+
+    if (clearBtn) clearBtn.disabled = !hasActive;
+
+    if (feedback !== undefined) {
+      ROUTE_STATE.stopoverLastFeedback = feedback;
+      renderStopoverRangeFeedback(feedback);
+    } else if (ROUTE_STATE.stopoverLastFeedback) {
+      renderStopoverRangeFeedback(ROUTE_STATE.stopoverLastFeedback);
+    } else {
+      renderStopoverRangeFeedback(null);
+    }
+  }
+
+  function applyShinkansenBypassSuggestion(suggestion) {
+    if (!suggestion) return;
+    const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+    const savedRanges = (ROUTE_STATE.stopoverRanges || []).map(r => ({ fromId: r.fromId, toId: r.toId }));
+    ROUTE_STATE.pendingStopoverRanges = savedRanges.length > 0 ? savedRanges : null;
+
+    if (Array.isArray(suggestion.viaIds) && typeof addViaStationRow === 'function') {
+      const viaContainer = document.getElementById('route-via-container');
+      if (viaContainer) viaContainer.innerHTML = '';
+      suggestion.viaIds.forEach(vId => {
+        const vSt = (typeof STATIONS !== 'undefined' && STATIONS[vId]) ? STATIONS[vId] : null;
+        if (vSt) addViaStationRow(vSt);
+      });
+      if (typeof updateViaStationNumbers === 'function') updateViaStationNumbers();
+    }
+
+    if (Array.isArray(suggestion.shinkansenSegments)) {
+      ROUTE_STATE.shinkansenSegments = [];
+      suggestion.shinkansenSegments.forEach(seg => {
+        if (seg.fromId && seg.toId && typeof STATIONS !== 'undefined' && STATIONS[seg.fromId] && STATIONS[seg.toId]) {
+          addShinkansenSegment(STATIONS[seg.fromId], STATIONS[seg.toId]);
+        }
+      });
+      if (typeof renderShinkansenSegmentsList === 'function') renderShinkansenSegmentsList();
+    }
+
+    ROUTE_STATE.useShinkansen = true;
+    const shChk = document.getElementById('chk-use-shinkansen');
+    if (shChk) shChk.checked = true;
+
+    executeRouteSearch();
+  }
+
+  function buildStopoverConstraintFeedbackText(planFare, throughFare, unconstrainedFare) {
+    const parts = [`制約適用中：￥${planFare.toLocaleString()}`];
+    if (Number.isFinite(throughFare) && throughFare > 0) {
+      parts.push(`通し ￥${throughFare.toLocaleString()} より ${formatDiffText(planFare - throughFare)}`);
+    }
+    if (Number.isFinite(unconstrainedFare) && unconstrainedFare > 0) {
+      const diffU = planFare - unconstrainedFare;
+      parts.push(diffU === 0
+        ? `制約なし最安 ￥${unconstrainedFare.toLocaleString()} と同額`
+        : `制約なし最安 ￥${unconstrainedFare.toLocaleString()} より ${formatDiffText(diffU)}`);
+    }
+    return `${parts[0]}（${parts.slice(1).join(' / ')}）`;
+  }
+
+  function recomputeWithStopoverConstraint(baseRes) {
+    if (!baseRes || !window.JR_OPTIMIZER_ENGINE) return;
+    const fareType = ROUTE_STATE.currentFareType || 'adult';
+    const ranges = ROUTE_STATE.stopoverRanges || [];
+    if (ranges.length === 0) {
+      resetAppliedSplitToThrough();
+      renderStopoverRangeBar(baseRes, null);
+      return;
+    }
+
+    let allRes = null;
+    let unconstrainedRes = null;
+    try {
+      allRes = window.JR_OPTIMIZER_ENGINE.findAllSplitPatterns(baseRes, {
+        fareType,
+        maxSplits: 8,
+        maxPatternsPerSplit: 20,
+        stopoverRanges: ranges,
+        skipGeometry: false
+      });
+      if (baseRes.fareRules && baseRes.fareRules.isAvailable !== false) {
+        unconstrainedRes = window.JR_OPTIMIZER_ENGINE.findOptimalSplitTickets(baseRes, {
+          fareType,
+          skipGeometry: true
+        });
+      }
+    } catch (err) {
+      console.warn('Stopover constraint optimization failed:', err);
+    }
+
+    const unconstrainedFare = (unconstrainedRes && Number.isFinite(unconstrainedRes.cheapestSplitFare))
+      ? unconstrainedRes.cheapestSplitFare
+      : null;
+    ROUTE_STATE.allSplitsResult = allRes;
+    ROUTE_STATE.unconstrainedSplitFare = unconstrainedFare;
+    if (allRes && Array.isArray(allRes.levels) && allRes.levels.length > 0) {
+      ROUTE_STATE.splitModalSelectedLevelIdx = allRes.levels.length - 1;
+      ROUTE_STATE.splitModalSelectedPatternIdx = 0;
+    }
+
+    if (!allRes || !allRes.hasValidSolution || !Array.isArray(allRes.levels) || allRes.levels.length === 0) {
+      const reason = allRes && allRes.infeasibleReason;
+      ROUTE_STATE.stopoverInfeasibleReason = reason || {
+        message: '指定した途中下車し放題区間を満たす分割案を構成できませんでした。',
+        shinkansenBypassSuggestions: []
+      };
+      applyThroughRouteResult(baseRes);
+      const fb = {
+        type: 'error',
+        message: ROUTE_STATE.stopoverInfeasibleReason.message,
+        bypassSuggestions: ROUTE_STATE.stopoverInfeasibleReason.shinkansenBypassSuggestions || []
+      };
+      renderStopoverRangeBar(baseRes, fb);
+      if (!ROUTE_STATE.splitModalOpen) {
+        ROUTE_STATE.splitModalTab = 'auto';
+        openSplitCompareModal();
+      } else {
+        renderSplitModalAutoTab();
+      }
+      return;
+    }
+
+    ROUTE_STATE.stopoverInfeasibleReason = null;
+    const bestLevel = allRes.levels[allRes.levels.length - 1];
+    const bestPat = (bestLevel.patterns && bestLevel.patterns[0]) || null;
+    if (!bestPat) return;
+
+    const rangeLabel = formatStopoverRangesLabel(ranges);
+    const planLabel = bestLevel.splitCount <= 1
+      ? `途中下車し放題（通し1枚・${rangeLabel}対応）`
+      : `${bestLevel.splitBreaks}分割（${bestLevel.splitCount}枚：${bestPat.splitStationNames.join('・')}）`;
+
+    const fbMsg = buildStopoverConstraintFeedbackText(bestPat.totalFare, allRes.throughFare, unconstrainedFare);
+    ROUTE_STATE.stopoverLastFeedback = {
+      type: allRes.throughSatisfiesStopover === false ? 'warn' : 'success',
+      message: allRes.throughSatisfiesStopover === false
+        ? `${fbMsg} · 通し1枚はゾーン制約等で不可のため分割案のみ表示`
+        : fbMsg
+    };
+
+    applySplitPlanToMainView({
+      mode: 'auto',
+      hasStopoverConstraint: true,
+      stopoverRanges: ranges.slice(),
+      unconstrainedCheapestFare: unconstrainedFare,
+      label: planLabel,
+      shortLabel: bestLevel.splitCount <= 1
+        ? `途中下車し放題(${rangeLabel})`
+        : `${bestLevel.splitBreaks}分割・${rangeLabel}`,
+      boundaries: bestPat.boundaries.slice(),
+      totalFare: bestPat.totalFare,
+      throughFare: allRes.throughFare,
+      diffFromThrough: bestPat.diffFromThrough,
+      tickets: bestPat.tickets
+    });
+
+    renderStopoverRangeBar(baseRes, ROUTE_STATE.stopoverLastFeedback);
+  }
+
+  function clearStopoverRangeConstraint(options = {}) {
+    const stayInModal = !!options.stayInModal;
+    ROUTE_STATE.stopoverRanges = [];
+    ROUTE_STATE.pendingStopoverRanges = null;
+    ROUTE_STATE.stopoverInfeasibleReason = null;
+    ROUTE_STATE.stopoverLastFeedback = null;
+    ROUTE_STATE.unconstrainedSplitFare = null;
+    ROUTE_STATE.allSplitsResult = null;
+    const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+    if (baseRes) {
+      if (!stayInModal || (ROUTE_STATE.appliedSplitPlan && ROUTE_STATE.appliedSplitPlan.hasStopoverConstraint)) {
+        applyThroughRouteResult(baseRes);
+      } else {
+        updateRouteSplitActionBar(baseRes);
+      }
+      renderStopoverRangeBar(baseRes, null);
+      syncRouteToUrl({
+        ...baseRes,
+        options: {
+          mode: ROUTE_STATE.requireOneWay ? 'oneway' : 'shortest',
+          useShinkansen: ROUTE_STATE.useShinkansen,
+          shinkansenSegments: ROUTE_STATE.shinkansenSegments
+        }
+      });
+    }
+    if (stayInModal && ROUTE_STATE.splitModalOpen) {
+      renderSplitModalAutoTab();
+    }
+  }
+
   function renderAppliedSplitPanel(planSpec) {
     const splitPanel = document.getElementById('route-split-panel');
     const summaryTextEl = document.getElementById('route-split-summary-text');
+    const stopoverDiffEl = document.getElementById('route-split-stopover-diff');
     const ticketsListEl = document.getElementById('route-split-tickets-list');
     if (!splitPanel || !ticketsListEl || !planSpec) return;
 
     if (summaryTextEl) {
       const diffStr = formatDiffText(planSpec.diffFromThrough);
       summaryTextEl.textContent = `${planSpec.label}（合計 ￥${planSpec.totalFare.toLocaleString()} / ${diffStr}）`;
+    }
+
+    if (stopoverDiffEl) {
+      if (planSpec.hasStopoverConstraint) {
+        stopoverDiffEl.textContent = buildStopoverConstraintFeedbackText(
+          planSpec.totalFare,
+          planSpec.throughFare,
+          planSpec.unconstrainedCheapestFare
+        );
+        stopoverDiffEl.style.display = 'block';
+      } else {
+        stopoverDiffEl.textContent = '';
+        stopoverDiffEl.style.display = 'none';
+      }
     }
 
     ticketsListEl.innerHTML = '';
@@ -13031,21 +13626,29 @@
       card.style.borderLeft = `4px solid ${ticketColor}`;
 
       const validText = formatValidDaysLabel(t);
+      const coveredLabel = (t.coversStopoverRange && Array.isArray(t.coveredStopoverRanges) && t.coveredStopoverRanges.length > 0)
+        ? formatStopoverRangesLabel(t.coveredStopoverRanges)
+        : formatStopoverRangesLabel(planSpec.stopoverRanges);
+      const stopoverUnlimitedBadge = t.coversStopoverRange
+        ? `<span class="cheapest-ticket-badge badge-stopover-unlimited">途中下車し放題（${escapeHtml(coveredLabel)}対応）</span>`
+        : '';
       const stopoverBadge = t.stopoverAllowed
         ? '<span class="cheapest-ticket-badge badge-stopover">途中下車可</span>'
         : '';
+      const kmMetaPrefix = t.coversStopoverRange ? 'まとめ営業キロ: ' : '';
 
       card.innerHTML = `
         <div class="cheapest-ticket-card-header">
           <div class="cheapest-ticket-title-row">
             <span class="cheapest-ticket-num" style="background:${ticketColor};">${tIdx + 1}</span>
             <span class="cheapest-ticket-stations">${escapeHtml(t.deptName || '')} → ${escapeHtml(t.destName || '')}</span>
+            ${stopoverUnlimitedBadge}
             ${stopoverBadge}
           </div>
           <div class="cheapest-ticket-fare">￥${(t.fare || 0).toLocaleString()}</div>
         </div>
         <div class="cheapest-ticket-meta">
-          <span>${t.totalKm ? t.totalKm.toFixed(1) : 0} km · ${validText}</span>
+          <span>${kmMetaPrefix}${t.totalKm ? t.totalKm.toFixed(1) : 0} km · ${validText}${t.coversStopoverRange ? ' · 指定区間全駅途中下車可' : ''}</span>
           ${t.routeResult && t.routeResult.marsString ? `<span><em>${escapeHtml(t.routeResult.marsString)}</em></span>` : ''}
         </div>
       `;
@@ -13079,6 +13682,7 @@
     renderRouteSectionsList(ticket.routeResult.sections || []);
     fitTicketRowWidth();
     fitTicketViaWidth(ticket.routeResult.marsString || '(直通)');
+    fitValidityWidth();
     fitStopoverWidth();
 
     drawMultiTicketOnMap(planSpec, ticketIdx, {
@@ -13090,7 +13694,8 @@
 
   function applySplitPlanToMainView(planSpec) {
     const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
-    if (!planSpec || !Array.isArray(planSpec.tickets) || planSpec.tickets.length <= 1) {
+    const allowSingleConstrained = !!(planSpec && planSpec.hasStopoverConstraint && Array.isArray(planSpec.tickets) && planSpec.tickets.length === 1);
+    if (!planSpec || !Array.isArray(planSpec.tickets) || (planSpec.tickets.length <= 1 && !allowSingleConstrained)) {
       resetAppliedSplitToThrough();
       closeSplitCompareModal();
       return;
@@ -13172,7 +13777,79 @@
     const resetBtn = document.getElementById('btn-reset-to-through');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
-        resetAppliedSplitToThrough();
+        if (ROUTE_STATE.stopoverRanges && ROUTE_STATE.stopoverRanges.length > 0) {
+          clearStopoverRangeConstraint();
+        } else {
+          resetAppliedSplitToThrough();
+        }
+      });
+    }
+
+    const actionStatusEl = document.getElementById('route-split-action-status');
+    if (actionStatusEl) {
+      actionStatusEl.addEventListener('click', () => {
+        if (actionStatusEl.classList.contains('is-error')) {
+          ROUTE_STATE.splitModalTab = 'auto';
+          openSplitCompareModal();
+        }
+      });
+    }
+
+    const clearActionBtn = document.getElementById('btn-clear-stopover-action');
+    if (clearActionBtn) {
+      clearActionBtn.addEventListener('click', () => {
+        clearStopoverRangeConstraint();
+      });
+    }
+
+    const fromSel = document.getElementById('stopover-range-from');
+    const toSel = document.getElementById('stopover-range-to');
+    const applyStopoverBtn = document.getElementById('btn-apply-stopover-range');
+    const syncApplyDisabled = () => {
+      if (applyStopoverBtn && fromSel && toSel) {
+        applyStopoverBtn.disabled = (fromSel.value === toSel.value);
+      }
+    };
+    if (fromSel) fromSel.addEventListener('change', syncApplyDisabled);
+    if (toSel) toSel.addEventListener('change', syncApplyDisabled);
+
+    if (applyStopoverBtn) {
+      applyStopoverBtn.addEventListener('click', () => {
+        const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+        if (!baseRes || !fromSel || !toSel) return;
+        const idx1 = parseInt(fromSel.value, 10);
+        const idx2 = parseInt(toSel.value, 10);
+        if (!Number.isInteger(idx1) || !Number.isInteger(idx2) || idx1 === idx2) return;
+        const startIdx = Math.min(idx1, idx2);
+        const endIdx = Math.max(idx1, idx2);
+        const segs = baseRes.fullSegments || [];
+        const nodeIds = segs.length > 0 ? [segs[0].from, ...segs.map(s => s.to)] : [];
+        const fromId = nodeIds[startIdx];
+        const toId = nodeIds[endIdx];
+        const fromName = (typeof STATIONS !== 'undefined' && STATIONS[fromId] && STATIONS[fromId].name) || fromId;
+        const toName = (typeof STATIONS !== 'undefined' && STATIONS[toId] && STATIONS[toId].name) || toId;
+        ROUTE_STATE.stopoverRanges = [{ startIdx, endIdx, fromId, toId, fromName, toName }];
+        ROUTE_STATE.allSplitsResult = null;
+        ROUTE_STATE.stopoverInfeasibleReason = null;
+        ROUTE_STATE.stopoverLastFeedback = null;
+        renderStopoverRangeBar(baseRes, null);
+        updateRouteSplitActionBar(baseRes);
+        syncRouteToUrl({
+          ...baseRes,
+          options: {
+            mode: ROUTE_STATE.requireOneWay ? 'oneway' : 'shortest',
+            useShinkansen: ROUTE_STATE.useShinkansen,
+            shinkansenSegments: ROUTE_STATE.shinkansenSegments
+          }
+        });
+        renderSplitModalAutoTab();
+      });
+    }
+
+    const clearStopoverBtn = document.getElementById('btn-clear-stopover-range');
+    if (clearStopoverBtn) {
+      clearStopoverBtn.addEventListener('click', () => {
+        clearStopoverRangeConstraint({ stayInModal: true });
       });
     }
 
@@ -13223,20 +13900,42 @@
         const pat = lvl.patterns[ROUTE_STATE.splitModalSelectedPatternIdx] || lvl.patterns[0];
         if (!pat) return;
 
-        if (lvl.splitCount <= 1) {
+        const hasConstraint = !!(allRes.hasStopoverConstraint && ROUTE_STATE.stopoverRanges && ROUTE_STATE.stopoverRanges.length > 0);
+        const rangeLabel = hasConstraint ? formatStopoverRangesLabel(ROUTE_STATE.stopoverRanges) : '';
+
+        if (lvl.splitCount <= 1 && !hasConstraint) {
           applySplitPlanToMainView(null);
           return;
         }
         applySplitPlanToMainView({
           mode: 'auto',
-          label: `${lvl.splitBreaks}分割（${lvl.splitCount}枚：${pat.splitStationNames.join('・')}）`,
-          shortLabel: `${lvl.splitBreaks}分割（${lvl.splitCount}枚）`,
+          hasStopoverConstraint: hasConstraint,
+          stopoverRanges: hasConstraint ? ROUTE_STATE.stopoverRanges.slice() : [],
+          unconstrainedCheapestFare: hasConstraint ? ROUTE_STATE.unconstrainedSplitFare : null,
+          label: lvl.splitCount <= 1
+            ? `途中下車し放題（通し1枚・${rangeLabel}対応）`
+            : `${lvl.splitBreaks}分割（${lvl.splitCount}枚：${pat.splitStationNames.join('・')}）`,
+          shortLabel: lvl.splitCount <= 1
+            ? `途中下車し放題(${rangeLabel})`
+            : (hasConstraint ? `${lvl.splitBreaks}分割・${rangeLabel}` : `${lvl.splitBreaks}分割（${lvl.splitCount}枚）`),
           boundaries: pat.boundaries.slice(),
           totalFare: pat.totalFare,
           throughFare: allRes.throughFare,
           diffFromThrough: pat.diffFromThrough,
           tickets: pat.tickets
         });
+        const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+        if (baseRes) {
+          syncRouteToUrl({
+            ...baseRes,
+            options: {
+              mode: ROUTE_STATE.requireOneWay ? 'oneway' : 'shortest',
+              useShinkansen: ROUTE_STATE.useShinkansen,
+              shinkansenSegments: ROUTE_STATE.shinkansenSegments
+            }
+          });
+          saveRouteHistory(baseRes);
+        }
       });
     }
 
@@ -13291,6 +13990,7 @@
     ROUTE_STATE.splitModalOpen = true;
     modal.style.display = 'flex';
     renderSplitModalHeader();
+    renderStopoverRangeBar(baseRes);
     switchSplitModalTab(ROUTE_STATE.splitModalTab || 'auto');
   }
 
@@ -13320,6 +14020,46 @@
     }
   }
 
+  function updateModalStopoverFeedbackFromResult(baseRes, allRes) {
+    const hasConstraint = Array.isArray(ROUTE_STATE.stopoverRanges) && ROUTE_STATE.stopoverRanges.length > 0;
+    if (!hasConstraint) {
+      ROUTE_STATE.stopoverInfeasibleReason = null;
+      renderStopoverRangeBar(baseRes, null);
+      updateRouteSplitActionBar(baseRes);
+      return;
+    }
+
+    if (!allRes || !allRes.hasValidSolution || !Array.isArray(allRes.levels) || allRes.levels.length === 0) {
+      const reason = allRes && allRes.infeasibleReason;
+      ROUTE_STATE.stopoverInfeasibleReason = reason || {
+        message: '指定した途中下車し放題区間を満たす分割案を構成できませんでした。',
+        shinkansenBypassSuggestions: []
+      };
+      renderStopoverRangeBar(baseRes, {
+        type: 'error',
+        message: ROUTE_STATE.stopoverInfeasibleReason.message,
+        bypassSuggestions: ROUTE_STATE.stopoverInfeasibleReason.shinkansenBypassSuggestions || []
+      });
+      updateRouteSplitActionBar(baseRes);
+      return;
+    }
+
+    ROUTE_STATE.stopoverInfeasibleReason = null;
+    const bestLevel = allRes.levels[allRes.levels.length - 1];
+    const fbMsg = buildStopoverConstraintFeedbackText(
+      bestLevel.bestFare,
+      allRes.throughFare,
+      ROUTE_STATE.unconstrainedSplitFare
+    );
+    renderStopoverRangeBar(baseRes, {
+      type: allRes.throughSatisfiesStopover === false ? 'warn' : 'success',
+      message: allRes.throughSatisfiesStopover === false
+        ? `${fbMsg} · 通し1枚はゾーン制約等で不可のため分割案のみ表示`
+        : fbMsg
+    });
+    updateRouteSplitActionBar(baseRes);
+  }
+
   function renderSplitModalAutoTab() {
     const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
     const loadingEl = document.getElementById('split-auto-loading');
@@ -13328,9 +14068,21 @@
     if (!baseRes || !listEl) return;
 
     const fareType = ROUTE_STATE.currentFareType || 'adult';
-    if (ROUTE_STATE.allSplitsResult && ROUTE_STATE.allSplitsResult.fareType === fareType) {
+    const hasConstraint = Array.isArray(ROUTE_STATE.stopoverRanges) && ROUTE_STATE.stopoverRanges.length > 0;
+    const cachedMatchesConstraint = ROUTE_STATE.allSplitsResult &&
+      (!!ROUTE_STATE.allSplitsResult.hasStopoverConstraint === hasConstraint) &&
+      ROUTE_STATE.allSplitsResult.fareType === fareType;
+
+    if (cachedMatchesConstraint) {
       if (loadingEl) loadingEl.style.display = 'none';
-      paintSplitModalAutoLevels(ROUTE_STATE.allSplitsResult);
+      const cached = ROUTE_STATE.allSplitsResult;
+      updateModalStopoverFeedbackFromResult(baseRes, cached);
+      if (!cached.success || (hasConstraint && !cached.hasValidSolution) || !Array.isArray(cached.levels) || cached.levels.length === 0) {
+        listEl.innerHTML = `<div class="split-manual-empty">${escapeHtml((cached.infeasibleReason && cached.infeasibleReason.message) || '分割パターンを計算できませんでした。')}</div>`;
+        if (previewEl) previewEl.style.display = 'none';
+        return;
+      }
+      paintSplitModalAutoLevels(cached);
       return;
     }
 
@@ -13341,30 +14093,51 @@
     setTimeout(() => {
       if (!ROUTE_STATE.splitModalOpen) return;
       let allRes = null;
+      let unconstrainedRes = null;
       try {
         if (window.JR_OPTIMIZER_ENGINE && window.JR_OPTIMIZER_ENGINE.findAllSplitPatterns) {
           allRes = window.JR_OPTIMIZER_ENGINE.findAllSplitPatterns(baseRes, {
             fareType,
             maxSplits: 8,
             maxPatternsPerSplit: 20,
+            stopoverRanges: ROUTE_STATE.stopoverRanges,
             skipGeometry: false
+          });
+        }
+        if (hasConstraint && baseRes.fareRules && baseRes.fareRules.isAvailable !== false && window.JR_OPTIMIZER_ENGINE && window.JR_OPTIMIZER_ENGINE.findOptimalSplitTickets) {
+          unconstrainedRes = window.JR_OPTIMIZER_ENGINE.findOptimalSplitTickets(baseRes, {
+            fareType,
+            skipGeometry: true
           });
         }
       } catch (err) {
         console.warn('findAllSplitPatterns failed:', err);
       }
 
+      if (hasConstraint) {
+        ROUTE_STATE.unconstrainedSplitFare = (unconstrainedRes && Number.isFinite(unconstrainedRes.cheapestSplitFare))
+          ? unconstrainedRes.cheapestSplitFare
+          : null;
+      }
+
       if (loadingEl) loadingEl.style.display = 'none';
-      if (!allRes || !allRes.success || !Array.isArray(allRes.levels) || allRes.levels.length === 0) {
-        listEl.innerHTML = '<div class="split-manual-empty">分割パターンを計算できませんでした。</div>';
+      ROUTE_STATE.allSplitsResult = allRes;
+      updateModalStopoverFeedbackFromResult(baseRes, allRes);
+
+      if (!allRes || !allRes.success || (hasConstraint && !allRes.hasValidSolution) || !Array.isArray(allRes.levels) || allRes.levels.length === 0) {
+        const msg = (allRes && allRes.infeasibleReason && allRes.infeasibleReason.message)
+          ? allRes.infeasibleReason.message
+          : (baseRes.fareRules && baseRes.fareRules.isSuburbanOnly && baseRes.fareRules.isAvailable === false
+            ? '大都市近郊区間内の一周経路は在来線のみでは発券できません。上の途中下車し放題区間を指定して新幹線組込案を確認できます。'
+            : '分割パターンを計算できませんでした。');
+        listEl.innerHTML = `<div class="split-manual-empty">${escapeHtml(msg)}</div>`;
         return;
       }
 
-      ROUTE_STATE.allSplitsResult = allRes;
-      // 初期選択: 最も安い段（通し最安なら0分割）
+      // 初期選択: 最も安い段
       let defaultLevelIdx = 0;
       for (let i = 0; i < allRes.levels.length; i++) {
-        if (allRes.levels[i].isCheapestOverall && allRes.levels[i].bestFare < allRes.throughFare) {
+        if (allRes.levels[i].isCheapestOverall && (allRes.levels[i].bestFare < allRes.throughFare || allRes.throughSatisfiesStopover === false)) {
           defaultLevelIdx = i;
           break;
         }
@@ -13385,7 +14158,7 @@
 
     allRes.levels.forEach((lvl, lIdx) => {
       const isSelected = (lIdx === selLevelIdx);
-      const isCheapestTag = (lvl.isCheapestOverall && lvl.bestFare < allRes.throughFare);
+      const isCheapestTag = (lvl.isCheapestOverall && (lvl.bestFare < allRes.throughFare || allRes.throughSatisfiesStopover === false));
       const isExpanded = ROUTE_STATE.splitModalExpandedLevels.has(lvl.splitCount);
       const patterns = lvl.patterns || [];
       const activePatIdx = isSelected ? Math.min(ROUTE_STATE.splitModalSelectedPatternIdx || 0, Math.max(0, patterns.length - 1)) : 0;
@@ -13534,6 +14307,12 @@
     pat.tickets.forEach((t, idx) => {
       const color = CHEAPEST_TICKET_COLORS[idx % CHEAPEST_TICKET_COLORS.length];
       const validText = formatValidDaysLabel(t);
+      const coveredLabel = (t.coversStopoverRange && Array.isArray(t.coveredStopoverRanges) && t.coveredStopoverRanges.length > 0)
+        ? formatStopoverRangesLabel(t.coveredStopoverRanges)
+        : formatStopoverRangesLabel(ROUTE_STATE.stopoverRanges);
+      const stopoverUnlimitedHtml = t.coversStopoverRange
+        ? `<span class="cheapest-ticket-badge badge-stopover-unlimited">途中下車し放題（${escapeHtml(coveredLabel)}対応）</span>`
+        : '';
       const stopoverHtml = t.stopoverAllowed
         ? '<span class="split-stopover-pill is-ok">途中下車可</span>'
         : '<span class="split-stopover-pill is-ng">下車前途無効</span>';
@@ -13547,11 +14326,12 @@
           <div class="split-preview-ticket-route">
             <span class="cheapest-ticket-num" style="background:${color};">${idx + 1}</span>
             <span>${escapeHtml(t.deptName || '')} → ${escapeHtml(t.destName || '')}</span>
+            ${stopoverUnlimitedHtml}
           </div>
           <span class="split-preview-ticket-fare">￥${(t.fare || 0).toLocaleString()}</span>
         </div>
         <div class="split-preview-ticket-meta">
-          <span>${t.totalKm ? t.totalKm.toFixed(1) : '0.0'} km</span>
+          <span>${t.coversStopoverRange ? 'まとめ営業キロ: ' : ''}${t.totalKm ? t.totalKm.toFixed(1) : '0.0'} km</span>
           <span>· ${validText}</span>
           ${stopoverHtml}
           ${marsStr ? `<span>· 経由: ${escapeHtml(marsStr)}</span>` : ''}
@@ -14110,6 +14890,7 @@
 
     fitTicketRowWidth();
     fitTicketViaWidth(ticket.routeResult.marsString || '(直通)');
+    fitValidityWidth();
     fitStopoverWidth();
 
     // 地図マルチ切符ハイライト描画
@@ -14409,10 +15190,22 @@
     closeSplitCompareModal();
     const splitActionBar = document.getElementById('route-split-action-bar');
     if (splitActionBar) splitActionBar.style.display = 'none';
+    const stopoverRangeBar = document.getElementById('stopover-range-bar');
+    if (stopoverRangeBar) stopoverRangeBar.style.display = 'none';
+    renderStopoverRangeFeedback(null);
+    const splitStopoverDiff = document.getElementById('route-split-stopover-diff');
+    if (splitStopoverDiff) {
+      splitStopoverDiff.textContent = '';
+      splitStopoverDiff.style.display = 'none';
+    }
+    const splitStatusWrap = document.getElementById('route-split-action-status-wrap');
+    if (splitStatusWrap) splitStatusWrap.style.display = 'none';
+    const clearActionBtn = document.getElementById('btn-clear-stopover-action');
+    if (clearActionBtn) clearActionBtn.style.display = 'none';
     const splitStatus = document.getElementById('route-split-action-status');
     if (splitStatus) {
       splitStatus.textContent = '';
-      splitStatus.style.display = 'none';
+      splitStatus.classList.remove('is-error');
     }
     const splitPanel = document.getElementById('route-split-panel');
     if (splitPanel) splitPanel.style.display = 'none';
@@ -14462,6 +15255,11 @@
     ROUTE_STATE.splitModalExpandedLevels.clear();
     ROUTE_STATE.splitModalManualIndices = [];
     ROUTE_STATE.splitModalManualCache.clear();
+    ROUTE_STATE.stopoverRanges = [];
+    ROUTE_STATE.stopoverInfeasibleReason = null;
+    ROUTE_STATE.stopoverLastFeedback = null;
+    ROUTE_STATE.unconstrainedSplitFare = null;
+    ROUTE_STATE.pendingStopoverRanges = null;
     ROUTE_STATE.cheapestPlanResult = null;
     ROUTE_STATE.activePlanIdx = 0;
     ROUTE_STATE.activeTicketIdx = 0;
@@ -14997,6 +15795,8 @@
     window.JR_APP = {
       fitTicketRowWidth,
       fitTicketViaWidth,
+      fitValidityWidth,
+      fitStopoverWidth,
       showTicketViaTooltip,
       hideTicketViaTooltip,
       getOrCreateTicketViaTooltip,
@@ -15070,6 +15870,8 @@
     module.exports = {
       fitTicketRowWidth,
       fitTicketViaWidth,
+      fitValidityWidth,
+      fitStopoverWidth,
       getMarsJimonDataUri,
       getStationCompanyKey,
       getTicketIssuingCompanyKey,

@@ -193,6 +193,18 @@ function executeCase(tc) {
       return { type: 'split', result: { success: false, error: routeRes ? routeRes.error : 'route failed', routeResult: routeRes } };
     }
 
+    let stopoverRanges;
+    if (Array.isArray(inp.stopoverRanges)) {
+      stopoverRanges = inp.stopoverRanges.map(r => {
+        if (Number.isInteger(r.startIdx) && Number.isInteger(r.endIdx)) {
+          return { startIdx: r.startIdx, endIdx: r.endIdx };
+        }
+        const fSt = resolveStationId(r.from, deptSt);
+        const tSt = resolveStationId(r.to, fSt);
+        return { fromId: fSt.id, toId: tSt.id };
+      });
+    }
+
     if (cmd === 'split-all') {
       if (!routeRes || !routeRes.success) {
         return { type: 'split-all', result: { success: false, error: routeRes ? routeRes.error : 'route failed', routeResult: routeRes } };
@@ -204,10 +216,12 @@ function executeCase(tc) {
         fareType: inp.fareType || 'adult',
         maxSplits: inp.maxSplits,
         maxPatternsPerSplit: inp.maxPatternsPerSplit,
+        stopoverRanges,
+        allowSplitInsideStopoverRange: inp.allowSplitInsideStopoverRange,
         skipGeometry: true,
         tracks: {}
       });
-      return { type: 'split-all', result: allRes, routeResult: routeRes, maxPatternsPerSplit: inp.maxPatternsPerSplit || 20 };
+      return { type: 'split-all', result: allRes, routeResult: routeRes, maxPatternsPerSplit: inp.maxPatternsPerSplit || 20, stopoverRanges };
     }
 
     if (cmd === 'split-manual') {
@@ -254,10 +268,12 @@ function executeCase(tc) {
 
     const splitRes = OptimizerEngine.findOptimalSplitTickets(routeRes, {
       fareType: inp.fareType || 'adult',
+      stopoverRanges,
+      allowSplitInsideStopoverRange: inp.allowSplitInsideStopoverRange,
       skipGeometry: true,
       tracks: {}
     });
-    return { type: 'split', result: splitRes, routeResult: routeRes };
+    return { type: 'split', result: splitRes, routeResult: routeRes, stopoverRanges };
   }
 
   if (cmd === 'cheapest') {
@@ -497,13 +513,55 @@ function assertCase(tc, execOut) {
       }
     }
   } else if (execOut.type === 'split') {
-    const fields = ['throughFare', 'hasCheaperSplit', 'cheapestSplitFare', 'maxSavings'];
+    const fields = ['throughFare', 'hasCheaperSplit', 'cheapestSplitFare', 'maxSavings', 'hasValidSolution', 'hasStopoverConstraint', 'throughSatisfiesStopover'];
     for (const k of fields) {
       if (exp[k] !== undefined) compareValue(k, res[k], exp[k], mismatches);
+    }
+    if (exp.infeasibleReasonCode !== undefined) {
+      compareValue('infeasibleReasonCode', res.infeasibleReason ? res.infeasibleReason.code : null, exp.infeasibleReasonCode, mismatches);
+    }
+    if (exp.hasShinkansenBypassSuggestion !== undefined) {
+      const hasSugg = !!(res.infeasibleReason && Array.isArray(res.infeasibleReason.shinkansenBypassSuggestions) && res.infeasibleReason.shinkansenBypassSuggestions.length > 0);
+      compareValue('hasShinkansenBypassSuggestion', hasSugg, exp.hasShinkansenBypassSuggestion, mismatches);
+    }
+    if (exp.cheapestSplitFareMax !== undefined && (typeof res.cheapestSplitFare !== 'number' || res.cheapestSplitFare > exp.cheapestSplitFareMax)) {
+      mismatches.push(`cheapestSplitFareMax: expected <= ${exp.cheapestSplitFareMax}, got ${res.cheapestSplitFare}`);
     }
     const cheapestSplit = (res.splits && res.splits.length > 0) ? res.splits[res.splits.length - 1] : null;
     if (exp.splitCount !== undefined) {
       compareValue('splitCount', cheapestSplit ? cheapestSplit.splitCount : 0, exp.splitCount, mismatches);
+    }
+    if (exp.verifyStopoverRanges) {
+      const ticketsToCheck = cheapestSplit && Array.isArray(cheapestSplit.tickets)
+        ? cheapestSplit.tickets
+        : (res.hasValidSolution && res.throughSatisfiesStopover && execOut.routeResult ? [{
+            sliceStart: 0,
+            sliceEnd: (execOut.routeResult.fullSegments || []).length,
+            totalKm: execOut.routeResult.totalKm,
+            stopoverAllowed: !!(execOut.routeResult.fareRules && execOut.routeResult.fareRules.stopoverAllowed),
+            coversStopoverRange: true,
+            routeResult: execOut.routeResult
+          }] : []);
+      const covering = ticketsToCheck.filter(t => t.coversStopoverRange);
+      if (covering.length === 0) {
+        mismatches.push('verifyStopoverRanges: no covering ticket marked coversStopoverRange');
+      }
+      for (const ct of covering) {
+        if (!ct.stopoverAllowed) {
+          mismatches.push(`verifyStopoverRanges: covering ticket ${ct.deptName}->${ct.destName} has stopoverAllowed=false`);
+        }
+        if (!(ct.totalKm > 100)) {
+          mismatches.push(`verifyStopoverRanges: covering ticket km=${ct.totalKm} is not > 100`);
+        }
+        if (ct.routeResult && Array.isArray(ct.stopoverTargetIds) && ct.stopoverTargetIds.length > 0) {
+          if (!OptimizerEngine.canStopoverAll(ct.routeResult, ct.stopoverTargetIds, STATIONS)) {
+            mismatches.push(`verifyStopoverRanges: canStopoverAll failed for ${ct.deptName}->${ct.destName}`);
+          }
+        }
+      }
+      if (exp.coveringTicketMinKm !== undefined && covering.some(ct => !(ct.totalKm >= exp.coveringTicketMinKm))) {
+        mismatches.push(`coveringTicketMinKm: expected >= ${exp.coveringTicketMinKm}`);
+      }
     }
     if (Array.isArray(exp.splitStationNames)) {
       const names = cheapestSplit ? (cheapestSplit.splitStationNames || []) : [];
@@ -548,7 +606,7 @@ function assertCase(tc, execOut) {
     const maxCap = execOut.maxPatternsPerSplit || 20;
     for (let lIdx = 0; lIdx < levels.length; lIdx++) {
       const lvl = levels[lIdx];
-      if (lIdx === 0 && lvl.splitCount !== 1) {
+      if (lIdx === 0 && lvl.splitCount !== 1 && res.throughSatisfiesStopover !== false) {
         mismatches.push(`level[0].splitCount: expected 1 (0分割), got ${lvl.splitCount}`);
       }
       if (lIdx > 0 && !(lvl.bestFare < levels[lIdx - 1].bestFare)) {
