@@ -158,7 +158,7 @@ const findCurrentBlock = (now, blocks, shiftStart) =>
     ? (blocks.find(b => now >= b.start && now < b.end) || null)
     : null;
 
-// ── Timer tab ──────────────────────────────────────────────
+// ── Clock tab ──────────────────────────────────────────────
 
 function tick() {
   const now   = new Date();
@@ -204,7 +204,7 @@ function openTotal() {
     renderTotal();
     totalReady = true;
   }
-  document.getElementById('timer-view').classList.add('hidden');
+  document.getElementById('clock-view').classList.add('hidden');
   document.getElementById('total-view').classList.remove('hidden');
   resetTotalAutoClose();
 }
@@ -215,7 +215,7 @@ function closeTotal() {
     hideTotalTimer = null;
   }
   document.getElementById('total-view').classList.add('hidden');
-  document.getElementById('timer-view').classList.remove('hidden');
+  document.getElementById('clock-view').classList.remove('hidden');
 }
 
 let secTapCount = 0;
@@ -379,7 +379,8 @@ document.getElementById('total-view').addEventListener('input', function() {
 // ── Total tab ──────────────────────────────────────────────
 
 const DAY_JA = ['日', '月', '火', '水', '木', '金', '土'];
-const STORAGE_PREFIX = 'timer_month_';
+const STORAGE_PREFIX = 'clock_month_';
+const LEGACY_STORAGE_PREFIX = 'timer_month_';
 
 var totalYear, totalMonth;
 
@@ -389,7 +390,16 @@ function storageKey(y, m) {
 
 function loadSettings(y, m) {
   try {
-    const raw = localStorage.getItem(storageKey(y, m));
+    const key = storageKey(y, m);
+    let raw = localStorage.getItem(key);
+    if (!raw) {
+      const legacyKey = LEGACY_STORAGE_PREFIX + y + '-' + String(m).padStart(2, '0');
+      raw = localStorage.getItem(legacyKey);
+      if (raw) {
+        localStorage.setItem(key, raw);
+        localStorage.removeItem(legacyKey);
+      }
+    }
     return raw ? JSON.parse(raw) : {};
   } catch (err) { return {}; }
 }

@@ -44,12 +44,12 @@
 | `/scaleMeasure/` | 図面スケール計測 | 間取り図・図面の縮尺キャリブレーションと実寸計測 | HTML Canvas API |
 | `/shxtUI/` | クソUI選手権 | あえて使いづらいUIコレクション | Leaflet, jsQR, Vanilla JS |
 | `/test/` | 練習用プレイグラウンド | 各種HTML/JS UIコンポーネントの動作実験場 | Vanilla JS |
-| `/timer/` | タイマー | カレンダー連動・時給/経過時間収益計算（**意図的な隠しURL・トップ非掲載**） | Google Calendar API |
+| `/clock/` | 時計 | カレンダー連動・時給/経過時間収益計算（**意図的な隠しURL・トップ非掲載**） | Google Calendar API |
 | `/learn/` | 学習ポータル | プログラミング・IT知識を図解するインタラクティブ集 | SVG / Canvas / DOM アニメーション |
 | `/fll2025/` | FLL 2025 | ロボットゲームのミッション点数計算 & タイマー（**意図的な隠しURL・トップ非掲載**） | Vanilla JS |
 | `/scoring/` | 採点カウンター | 試験・テストのマルバツ採点と正解率リアルタイム計算 | Vanilla JS, Web Audio API |
 
-> **ホームページ方針**: `/timer/` と `/fll2025/` は意図的な隠し URL としてトップページ（[index.html](index.html)）のツール一覧には掲載しない。また、[index.css](index.css) の `.emoji-zone { margin-top: 300px; }` による最下部の余白は意図されたデザインとして維持する。
+> **ホームページ方針**: `/clock/` と `/fll2025/` は意図的な隠し URL としてトップページ（[index.html](index.html)）のツール一覧には掲載しない。また、[index.css](index.css) の `.emoji-zone { margin-top: 300px; }` による最下部の余白は意図されたデザインとして維持する。
 
 ---
 
@@ -155,7 +155,7 @@
 - **ログイン画面を持つアプリ（`clip`, `naiken`, `flashcards`, `getsugaku` 等）**:
   - `<header class="page-header">` はログイン前でも常に表示し、認証情報ブロック（`.page-header-auth`）だけをログイン状態に応じて出し分ける。
 
-### 4.2 パターン B：フルスクリーン専用アプリ（`jr-map`, `mahjong-table`, `timer`）
+### 4.2 パターン B：フルスクリーン専用アプリ（`jr-map`, `mahjong-table`, `clock`）
 - 地図や卓盤など `100dvh` 全体を常時占有するアプリのみ適用。
 - `.site-footer` は置かない。
 - 戻るボタン（`.back-fab`）の **左上固定・40×40px 円形デザイン** は統一する（例外は `mahjong-table` の個人卓ビュー非表示のみ）。

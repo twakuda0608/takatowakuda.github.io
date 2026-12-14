@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const isFullscreenApp =
     path.startsWith("/jr-map") ||
     path.startsWith("/mahjong-table") ||
-    path.startsWith("/timer");
+    path.startsWith("/clock");
 
   if (!isRoot && !is404 && !path.startsWith("/mahjong-table") && !document.querySelector(".back-fab")) {
     const btn = document.createElement("button");
