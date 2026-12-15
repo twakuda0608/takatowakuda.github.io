@@ -218,6 +218,7 @@ function executeCase(tc) {
         maxPatternsPerSplit: inp.maxPatternsPerSplit,
         stopoverRanges,
         allowSplitInsideStopoverRange: inp.allowSplitInsideStopoverRange,
+        allowOverlapAcrossSplits: !!inp.allowOverlapAcrossSplits,
         skipGeometry: true,
         tracks: {}
       });
@@ -270,6 +271,7 @@ function executeCase(tc) {
       fareType: inp.fareType || 'adult',
       stopoverRanges,
       allowSplitInsideStopoverRange: inp.allowSplitInsideStopoverRange,
+      allowOverlapAcrossSplits: !!inp.allowOverlapAcrossSplits,
       skipGeometry: true,
       tracks: {}
     });
@@ -513,9 +515,45 @@ function assertCase(tc, execOut) {
       }
     }
   } else if (execOut.type === 'split') {
-    const fields = ['throughFare', 'hasCheaperSplit', 'cheapestSplitFare', 'maxSavings', 'hasValidSolution', 'hasStopoverConstraint', 'throughSatisfiesStopover'];
+    const fields = ['throughFare', 'hasCheaperSplit', 'cheapestSplitFare', 'maxSavings', 'hasValidSolution', 'hasStopoverConstraint', 'throughSatisfiesStopover', 'usesOverlapRoute'];
     for (const k of fields) {
       if (exp[k] !== undefined) compareValue(k, res[k], exp[k], mismatches);
+    }
+    if (exp.verifyNoInternalOverlap) {
+      const targetSplit = (res.splits && res.splits.length > 0) ? res.splits[res.splits.length - 1] : null;
+      const ticketsToCheck = targetSplit && Array.isArray(targetSplit.tickets)
+        ? targetSplit.tickets
+        : (res.hasValidSolution && res.throughSatisfiesStopover && execOut.routeResult ? [{
+            deptName: execOut.routeResult.deptName,
+            destName: execOut.routeResult.destName,
+            routeResult: execOut.routeResult
+          }] : []);
+      if (ticketsToCheck.length === 0) {
+        mismatches.push('verifyNoInternalOverlap: no tickets found');
+      }
+      for (const tk of ticketsToCheck) {
+        const segs = (tk.routeResult && Array.isArray(tk.routeResult.fullSegments)) ? tk.routeResult.fullSegments : [];
+        const nodes = segs.length > 0 ? [segs[0].from, ...segs.map(s => s.to)] : [];
+        const isSimpleLoop = nodes.length >= 3 && nodes[0] === nodes[nodes.length - 1];
+        const stSeen = new Set();
+        for (let idx = 0; idx < nodes.length; idx++) {
+          if (isSimpleLoop && idx === nodes.length - 1) continue;
+          if (stSeen.has(nodes[idx])) {
+            mismatches.push(`verifyNoInternalOverlap: duplicate station ${nodes[idx]} inside ticket ${tk.deptName}->${tk.destName}`);
+            break;
+          }
+          stSeen.add(nodes[idx]);
+        }
+        const edgeSeen = new Set();
+        for (const s of segs) {
+          const eKey = s.from < s.to ? `${s.lineId}::${s.from}::${s.to}` : `${s.lineId}::${s.to}::${s.from}`;
+          if (edgeSeen.has(eKey)) {
+            mismatches.push(`verifyNoInternalOverlap: duplicate edge ${eKey} inside ticket ${tk.deptName}->${tk.destName}`);
+            break;
+          }
+          edgeSeen.add(eKey);
+        }
+      }
     }
     if (exp.infeasibleReasonCode !== undefined) {
       compareValue('infeasibleReasonCode', res.infeasibleReason ? res.infeasibleReason.code : null, exp.infeasibleReasonCode, mismatches);

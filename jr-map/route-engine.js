@@ -3894,8 +3894,32 @@
       totalDist: effectiveTotalKm,
       lineRuns: lineRuns,
       allStationIds: allStationIds,
-      duplicateStationIds: duplicateStationIds
+      duplicateStationIds: duplicateStationIds,
+      shinkansenSegments: shinkansenSegs.map(s => ({ ...s })),
+      useShinkansen: !!options.useShinkansen
     };
+  }
+
+  /**
+   * 経由地列 [deptId, ...viaIds, destId] を連続するレグごとに独立探索し、
+   * 他レグとの重複を気にせず最短経路を1本の経路オブジェクトに連結する
+   */
+  function buildLegwiseShortestRoute(deptId, viaIds = [], destId, options = {}) {
+    const cleanVias = Array.isArray(viaIds) ? viaIds.filter(Boolean) : [];
+    const shSegs = Array.isArray(options.shinkansenSegments) ? options.shinkansenSegments : [];
+    const res = searchMarsRoute(deptId, cleanVias, destId, {
+      ...options,
+      searchMode: 'shortest',
+      mode: 'shortest',
+      shinkansenSegments: shSegs,
+      forceShinkansenOnlyInSegments: (options.forceShinkansenOnlyInSegments !== undefined)
+        ? !!options.forceShinkansenOnlyInSegments
+        : (shSegs.length > 0)
+    });
+    if (res && res.success) {
+      res.isLegwiseShortestRoute = true;
+    }
+    return res;
   }
 
   /**
@@ -4142,6 +4166,7 @@
     offsetLineMeters,
     buildMarsTicketViaString,
     searchMarsRoute,
+    buildLegwiseShortestRoute,
     computeStationReachability
   };
 

@@ -1015,6 +1015,7 @@
         fareType: options.fareType || 'adult',
         stopoverRanges: options.stopoverRanges,
         allowSplitInsideStopoverRange: options.allowSplitInsideStopoverRange,
+        allowOverlapAcrossSplits: !!options.allowOverlapAcrossSplits,
         suggestShinkansenBypass: false,
         skipGeometry: true,
         _masterData: md
@@ -1084,6 +1085,129 @@
       canBypassWithShinkansen: false,
       shinkansenBypassSuggestions: []
     };
+  }
+
+  /**
+   * 尺取り法 O(N) で各始点 i から「切符内に重複駅・重複辺を含まない最大終点 maxValidEnd[i]」を算出
+   * ただし始点 i と終点 j のみが一致する単純環状ルート（途中駅・辺の重複なし、j - i >= 2）は許可する
+   */
+  function computeMaxValidEnd(segs, nodeIds) {
+    const N = segs.length;
+    const maxValidEnd = new Int32Array(N + 1);
+    const edgeKeys = new Array(N);
+    for (let s = 0; s < N; s++) {
+      const seg = segs[s];
+      const u = seg.from;
+      const v = seg.to;
+      const line = seg.lineId || '';
+      edgeKeys[s] = u < v ? `${line}::${u}::${v}` : `${line}::${v}::${u}`;
+    }
+
+    const stFreq = new Map();
+    const edgeFreq = new Map();
+    let r = 0;
+    if (N >= 0) stFreq.set(nodeIds[0], 1);
+
+    for (let i = 0; i < N; i++) {
+      while (r < N) {
+        const nextNode = nodeIds[r + 1];
+        const nextEdge = edgeKeys[r];
+        if ((stFreq.get(nextNode) || 0) > 0 || (edgeFreq.get(nextEdge) || 0) > 0) {
+          break;
+        }
+        r++;
+        stFreq.set(nextNode, 1);
+        edgeFreq.set(nextEdge, 1);
+      }
+
+      let validEnd = r;
+      if (r < N && (r + 1 - i) >= 2 && nodeIds[r + 1] === nodeIds[i] && (edgeFreq.get(edgeKeys[r]) || 0) === 0) {
+        validEnd = r + 1;
+      }
+      maxValidEnd[i] = validEnd;
+
+      stFreq.set(nodeIds[i], (stFreq.get(nodeIds[i]) || 1) - 1);
+      if (r > i) {
+        edgeFreq.set(edgeKeys[i], (edgeFreq.get(edgeKeys[i]) || 1) - 1);
+      } else {
+        r = i + 1;
+        stFreq.set(nodeIds[r], (stFreq.get(nodeIds[r]) || 0) + 1);
+      }
+    }
+    maxValidEnd[N] = N;
+    return maxValidEnd;
+  }
+
+  function areRoutesSegmentIdentical(r1, r2) {
+    if (!r1 || !r2 || !Array.isArray(r1.fullSegments) || !Array.isArray(r2.fullSegments)) return false;
+    const s1 = r1.fullSegments;
+    const s2 = r2.fullSegments;
+    if (s1.length !== s2.length) return false;
+    for (let i = 0; i < s1.length; i++) {
+      if (s1[i].from !== s2[i].from || s1[i].to !== s2[i].to || s1[i].lineId !== s2[i].lineId) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function buildDualSplitRoutes(routeResult, options, md) {
+    const { stations, lines, tracks } = md;
+    const deptId = routeResult && routeResult.deptId;
+    const destId = routeResult && routeResult.destId;
+    const viaIds = (routeResult && Array.isArray(routeResult.viaIds)) ? routeResult.viaIds : [];
+    const shSegs = (options.shinkansenSegments && options.shinkansenSegments.length > 0)
+      ? options.shinkansenSegments
+      : (routeResult && Array.isArray(routeResult.shinkansenSegments) ? routeResult.shinkansenSegments : []);
+    const useShinkansen = (options.useShinkansen !== undefined)
+      ? !!options.useShinkansen
+      : !!(routeResult && routeResult.useShinkansen);
+    const fareType = options.fareType || 'adult';
+
+    let oneWayRoute = (routeResult && routeResult.success && routeResult.isOneWayTrip !== false) ? routeResult : null;
+    if (!oneWayRoute && deptId && destId && RouteEngine && RouteEngine.searchMarsRoute) {
+      try {
+        const candOneWay = RouteEngine.searchMarsRoute(deptId, viaIds, destId, {
+          searchMode: 'oneway',
+          useShinkansen,
+          shinkansenSegments: shSegs,
+          forceShinkansenOnlyInSegments: shSegs.length > 0,
+          fareType,
+          skipGeometry: !!options.skipGeometry,
+          stations,
+          lines,
+          tracks
+        });
+        if (candOneWay && candOneWay.success && candOneWay.isOneWayTrip !== false) {
+          oneWayRoute = candOneWay;
+        }
+      } catch (e) {}
+    }
+
+    let legwiseRoute = (routeResult && routeResult.success && routeResult.isLegwiseShortestRoute) ? routeResult : null;
+    if (!legwiseRoute && deptId && destId && RouteEngine && RouteEngine.buildLegwiseShortestRoute) {
+      try {
+        const candLegwise = RouteEngine.buildLegwiseShortestRoute(deptId, viaIds, destId, {
+          useShinkansen,
+          shinkansenSegments: shSegs,
+          forceShinkansenOnlyInSegments: shSegs.length > 0,
+          fareType,
+          skipGeometry: !!options.skipGeometry,
+          stations,
+          lines,
+          tracks
+        });
+        if (candLegwise && candLegwise.success) {
+          legwiseRoute = candLegwise;
+        }
+      } catch (e) {}
+    }
+
+    if (oneWayRoute && legwiseRoute && areRoutesSegmentIdentical(oneWayRoute, legwiseRoute)) {
+      legwiseRoute = null;
+    }
+
+    return { oneWayRoute, legwiseRoute };
   }
 
   /**
@@ -1535,11 +1659,19 @@
       ? keySplitIndices.filter(idx => !constraintState.forbiddenSplitNode[idx])
       : keySplitIndices;
 
+    const enforceNoInternalOverlap = !!options.enforceNoInternalOverlap;
+    const maxValidEnd = enforceNoInternalOverlap ? computeMaxValidEnd(segs, nodeIds) : null;
+
     const stride = N + 1;
     const subFareTable = new Float64Array(stride * stride);
     for (let i = 0; i < N; i++) {
       const rowOffset = i * stride;
+      const maxJ = maxValidEnd ? maxValidEnd[i] : N;
       for (let j = i + 1; j <= N; j++) {
+        if (j > maxJ) {
+          subFareTable[rowOffset + j] = Infinity;
+          continue;
+        }
         if (constraintState.active) {
           if ((i > 0 && constraintState.forbiddenSplitNode[i]) || (j < N && constraintState.forbiddenSplitNode[j])) {
             subFareTable[rowOffset + j] = Infinity;
@@ -1615,6 +1747,9 @@
     }
 
     function getExactSubFare(i, j) {
+      if (maxValidEnd && j > maxValidEnd[i]) {
+        return Infinity;
+      }
       if (constraintState.active) {
         if ((i > 0 && constraintState.forbiddenSplitNode[i]) || (j < N && constraintState.forbiddenSplitNode[j])) {
           return Infinity;
@@ -1630,9 +1765,12 @@
       return t.fare;
     }
 
-    const throughSatisfiesStopover = constraintState.active
-      ? isTicketValidForStopover(routeResult, 0, N, constraintState, nodeIds, stations)
-      : true;
+    const throughAllowed = routeResult.isOneWayTrip !== false && (!maxValidEnd || maxValidEnd[0] >= N);
+    const throughSatisfiesStopover = throughAllowed && (
+      constraintState.active
+        ? isTicketValidForStopover(routeResult, 0, N, constraintState, nodeIds, stations)
+        : true
+    );
 
     return {
       md,
@@ -1742,11 +1880,125 @@
     const fareType = options.fareType || 'adult';
     const maxSplitsOpt = (typeof options.maxSplits === 'number' && options.maxSplits >= 2) ? options.maxSplits : 8;
     const skipGeometry = !!options.skipGeometry;
-
-    const throughFareRaw = (routeResult && routeResult.fareRules) ? getTicketPrice(routeResult.fareRules, fareType) : Infinity;
-    const throughFare = Number.isFinite(throughFareRaw) ? throughFareRaw : 0;
-
     const hasStopoverOpt = Array.isArray(options.stopoverRanges) && options.stopoverRanges.length > 0;
+
+    if (options.allowOverlapAcrossSplits && !options._overlapResolved && routeResult && routeResult.success) {
+      const mdDual = options._masterData || resolveMasterData(options);
+      const { oneWayRoute, legwiseRoute } = buildDualSplitRoutes(routeResult, options, mdDual);
+
+      const resOneWay = oneWayRoute
+        ? findOptimalSplitTickets(oneWayRoute, {
+            ...options,
+            allowOverlapAcrossSplits: false,
+            _overlapResolved: true,
+            suggestShinkansenBypass: false,
+            _masterData: mdDual
+          })
+        : null;
+      const resOverlap = legwiseRoute
+        ? findOptimalSplitTickets(legwiseRoute, {
+            ...options,
+            allowOverlapAcrossSplits: false,
+            _overlapResolved: true,
+            enforceNoInternalOverlap: true,
+            suggestShinkansenBypass: false,
+            _masterData: mdDual
+          })
+        : null;
+
+      const oneWayBest = (resOneWay && resOneWay.hasValidSolution && Number.isFinite(resOneWay.cheapestSplitFare))
+        ? resOneWay.cheapestSplitFare
+        : Infinity;
+      const overlapBest = (resOverlap && resOverlap.hasValidSolution && Number.isFinite(resOverlap.cheapestSplitFare))
+        ? resOverlap.cheapestSplitFare
+        : Infinity;
+
+      if (!Number.isFinite(oneWayBest) && !Number.isFinite(overlapBest)) {
+        if (hasStopoverOpt) {
+          const diagRoute = oneWayRoute || legwiseRoute || routeResult;
+          const segsD = diagRoute.fullSegments || [];
+          const diagResolution = resolveStopoverRanges(diagRoute, options.stopoverRanges, mdDual.stations);
+          const infeasibleReason = (diagResolution.valid && diagRoute.fareRules)
+            ? diagnoseStopoverInfeasibility(diagRoute, { active: true, valid: true, ranges: diagResolution.ranges }, options, mdDual)
+            : (resOneWay && resOneWay.infeasibleReason) || (resOverlap && resOverlap.infeasibleReason) || {
+                code: 'NO_VALID_SPLIT',
+                message: '条件を満たす分割案を構成できませんでした。',
+                canBypassWithShinkansen: false,
+                shinkansenBypassSuggestions: []
+              };
+          return {
+            success: true,
+            throughFare: (resOneWay && Number.isFinite(resOneWay.throughFare)) ? resOneWay.throughFare : 0,
+            hasCheaperSplit: false,
+            cheapestSplitFare: null,
+            maxSavings: 0,
+            hasStopoverConstraint: true,
+            hasValidSolution: false,
+            throughSatisfiesStopover: false,
+            resolvedStopoverRanges: diagResolution.ranges || [],
+            infeasibleReason,
+            usesOverlapRoute: false,
+            oneWayBestFare: null,
+            overlapBestFare: null,
+            splits: []
+          };
+        }
+        return resOneWay || resOverlap || {
+          success: true,
+          throughFare: 0,
+          hasCheaperSplit: false,
+          cheapestSplitFare: 0,
+          maxSavings: 0,
+          hasStopoverConstraint: false,
+          hasValidSolution: true,
+          throughSatisfiesStopover: true,
+          resolvedStopoverRanges: [],
+          infeasibleReason: null,
+          usesOverlapRoute: false,
+          splits: []
+        };
+      }
+
+      if (overlapBest < oneWayBest && resOverlap) {
+        const refThrough = (resOneWay && Number.isFinite(resOneWay.throughFare) && resOneWay.throughFare > 0)
+          ? resOneWay.throughFare
+          : null;
+        const taggedSplits = (resOverlap.splits || []).map(sp => ({
+          ...sp,
+          usesOverlapRoute: true,
+          route: legwiseRoute,
+          savings: refThrough !== null ? (refThrough - sp.totalFare) : 0,
+          diffFromThrough: refThrough !== null ? (sp.totalFare - refThrough) : 0
+        }));
+        const cheapestSp = taggedSplits.length > 0 ? taggedSplits[taggedSplits.length - 1] : null;
+        return {
+          ...resOverlap,
+          throughFare: refThrough !== null ? refThrough : 0,
+          hasCheaperSplit: !!(cheapestSp && refThrough !== null && cheapestSp.totalFare < refThrough),
+          maxSavings: (cheapestSp && refThrough !== null && cheapestSp.totalFare < refThrough) ? (refThrough - cheapestSp.totalFare) : 0,
+          usesOverlapRoute: true,
+          overlapRouteResult: legwiseRoute,
+          oneWayBestFare: Number.isFinite(oneWayBest) ? oneWayBest : null,
+          overlapBestFare: overlapBest,
+          savingsVsOneWay: Number.isFinite(oneWayBest) ? (oneWayBest - overlapBest) : null,
+          splits: taggedSplits
+        };
+      }
+
+      return {
+        ...resOneWay,
+        usesOverlapRoute: false,
+        oneWayBestFare: Number.isFinite(oneWayBest) ? oneWayBest : null,
+        overlapBestFare: Number.isFinite(overlapBest) ? overlapBest : null,
+        savingsVsOneWay: 0,
+        splits: (resOneWay.splits || []).map(sp => ({ ...sp, usesOverlapRoute: false, route: oneWayRoute }))
+      };
+    }
+
+    const enforceNoInternalOverlap = !!options.enforceNoInternalOverlap;
+    const throughAvailable = routeResult && routeResult.isOneWayTrip !== false && routeResult.fareRules && routeResult.fareRules.isAvailable !== false;
+    const throughFareRaw = (throughAvailable && routeResult.fareRules) ? getTicketPrice(routeResult.fareRules, fareType) : Infinity;
+    const throughFare = Number.isFinite(throughFareRaw) ? throughFareRaw : 0;
 
     if (!routeResult || !routeResult.success || !Array.isArray(routeResult.fullSegments) || routeResult.fullSegments.length < 2) {
       const infeasibleReason = hasStopoverOpt ? {
@@ -1770,12 +2022,13 @@
       };
     }
 
-    if (routeResult.isOneWayTrip === false || !routeResult.fareRules || routeResult.fareRules.isAvailable === false || !Number.isFinite(throughFareRaw)) {
+    const canSearchOverlapSplits = enforceNoInternalOverlap && routeResult.isOneWayTrip === false;
+    if ((!canSearchOverlapSplits && routeResult.isOneWayTrip === false) ||
+        !routeResult.fareRules ||
+        (!canSearchOverlapSplits && (routeResult.fareRules.isAvailable === false || !Number.isFinite(throughFareRaw)))) {
       let infeasibleReason = null;
       if (hasStopoverOpt) {
         const mdEarly = resolveMasterData(options);
-        const segsEarly = routeResult.fullSegments || [];
-        const nodeIdsEarly = segsEarly.length > 0 ? [segsEarly[0].from, ...segsEarly.map(s => s.to)] : [];
         const earlyResolution = resolveStopoverRanges(routeResult, options.stopoverRanges, mdEarly.stations);
         if (routeResult.isOneWayTrip !== false && earlyResolution.valid && routeResult.fareRules && routeResult.fareRules.isSuburbanOnly === true) {
           infeasibleReason = diagnoseStopoverInfeasibility(routeResult, { active: true, valid: true, ranges: earlyResolution.ranges }, options, mdEarly);
@@ -1831,7 +2084,8 @@
     }
 
     const splits = [];
-    let bestFareSoFar = (!hasStopoverConstraint || throughSatisfiesStopover) ? throughFareRaw : Infinity;
+    const hasFiniteThrough = Number.isFinite(throughFareRaw);
+    let bestFareSoFar = (hasFiniteThrough && (!hasStopoverConstraint || throughSatisfiesStopover)) ? throughFareRaw : Infinity;
 
     for (let k = 2; k <= maxSplits; k++) {
       if (prevIdx[k][N] === -1) continue;
@@ -1928,8 +2182,8 @@
         splits.push({
           splitCount: k,
           totalFare: exactTotalFare,
-          savings: throughFareRaw - exactTotalFare,
-          diffFromThrough: exactTotalFare - throughFareRaw,
+          savings: hasFiniteThrough ? (throughFareRaw - exactTotalFare) : 0,
+          diffFromThrough: hasFiniteThrough ? (exactTotalFare - throughFareRaw) : 0,
           isCheapest: false,
           boundaries: boundaries.slice(),
           splitStationIds,
@@ -1943,28 +2197,30 @@
       splits[splits.length - 1].isCheapest = true;
     }
 
-    const hasValidSolution = !hasStopoverConstraint || throughSatisfiesStopover || splits.length > 0;
+    const hasValidSolution = (!hasStopoverConstraint && (hasFiniteThrough || splits.length > 0)) ||
+      (hasFiniteThrough && throughSatisfiesStopover) ||
+      splits.length > 0;
     const infeasibleReason = (hasStopoverConstraint && !hasValidSolution)
       ? diagnoseStopoverInfeasibility(routeResult, constraintState, options, md)
       : null;
 
     const cheapestSplitFare = splits.length > 0
       ? splits[splits.length - 1].totalFare
-      : (hasValidSolution ? throughFareRaw : null);
-    const hasCheaperSplit = splits.length > 0 && splits[splits.length - 1].totalFare < throughFareRaw;
-    const maxSavings = (splits.length > 0 && splits[splits.length - 1].savings > 0)
+      : ((hasValidSolution && hasFiniteThrough) ? throughFareRaw : null);
+    const hasCheaperSplit = splits.length > 0 && hasFiniteThrough && splits[splits.length - 1].totalFare < throughFareRaw;
+    const maxSavings = (hasCheaperSplit && splits[splits.length - 1].savings > 0)
       ? splits[splits.length - 1].savings
       : 0;
 
     return {
       success: true,
-      throughFare: throughFareRaw,
+      throughFare: hasFiniteThrough ? throughFareRaw : 0,
       hasCheaperSplit,
       cheapestSplitFare,
       maxSavings,
       hasStopoverConstraint,
       hasValidSolution,
-      throughSatisfiesStopover: hasStopoverConstraint ? throughSatisfiesStopover : true,
+      throughSatisfiesStopover: hasStopoverConstraint ? (hasFiniteThrough && throughSatisfiesStopover) : hasFiniteThrough,
       resolvedStopoverRanges: hasStopoverConstraint ? constraintState.ranges : [],
       infeasibleReason,
       splits
@@ -2054,14 +2310,189 @@
       ? Math.floor(options.maxPatternsPerSplit)
       : 20;
     const skipGeometry = !!options.skipGeometry;
-
-    const throughFareRaw = (routeResult && routeResult.fareRules) ? getTicketPrice(routeResult.fareRules, fareType) : Infinity;
-    const throughFare = Number.isFinite(throughFareRaw) ? throughFareRaw : 0;
-
     const hasStopoverOpt = Array.isArray(options.stopoverRanges) && options.stopoverRanges.length > 0;
 
+    if (options.allowOverlapAcrossSplits && !options._overlapResolved && routeResult && routeResult.success) {
+      const mdDual = options._masterData || resolveMasterData(options);
+      const { oneWayRoute, legwiseRoute } = buildDualSplitRoutes(routeResult, options, mdDual);
+
+      const resOneWay = oneWayRoute
+        ? findAllSplitPatterns(oneWayRoute, {
+            ...options,
+            allowOverlapAcrossSplits: false,
+            _overlapResolved: true,
+            suggestShinkansenBypass: false,
+            _masterData: mdDual
+          })
+        : null;
+      const resOverlap = legwiseRoute
+        ? findAllSplitPatterns(legwiseRoute, {
+            ...options,
+            allowOverlapAcrossSplits: false,
+            _overlapResolved: true,
+            enforceNoInternalOverlap: true,
+            suggestShinkansenBypass: false,
+            _masterData: mdDual
+          })
+        : null;
+
+      const refThrough = (resOneWay && resOneWay.success && Number.isFinite(resOneWay.throughFare) && resOneWay.throughFare > 0)
+        ? resOneWay.throughFare
+        : 0;
+      const hasRefThrough = refThrough > 0;
+
+      const oneWayLevelMap = new Map();
+      if (resOneWay && resOneWay.success && Array.isArray(resOneWay.levels)) {
+        for (const lv of resOneWay.levels) {
+          oneWayLevelMap.set(lv.splitCount, lv);
+        }
+      }
+      const overlapLevelMap = new Map();
+      if (resOverlap && resOverlap.success && Array.isArray(resOverlap.levels)) {
+        for (const lv of resOverlap.levels) {
+          if (lv.splitCount >= 2) overlapLevelMap.set(lv.splitCount, lv);
+        }
+      }
+
+      const allCounts = Array.from(new Set([...oneWayLevelMap.keys(), ...overlapLevelMap.keys()])).sort((a, b) => a - b);
+      const mergedLevels = [];
+      let bestFareSoFar = Infinity;
+
+      for (const sc of allCounts) {
+        const owLv = oneWayLevelMap.get(sc);
+        const ovLv = overlapLevelMap.get(sc);
+        let chosen = null;
+        let usesOverlap = false;
+        let chosenRoute = oneWayRoute;
+
+        if (owLv && ovLv) {
+          if (ovLv.bestFare < owLv.bestFare) {
+            chosen = ovLv;
+            usesOverlap = true;
+            chosenRoute = legwiseRoute;
+          } else {
+            chosen = owLv;
+          }
+        } else if (owLv) {
+          chosen = owLv;
+        } else if (ovLv) {
+          chosen = ovLv;
+          usesOverlap = true;
+          chosenRoute = legwiseRoute;
+        }
+
+        if (!chosen || !Number.isFinite(chosen.bestFare)) continue;
+        // 通し(splitCount===1)以外は直前までの最安より厳密に安い場合のみ採用
+        if (mergedLevels.length > 0 && chosen.bestFare >= bestFareSoFar) continue;
+
+        const prevBest = bestFareSoFar;
+        bestFareSoFar = chosen.bestFare;
+        const hasPrev = mergedLevels.length > 0 && Number.isFinite(prevBest);
+
+        const taggedPatterns = (chosen.patterns || []).map(pat => ({
+          ...pat,
+          usesOverlapRoute: usesOverlap,
+          route: chosenRoute,
+          diffFromThrough: hasRefThrough ? (pat.totalFare - refThrough) : 0,
+          savings: hasRefThrough ? (refThrough - pat.totalFare) : 0
+        }));
+
+        mergedLevels.push({
+          ...chosen,
+          usesOverlapRoute: usesOverlap,
+          route: chosenRoute,
+          diffFromThrough: hasRefThrough ? (chosen.bestFare - refThrough) : 0,
+          savings: hasRefThrough ? (refThrough - chosen.bestFare) : 0,
+          diffFromPrev: hasPrev ? (chosen.bestFare - prevBest) : 0,
+          savingsFromPrev: hasPrev ? (prevBest - chosen.bestFare) : 0,
+          isCheapestOverall: false,
+          patterns: taggedPatterns
+        });
+      }
+
+      const lastMerged = mergedLevels[mergedLevels.length - 1];
+      if (lastMerged) {
+        lastMerged.isCheapestOverall = true;
+      }
+
+      const oneWayCheapest = (resOneWay && resOneWay.hasValidSolution && Number.isFinite(resOneWay.cheapestSplitFare))
+        ? resOneWay.cheapestSplitFare
+        : null;
+      const overlapCheapest = (resOverlap && resOverlap.hasValidSolution && Number.isFinite(resOverlap.cheapestSplitFare))
+        ? resOverlap.cheapestSplitFare
+        : null;
+
+      const hasValidMerged = !hasStopoverOpt || mergedLevels.length > 0;
+      if (mergedLevels.length === 0 && hasStopoverOpt) {
+        const diagRoute = oneWayRoute || legwiseRoute || routeResult;
+        const diagResolution = resolveStopoverRanges(diagRoute, options.stopoverRanges, mdDual.stations);
+        const infeasibleReason = (diagResolution.valid && diagRoute.fareRules)
+          ? diagnoseStopoverInfeasibility(diagRoute, { active: true, valid: true, ranges: diagResolution.ranges }, options, mdDual)
+          : (resOneWay && resOneWay.infeasibleReason) || (resOverlap && resOverlap.infeasibleReason) || {
+              code: 'NO_VALID_SPLIT',
+              message: '条件を満たす分割案を構成できませんでした。',
+              canBypassWithShinkansen: false,
+              shinkansenBypassSuggestions: []
+            };
+        return {
+          success: true,
+          fareType,
+          throughFare: refThrough,
+          hasCheaperSplit: false,
+          cheapestSplitFare: null,
+          maxSavings: 0,
+          hasStopoverConstraint: true,
+          hasValidSolution: false,
+          throughSatisfiesStopover: false,
+          resolvedStopoverRanges: diagResolution.ranges || [],
+          infeasibleReason,
+          usesOverlapRoute: false,
+          oneWayCheapestFare: oneWayCheapest,
+          overlapCheapestFare: overlapCheapest,
+          savingsVsOneWay: 0,
+          overlapRouteResult: legwiseRoute || null,
+          levels: []
+        };
+      }
+
+      const cheapestFinal = lastMerged ? lastMerged.bestFare : (hasStopoverOpt ? null : refThrough);
+      const usesOverlapFinal = !!(lastMerged && lastMerged.usesOverlapRoute);
+      const savingsVsOneWay = (usesOverlapFinal && oneWayCheapest !== null && cheapestFinal !== null)
+        ? Math.max(0, oneWayCheapest - cheapestFinal)
+        : 0;
+
+      return {
+        success: mergedLevels.length > 0 || !hasStopoverOpt,
+        fareType,
+        throughFare: refThrough,
+        hasCheaperSplit: !!(hasValidMerged && hasRefThrough && cheapestFinal !== null && cheapestFinal < refThrough),
+        cheapestSplitFare: cheapestFinal,
+        maxSavings: (hasValidMerged && hasRefThrough && cheapestFinal !== null && cheapestFinal < refThrough) ? (refThrough - cheapestFinal) : 0,
+        hasStopoverConstraint: hasStopoverOpt,
+        hasValidSolution: hasValidMerged && mergedLevels.length > 0,
+        throughSatisfiesStopover: !!(resOneWay && resOneWay.throughSatisfiesStopover),
+        resolvedStopoverRanges: (resOneWay && resOneWay.resolvedStopoverRanges && resOneWay.resolvedStopoverRanges.length > 0)
+          ? resOneWay.resolvedStopoverRanges
+          : ((resOverlap && resOverlap.resolvedStopoverRanges) || []),
+        infeasibleReason: null,
+        usesOverlapRoute: usesOverlapFinal,
+        oneWayCheapestFare: oneWayCheapest,
+        overlapCheapestFare: overlapCheapest,
+        savingsVsOneWay,
+        overlapRouteResult: legwiseRoute || null,
+        levels: mergedLevels
+      };
+    }
+
+    const enforceNoInternalOverlap = !!options.enforceNoInternalOverlap;
+    const throughAvailable = routeResult && routeResult.isOneWayTrip !== false && routeResult.fareRules && routeResult.fareRules.isAvailable !== false;
+    const throughFareRaw = (throughAvailable && routeResult.fareRules) ? getTicketPrice(routeResult.fareRules, fareType) : Infinity;
+    const throughFare = Number.isFinite(throughFareRaw) ? throughFareRaw : 0;
+    const canSearchOverlapSplits = enforceNoInternalOverlap && routeResult && routeResult.isOneWayTrip === false;
+
     if (!routeResult || !routeResult.success || !Array.isArray(routeResult.fullSegments) || routeResult.fullSegments.length < 1 ||
-        routeResult.isOneWayTrip === false || !routeResult.fareRules || routeResult.fareRules.isAvailable === false || !Number.isFinite(throughFareRaw)) {
+        (!canSearchOverlapSplits && (routeResult.isOneWayTrip === false || !routeResult.fareRules || routeResult.fareRules.isAvailable === false || !Number.isFinite(throughFareRaw))) ||
+        (canSearchOverlapSplits && routeResult.fullSegments.length < 2)) {
       let infeasibleReason = null;
       if (hasStopoverOpt) {
         const mdEarly = resolveMasterData(options);
@@ -2118,39 +2549,40 @@
       };
     }
 
+    const hasFiniteThrough = Number.isFinite(throughFareRaw);
     const throughValidDays = (routeResult.fareRules && routeResult.fareRules.validityDays) ? routeResult.fareRules.validityDays : 1;
     const throughStopover = !!(routeResult.fareRules && routeResult.fareRules.stopoverAllowed);
     if (!skipGeometry && (!routeResult.geometryLatlngs || routeResult.geometryLatlngs.length === 0)) {
       attachSliceGeometry(routeResult, md.stations, md.lines, md.tracks);
     }
 
-    const throughTicket = annotateTicketStopoverCoverage({
-      role: 'single',
-      isSplitSlice: false,
-      sliceStart: 0,
-      sliceEnd: N,
-      label: `乗車券（${routeResult.deptName || ''} → ${routeResult.destName || ''}）`,
-      typeName: '普通乗車券',
-      quantity: 1,
-      unitFare: throughFareRaw,
-      subtotalFare: throughFareRaw,
-      fare: throughFareRaw,
-      deptId: routeResult.deptId,
-      destId: routeResult.destId,
-      deptName: routeResult.deptName,
-      destName: routeResult.destName,
-      totalKm: routeResult.totalKm,
-      validDays: throughValidDays,
-      stopoverAllowed: throughStopover,
-      stopoverStations: [],
-      stopoverTargetIds: [],
-      extensionDropStation: null,
-      description: '',
-      routeResult
-    }, 0, N, constraintState, nodeIds, stations);
-
     const levels = [];
-    if (!hasStopoverConstraint || throughSatisfiesStopover) {
+    if (hasFiniteThrough && (!hasStopoverConstraint || throughSatisfiesStopover)) {
+      const throughTicket = annotateTicketStopoverCoverage({
+        role: 'single',
+        isSplitSlice: false,
+        sliceStart: 0,
+        sliceEnd: N,
+        label: `乗車券（${routeResult.deptName || ''} → ${routeResult.destName || ''}）`,
+        typeName: '普通乗車券',
+        quantity: 1,
+        unitFare: throughFareRaw,
+        subtotalFare: throughFareRaw,
+        fare: throughFareRaw,
+        deptId: routeResult.deptId,
+        destId: routeResult.destId,
+        deptName: routeResult.deptName,
+        destName: routeResult.destName,
+        totalKm: routeResult.totalKm,
+        validDays: throughValidDays,
+        stopoverAllowed: throughStopover,
+        stopoverStations: [],
+        stopoverTargetIds: [],
+        extensionDropStation: null,
+        description: '',
+        routeResult
+      }, 0, N, constraintState, nodeIds, stations);
+
       levels.push({
         splitCount: 1,
         splitBreaks: 0,
@@ -2175,7 +2607,7 @@
     }
 
     // パレート最適（厳密単調減少）フィルタ: 直前までの最安より厳密に安い場合のみ採用
-    let bestFareSoFar = (!hasStopoverConstraint || throughSatisfiesStopover) ? throughFareRaw : Infinity;
+    let bestFareSoFar = (hasFiniteThrough && (!hasStopoverConstraint || throughSatisfiesStopover)) ? throughFareRaw : Infinity;
 
     for (let k = 2; k <= maxSplits; k++) {
       if (prevIdx[k][N] === -1) continue;
@@ -2320,8 +2752,8 @@
           splitStationIds,
           splitStationNames,
           totalFare: minExactFare,
-          diffFromThrough: minExactFare - throughFareRaw,
-          savings: throughFareRaw - minExactFare,
+          diffFromThrough: hasFiniteThrough ? (minExactFare - throughFareRaw) : 0,
+          savings: hasFiniteThrough ? (throughFareRaw - minExactFare) : 0,
           tickets: splitTickets
         };
       });
@@ -2332,8 +2764,8 @@
         splitBreaks: k - 1,
         bestFare: minExactFare,
         totalFare: minExactFare,
-        diffFromThrough: minExactFare - throughFareRaw,
-        savings: throughFareRaw - minExactFare,
+        diffFromThrough: hasFiniteThrough ? (minExactFare - throughFareRaw) : 0,
+        savings: hasFiniteThrough ? (throughFareRaw - minExactFare) : 0,
         diffFromPrev: hasPrevLevel ? (minExactFare - prevBestFare) : 0,
         savingsFromPrev: hasPrevLevel ? (prevBestFare - minExactFare) : 0,
         isCheapestOverall: false,
@@ -2354,10 +2786,10 @@
     return {
       success: true,
       fareType,
-      throughFare: throughFareRaw,
-      hasCheaperSplit: hasValidSolution && bestFareSoFar < throughFareRaw,
-      cheapestSplitFare: hasValidSolution ? bestFareSoFar : null,
-      maxSavings: hasValidSolution ? Math.max(0, throughFareRaw - bestFareSoFar) : 0,
+      throughFare: hasFiniteThrough ? throughFareRaw : 0,
+      hasCheaperSplit: hasValidSolution && hasFiniteThrough && bestFareSoFar < throughFareRaw,
+      cheapestSplitFare: (hasValidSolution && Number.isFinite(bestFareSoFar)) ? bestFareSoFar : null,
+      maxSavings: (hasValidSolution && hasFiniteThrough && bestFareSoFar < throughFareRaw) ? (throughFareRaw - bestFareSoFar) : 0,
       hasStopoverConstraint,
       hasValidSolution,
       throughSatisfiesStopover: hasStopoverConstraint ? throughSatisfiesStopover : true,

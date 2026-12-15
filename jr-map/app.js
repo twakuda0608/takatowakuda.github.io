@@ -7943,6 +7943,9 @@
     splitModalManualIndices: [],
     splitModalManualCache: new Map(),
     splitModalLimitTimer: null,
+    allowOverlapAcrossSplits: false,
+    pendingAllowOverlapAcrossSplits: null,
+    pendingAutoApplyOverlapSplit: false,
     stopoverRanges: [],      // [{ startIdx, endIdx, fromId, toId, fromName, toName }]
     stopoverInfeasibleReason: null,
     stopoverLastFeedback: null,
@@ -11392,6 +11395,7 @@
           useShinkansen: ROUTE_STATE.useShinkansen,
           shsegs: (ROUTE_STATE.shinkansenSegments || []).map(s => ({ fromId: s.fromId, toId: s.toId })),
           stopoverRanges: (ROUTE_STATE.stopoverRanges || []).map(r => ({ fromId: r.fromId, toId: r.toId })),
+          allowOverlap: !!ROUTE_STATE.allowOverlapAcrossSplits,
           fareType: ROUTE_STATE.currentFareType || 'adult',
           fare: fare,
           km: result.totalKm,
@@ -11415,7 +11419,8 @@
           JSON.stringify(h.viaIds) === JSON.stringify(item.viaIds) &&
           h.useShinkansen === item.useShinkansen &&
           JSON.stringify(h.shsegs || []) === JSON.stringify(item.shsegs || []) &&
-          JSON.stringify(h.stopoverRanges || []) === JSON.stringify(item.stopoverRanges || []);
+          JSON.stringify(h.stopoverRanges || []) === JSON.stringify(item.stopoverRanges || []) &&
+          !!h.allowOverlap === !!item.allowOverlap;
       });
       if (existingIdx >= 0) {
         history.splice(existingIdx, 1);
@@ -11604,6 +11609,8 @@
     ROUTE_STATE.pendingStopoverRanges = (!isCheapest && Array.isArray(h.stopoverRanges) && h.stopoverRanges.length > 0)
       ? h.stopoverRanges.map(r => ({ fromId: r.fromId, toId: r.toId }))
       : null;
+    ROUTE_STATE.pendingAllowOverlapAcrossSplits = (!isCheapest && h.allowOverlap) ? true : false;
+    ROUTE_STATE.pendingAutoApplyOverlapSplit = (!isCheapest && !!h.allowOverlap);
 
     ROUTE_STATE.currentFareType = h.fareType || 'adult';
     const fareBtns = document.querySelectorAll('.fare-type-btn');
@@ -11720,6 +11727,7 @@
       useShinkansen: !!ROUTE_STATE.useShinkansen,
       shsegs: (ROUTE_STATE.shinkansenSegments || []).map(s => ({ fromId: s.fromId, toId: s.toId })),
       stopoverRanges: (ROUTE_STATE.stopoverRanges || []).map(r => ({ fromId: r.fromId, toId: r.toId })),
+      allowOverlap: !!ROUTE_STATE.allowOverlapAcrossSplits,
       fareType,
       fare,
       km: baseRes.totalKm || 0
@@ -11741,7 +11749,8 @@
       JSON.stringify(a.viaIds || []) === JSON.stringify(b.viaIds || []) &&
       !!a.useShinkansen === !!b.useShinkansen &&
       JSON.stringify(a.shsegs || []) === JSON.stringify(b.shsegs || []) &&
-      JSON.stringify(a.stopoverRanges || []) === JSON.stringify(b.stopoverRanges || []);
+      JSON.stringify(a.stopoverRanges || []) === JSON.stringify(b.stopoverRanges || []) &&
+      !!a.allowOverlap === !!b.allowOverlap;
   }
 
   function updateFavoriteSaveButtonsUI() {
@@ -11784,6 +11793,7 @@
       useShinkansen: seed.useShinkansen,
       shsegs: seed.shsegs,
       stopoverRanges: seed.stopoverRanges || [],
+      allowOverlap: !!seed.allowOverlap,
       fareType: seed.fareType,
       fare: seed.fare,
       km: seed.km
@@ -12023,6 +12033,9 @@
       const rangeStrs = ROUTE_STATE.stopoverRanges.map(r => `${r.fromId}:${r.toId}`);
       params.set('stopover', rangeStrs.join(','));
     }
+    if (mode !== 'cheapest' && ROUTE_STATE.allowOverlapAcrossSplits) {
+      params.set('splitoverlap', '1');
+    }
     const fareType = result.selectedFareType || ROUTE_STATE.currentFareType;
     if (fareType && fareType !== 'adult') {
       params.set('fare', fareType);
@@ -12111,6 +12124,8 @@
     }
 
     ROUTE_STATE.pendingStopoverRanges = null;
+    ROUTE_STATE.pendingAllowOverlapAcrossSplits = false;
+    ROUTE_STATE.pendingAutoApplyOverlapSplit = false;
     if (mode !== 'cheapest') {
       const stopoverParam = params.get('stopover');
       if (stopoverParam && stopoverParam.includes(':')) {
@@ -12121,6 +12136,10 @@
         if (parsedRanges.length > 0) {
           ROUTE_STATE.pendingStopoverRanges = parsedRanges;
         }
+      }
+      if (params.get('splitoverlap') === '1') {
+        ROUTE_STATE.pendingAllowOverlapAcrossSplits = true;
+        ROUTE_STATE.pendingAutoApplyOverlapSplit = true;
       }
     }
 
@@ -12992,6 +13011,13 @@
     const shSegs = ROUTE_STATE.shinkansenSegments || [];
     const engineSearchMode = ROUTE_STATE.requireOneWay ? 'oneway' : 'shortest';
 
+    const prevAllowOverlapSeed = (ROUTE_STATE.pendingAllowOverlapAcrossSplits !== null && ROUTE_STATE.pendingAllowOverlapAcrossSplits !== undefined)
+      ? !!ROUTE_STATE.pendingAllowOverlapAcrossSplits
+      : !!ROUTE_STATE.allowOverlapAcrossSplits;
+    ROUTE_STATE.pendingAllowOverlapAcrossSplits = null;
+    const shouldAutoApplyOverlap = !!ROUTE_STATE.pendingAutoApplyOverlapSplit;
+    ROUTE_STATE.pendingAutoApplyOverlapSplit = false;
+
     const options = {
       useShinkansen: ROUTE_STATE.useShinkansen,
       searchMode: engineSearchMode,
@@ -12999,12 +13025,20 @@
       forceShinkansenOnlyInSegments: (shSegs.length > 0)
     };
 
-    const result = window.JR_ROUTE_ENGINE.searchMarsRoute(deptSt.id, viaStIds, destSt.id, options);
+    let result = window.JR_ROUTE_ENGINE.searchMarsRoute(deptSt.id, viaStIds, destSt.id, options);
+    if ((!result || !result.success) && prevAllowOverlapSeed && window.JR_ROUTE_ENGINE.buildLegwiseShortestRoute) {
+      const legwiseFallback = window.JR_ROUTE_ENGINE.buildLegwiseShortestRoute(deptSt.id, viaStIds, destSt.id, options);
+      if (legwiseFallback && legwiseFallback.success) {
+        result = legwiseFallback;
+      }
+    }
 
     if (!result || !result.success) {
       showRouteError((result && result.error) || '指定された区間のルートが見つかりませんでした。経由駅や新幹線利用の設定をご確認ください。');
       return;
     }
+
+    ROUTE_STATE.allowOverlapAcrossSplits = isOverlapSplitEligible(result) ? prevAllowOverlapSeed : false;
 
     const prevStopoverSeed = ROUTE_STATE.pendingStopoverRanges ||
       ((ROUTE_STATE.stopoverRanges && ROUTE_STATE.stopoverRanges.length > 0)
@@ -13048,6 +13082,8 @@
 
     if (ROUTE_STATE.stopoverRanges.length > 0) {
       recomputeWithStopoverConstraint(result);
+    } else if (shouldAutoApplyOverlap && ROUTE_STATE.allowOverlapAcrossSplits) {
+      applyAutoOverlapSplitFromRoute(result);
     }
 
     // URLクエリ同期 & 探索履歴保存
@@ -13164,10 +13200,62 @@
     return `通しより ${diff.toLocaleString()}円高い`;
   }
 
+  function isOverlapSplitEligible(baseResult) {
+    if (ROUTE_STATE.searchMode !== 'route' || !baseResult || !baseResult.success) return false;
+    if (!Array.isArray(baseResult.fullSegments) || baseResult.fullSegments.length < 2) return false;
+    const hasVias = Array.isArray(baseResult.viaIds) && baseResult.viaIds.length > 0;
+    const isRoundTrip = !!(baseResult.deptId && baseResult.destId && baseResult.deptId === baseResult.destId);
+    const hasOverlap = baseResult.isOneWayTrip === false;
+    return hasVias || isRoundTrip || hasOverlap;
+  }
+
+  function renderSplitOverlapOptionRow(baseResult, allRes = undefined) {
+    const row = document.getElementById('split-overlap-option-row');
+    const chk = document.getElementById('chk-allow-overlap-across-splits');
+    const pill = document.getElementById('split-overlap-diff-pill');
+    if (!row || !chk) return;
+
+    const eligible = isOverlapSplitEligible(baseResult);
+    if (!eligible) {
+      row.style.display = 'none';
+      chk.checked = false;
+      if (pill) {
+        pill.textContent = '';
+        pill.classList.remove('is-cheaper');
+        pill.style.display = 'none';
+      }
+      return;
+    }
+
+    row.style.display = 'flex';
+    chk.checked = !!ROUTE_STATE.allowOverlapAcrossSplits;
+
+    if (pill) {
+      if (ROUTE_STATE.allowOverlapAcrossSplits && allRes && allRes.success && allRes.usesOverlapRoute) {
+        const saveOneWay = Number(allRes.savingsVsOneWay || 0);
+        pill.textContent = saveOneWay > 0
+          ? `最短折り返し適用 · 一筆書きより -￥${saveOneWay.toLocaleString()}`
+          : '最短折り返し適用';
+        pill.classList.add('is-cheaper');
+        pill.style.display = 'inline-flex';
+      } else if (ROUTE_STATE.allowOverlapAcrossSplits && allRes && allRes.success && allRes.oneWayCheapestFare !== null) {
+        pill.textContent = '一筆書きが最安/同額';
+        pill.classList.remove('is-cheaper');
+        pill.style.display = 'inline-flex';
+      } else {
+        pill.textContent = '';
+        pill.classList.remove('is-cheaper');
+        pill.style.display = 'none';
+      }
+    }
+  }
+
   function isRouteEligibleForSplit(baseResult) {
     if (!baseResult || !baseResult.success) return { eligible: false, reason: '経路がありません。' };
-    if (baseResult.isOneWayTrip === false) return { eligible: false, reason: '重複区間を含む経路は分割比較できません。' };
     if (!Array.isArray(baseResult.fullSegments) || baseResult.fullSegments.length < 2) return { eligible: false, reason: '通過駅が1駅以下のため分割比較できません。' };
+    if (baseResult.isOneWayTrip === false) {
+      return { eligible: true, overlapBaseRoute: true, reason: '' };
+    }
     if (!baseResult.fareRules || baseResult.fareRules.isAvailable === false) {
       if (baseResult.fareRules && baseResult.fareRules.isSuburbanOnly === true) {
         return { eligible: true, suburbanLoopOnly: true, reason: '' };
@@ -13198,6 +13286,8 @@
     if (statusWrap && statusEl) {
       const hasStopover = Array.isArray(ROUTE_STATE.stopoverRanges) && ROUTE_STATE.stopoverRanges.length > 0;
       const rangeLabel = hasStopover ? formatStopoverRangesLabel(ROUTE_STATE.stopoverRanges) : '';
+      const hasAppliedOverlap = !!(ROUTE_STATE.appliedSplitPlan && ROUTE_STATE.appliedSplitPlan.usesOverlapRoute);
+      const overlapSuffix = hasAppliedOverlap ? '（最短折り返し適用）' : '';
 
       if (hasStopover && isStopoverBarEligible(baseResult)) {
         if (ROUTE_STATE.stopoverInfeasibleReason) {
@@ -13205,7 +13295,7 @@
           statusEl.classList.add('is-error');
           statusEl.title = ROUTE_STATE.stopoverInfeasibleReason.message || '';
         } else if (ROUTE_STATE.appliedSplitPlan && ROUTE_STATE.appliedSplitPlan.hasStopoverConstraint) {
-          statusEl.textContent = `途中下車し放題: ${rangeLabel}`;
+          statusEl.textContent = `途中下車し放題: ${rangeLabel}${overlapSuffix}`;
           statusEl.classList.remove('is-error');
           statusEl.title = ROUTE_STATE.appliedSplitPlan.label || '';
         } else {
@@ -13216,7 +13306,7 @@
         statusWrap.style.display = 'inline-flex';
         if (clearActionBtn) clearActionBtn.style.display = 'inline-flex';
       } else if (ROUTE_STATE.appliedSplitPlan && check.eligible) {
-        statusEl.textContent = `適用中：${ROUTE_STATE.appliedSplitPlan.shortLabel}`;
+        statusEl.textContent = `適用中：${ROUTE_STATE.appliedSplitPlan.shortLabel}${overlapSuffix}`;
         statusEl.classList.remove('is-error');
         statusEl.title = '';
         statusWrap.style.display = 'inline-flex';
@@ -13272,8 +13362,9 @@
 
   function isStopoverBarEligible(baseResult) {
     return ROUTE_STATE.searchMode === 'route' &&
-      !!(baseResult && baseResult.success && baseResult.isOneWayTrip !== false &&
-         Array.isArray(baseResult.fullSegments) && baseResult.fullSegments.length >= 2);
+      !!(baseResult && baseResult.success &&
+         Array.isArray(baseResult.fullSegments) && baseResult.fullSegments.length >= 2 &&
+         (baseResult.isOneWayTrip !== false || isOverlapSplitEligible(baseResult)));
   }
 
   function populateStopoverRangeSelects(baseResult) {
@@ -13461,6 +13552,7 @@
   function recomputeWithStopoverConstraint(baseRes) {
     if (!baseRes || !window.JR_OPTIMIZER_ENGINE) return;
     const fareType = ROUTE_STATE.currentFareType || 'adult';
+    const allowOverlap = !!ROUTE_STATE.allowOverlapAcrossSplits;
     const ranges = ROUTE_STATE.stopoverRanges || [];
     if (ranges.length === 0) {
       resetAppliedSplitToThrough();
@@ -13476,11 +13568,16 @@
         maxSplits: 8,
         maxPatternsPerSplit: 20,
         stopoverRanges: ranges,
+        allowOverlapAcrossSplits: allowOverlap,
         skipGeometry: false
       });
-      if (baseRes.fareRules && baseRes.fareRules.isAvailable !== false) {
+      if (allRes) {
+        allRes._allowOverlapUsed = allowOverlap;
+      }
+      if (allowOverlap || (baseRes.fareRules && baseRes.fareRules.isAvailable !== false)) {
         unconstrainedRes = window.JR_OPTIMIZER_ENGINE.findOptimalSplitTickets(baseRes, {
           fareType,
+          allowOverlapAcrossSplits: allowOverlap,
           skipGeometry: true
         });
       }
@@ -13541,6 +13638,9 @@
     applySplitPlanToMainView({
       mode: 'auto',
       hasStopoverConstraint: true,
+      usesOverlapRoute: !!bestPat.usesOverlapRoute,
+      overlapRouteResult: bestPat.route || allRes.overlapRouteResult || null,
+      savingsVsOneWay: Number(allRes.savingsVsOneWay || 0),
       stopoverRanges: ranges.slice(),
       unconstrainedCheapestFare: unconstrainedFare,
       label: planLabel,
@@ -13555,6 +13655,52 @@
     });
 
     renderStopoverRangeBar(baseRes, ROUTE_STATE.stopoverLastFeedback);
+  }
+
+  function applyAutoOverlapSplitFromRoute(baseRes) {
+    if (!baseRes || !window.JR_OPTIMIZER_ENGINE || !window.JR_OPTIMIZER_ENGINE.findAllSplitPatterns) return;
+    const fareType = ROUTE_STATE.currentFareType || 'adult';
+    let allRes = null;
+    try {
+      allRes = window.JR_OPTIMIZER_ENGINE.findAllSplitPatterns(baseRes, {
+        fareType,
+        maxSplits: 8,
+        maxPatternsPerSplit: 20,
+        allowOverlapAcrossSplits: true,
+        skipGeometry: false
+      });
+      if (allRes) {
+        allRes._allowOverlapUsed = true;
+      }
+    } catch (err) {
+      console.warn('Auto overlap split calculation failed:', err);
+    }
+    ROUTE_STATE.allSplitsResult = allRes;
+    if (!allRes || !allRes.success || !Array.isArray(allRes.levels) || allRes.levels.length === 0) return;
+
+    const bestLevel = allRes.levels[allRes.levels.length - 1];
+    const bestPat = (bestLevel && bestLevel.patterns && bestLevel.patterns[0]) || null;
+    if (!bestPat || bestLevel.splitCount <= 1) return;
+
+    ROUTE_STATE.splitModalSelectedLevelIdx = allRes.levels.length - 1;
+    ROUTE_STATE.splitModalSelectedPatternIdx = 0;
+
+    applySplitPlanToMainView({
+      mode: 'auto',
+      hasStopoverConstraint: false,
+      usesOverlapRoute: !!bestPat.usesOverlapRoute,
+      overlapRouteResult: bestPat.route || allRes.overlapRouteResult || null,
+      savingsVsOneWay: Number(allRes.savingsVsOneWay || 0),
+      stopoverRanges: [],
+      unconstrainedCheapestFare: null,
+      label: `${bestLevel.splitBreaks}分割（${bestLevel.splitCount}枚：${bestPat.splitStationNames.join('・')}）`,
+      shortLabel: `${bestLevel.splitBreaks}分割（${bestLevel.splitCount}枚）`,
+      boundaries: bestPat.boundaries.slice(),
+      totalFare: bestPat.totalFare,
+      throughFare: allRes.throughFare,
+      diffFromThrough: bestPat.diffFromThrough,
+      tickets: bestPat.tickets
+    });
   }
 
   function clearStopoverRangeConstraint(options = {}) {
@@ -13595,8 +13741,10 @@
     if (!splitPanel || !ticketsListEl || !planSpec) return;
 
     if (summaryTextEl) {
-      const diffStr = formatDiffText(planSpec.diffFromThrough);
-      summaryTextEl.textContent = `${planSpec.label}（合計 ￥${planSpec.totalFare.toLocaleString()} / ${diffStr}）`;
+      const hasThrough = Number.isFinite(planSpec.throughFare) && planSpec.throughFare > 0;
+      const diffStr = hasThrough ? formatDiffText(planSpec.diffFromThrough) : '最短折り返し分割';
+      const overlapTag = planSpec.usesOverlapRoute ? ' [最短折り返し適用]' : '';
+      summaryTextEl.textContent = `${planSpec.label}${overlapTag}（合計 ￥${planSpec.totalFare.toLocaleString()} / ${diffStr}）`;
     }
 
     if (stopoverDiffEl) {
@@ -13717,7 +13865,10 @@
     if (!plan || !baseRes || !window.JR_OPTIMIZER_ENGINE) return;
 
     const fareType = ROUTE_STATE.currentFareType || 'adult';
-    const throughFare = window.JR_OPTIMIZER_ENGINE.getTicketPrice(baseRes.fareRules, fareType);
+    const sliceBase = (plan.usesOverlapRoute && plan.overlapRouteResult) ? plan.overlapRouteResult : baseRes;
+    const throughFare = (baseRes.isOneWayTrip !== false && baseRes.fareRules && baseRes.fareRules.isAvailable !== false)
+      ? window.JR_OPTIMIZER_ENGINE.getTicketPrice(baseRes.fareRules, fareType)
+      : 0;
 
     if (plan.mode === 'manual' && Array.isArray(plan.splitIndices) && plan.splitIndices.length > 0 && window.JR_OPTIMIZER_ENGINE.evaluateManualSplitAtStations) {
       const mRes = window.JR_OPTIMIZER_ENGINE.evaluateManualSplitAtStations(baseRes, plan.splitIndices, {
@@ -13735,11 +13886,14 @@
         diffFromThrough: mRes.diffFromThrough,
         tickets: mRes.tickets
       };
+    } else if (plan.hasStopoverConstraint && window.JR_OPTIMIZER_ENGINE.findAllSplitPatterns) {
+      recomputeWithStopoverConstraint(baseRes);
+      return;
     } else if (Array.isArray(plan.boundaries) && window.JR_OPTIMIZER_ENGINE.buildExactSubTicket) {
       const newTickets = [];
       let sumFare = 0;
       for (let m = 0; m < plan.boundaries.length - 1; m++) {
-        const subT = window.JR_OPTIMIZER_ENGINE.buildExactSubTicket(baseRes, plan.boundaries[m], plan.boundaries[m + 1], {
+        const subT = window.JR_OPTIMIZER_ENGINE.buildExactSubTicket(sliceBase, plan.boundaries[m], plan.boundaries[m + 1], {
           fareType,
           buildGeometry: true
         });
@@ -13754,7 +13908,7 @@
         ...plan,
         totalFare: sumFare,
         throughFare,
-        diffFromThrough: sumFare - throughFare,
+        diffFromThrough: throughFare > 0 ? (sumFare - throughFare) : 0,
         tickets: newTickets
       };
     }
@@ -13853,6 +14007,26 @@
       });
     }
 
+    const allowOverlapChk = document.getElementById('chk-allow-overlap-across-splits');
+    if (allowOverlapChk) {
+      allowOverlapChk.addEventListener('change', () => {
+        ROUTE_STATE.allowOverlapAcrossSplits = !!allowOverlapChk.checked;
+        ROUTE_STATE.allSplitsResult = null;
+        const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+        if (baseRes) {
+          syncRouteToUrl({
+            ...baseRes,
+            options: {
+              mode: ROUTE_STATE.requireOneWay ? 'oneway' : 'shortest',
+              useShinkansen: ROUTE_STATE.useShinkansen,
+              shinkansenSegments: ROUTE_STATE.shinkansenSegments
+            }
+          });
+        }
+        renderSplitModalAutoTab();
+      });
+    }
+
     const closeBtn = document.getElementById('btn-close-split-modal');
     const backdrop = document.getElementById('split-modal-backdrop');
     if (closeBtn) closeBtn.addEventListener('click', closeSplitCompareModal);
@@ -13910,6 +14084,9 @@
         applySplitPlanToMainView({
           mode: 'auto',
           hasStopoverConstraint: hasConstraint,
+          usesOverlapRoute: !!pat.usesOverlapRoute,
+          overlapRouteResult: pat.route || allRes.overlapRouteResult || null,
+          savingsVsOneWay: Number(allRes.savingsVsOneWay || 0),
           stopoverRanges: hasConstraint ? ROUTE_STATE.stopoverRanges.slice() : [],
           unconstrainedCheapestFare: hasConstraint ? ROUTE_STATE.unconstrainedSplitFare : null,
           label: lvl.splitCount <= 1
@@ -13969,13 +14146,17 @@
 
     const fareType = ROUTE_STATE.currentFareType || 'adult';
     const fareLabel = getFareTypeLabel(fareType);
-    const throughFare = (window.JR_OPTIMIZER_ENGINE && baseRes.fareRules)
+    const hasThrough = baseRes.isOneWayTrip !== false && baseRes.fareRules && baseRes.fareRules.isAvailable !== false;
+    const throughFare = (window.JR_OPTIMIZER_ENGINE && hasThrough)
       ? window.JR_OPTIMIZER_ENGINE.getTicketPrice(baseRes.fareRules, fareType)
-      : (baseRes.fareRules ? baseRes.fareRules.adultFare : 0);
+      : 0;
+    const pillText = (hasThrough && Number.isFinite(throughFare) && throughFare > 0)
+      ? `${fareLabel}・通し ￥${throughFare.toLocaleString()}`
+      : `${fareLabel}・通し不可`;
 
     subtitleEl.innerHTML = `
       <span>${escapeHtml(getStationUiName(baseRes.deptId || baseRes.deptName))} → ${escapeHtml(getStationUiName(baseRes.destId || baseRes.destName))}</span>
-      <span class="split-modal-fare-pill">${fareLabel}・通し ￥${(throughFare || 0).toLocaleString()}</span>
+      <span class="split-modal-fare-pill">${pillText}</span>
     `;
   }
 
@@ -13991,6 +14172,7 @@
     modal.style.display = 'flex';
     renderSplitModalHeader();
     renderStopoverRangeBar(baseRes);
+    renderSplitOverlapOptionRow(baseRes, ROUTE_STATE.allSplitsResult);
     switchSplitModalTab(ROUTE_STATE.splitModalTab || 'auto');
   }
 
@@ -14068,17 +14250,26 @@
     if (!baseRes || !listEl) return;
 
     const fareType = ROUTE_STATE.currentFareType || 'adult';
+    const allowOverlap = !!ROUTE_STATE.allowOverlapAcrossSplits;
     const hasConstraint = Array.isArray(ROUTE_STATE.stopoverRanges) && ROUTE_STATE.stopoverRanges.length > 0;
     const cachedMatchesConstraint = ROUTE_STATE.allSplitsResult &&
       (!!ROUTE_STATE.allSplitsResult.hasStopoverConstraint === hasConstraint) &&
+      (!!ROUTE_STATE.allSplitsResult._allowOverlapUsed === allowOverlap) &&
       ROUTE_STATE.allSplitsResult.fareType === fareType;
+
+    renderSplitOverlapOptionRow(baseRes, cachedMatchesConstraint ? ROUTE_STATE.allSplitsResult : undefined);
 
     if (cachedMatchesConstraint) {
       if (loadingEl) loadingEl.style.display = 'none';
       const cached = ROUTE_STATE.allSplitsResult;
       updateModalStopoverFeedbackFromResult(baseRes, cached);
+      renderSplitOverlapOptionRow(baseRes, cached);
       if (!cached.success || (hasConstraint && !cached.hasValidSolution) || !Array.isArray(cached.levels) || cached.levels.length === 0) {
-        listEl.innerHTML = `<div class="split-manual-empty">${escapeHtml((cached.infeasibleReason && cached.infeasibleReason.message) || '分割パターンを計算できませんでした。')}</div>`;
+        const fallbackMsg = (cached.infeasibleReason && cached.infeasibleReason.message)
+          || ((baseRes.isOneWayTrip === false && !allowOverlap)
+            ? '重複区間を含む経路です。上の「分割時に重複経路（最短折り返し）を許可」をオンにすると別切符間の折り返し分割を計算できます。'
+            : '分割パターンを計算できませんでした。');
+        listEl.innerHTML = `<div class="split-manual-empty">${escapeHtml(fallbackMsg)}</div>`;
         if (previewEl) previewEl.style.display = 'none';
         return;
       }
@@ -14101,12 +14292,18 @@
             maxSplits: 8,
             maxPatternsPerSplit: 20,
             stopoverRanges: ROUTE_STATE.stopoverRanges,
+            allowOverlapAcrossSplits: allowOverlap,
             skipGeometry: false
           });
+          if (allRes) {
+            allRes._allowOverlapUsed = allowOverlap;
+          }
         }
-        if (hasConstraint && baseRes.fareRules && baseRes.fareRules.isAvailable !== false && window.JR_OPTIMIZER_ENGINE && window.JR_OPTIMIZER_ENGINE.findOptimalSplitTickets) {
+        if (hasConstraint && (allowOverlap || (baseRes.fareRules && baseRes.fareRules.isAvailable !== false)) &&
+            window.JR_OPTIMIZER_ENGINE && window.JR_OPTIMIZER_ENGINE.findOptimalSplitTickets) {
           unconstrainedRes = window.JR_OPTIMIZER_ENGINE.findOptimalSplitTickets(baseRes, {
             fareType,
+            allowOverlapAcrossSplits: allowOverlap,
             skipGeometry: true
           });
         }
@@ -14118,18 +14315,23 @@
         ROUTE_STATE.unconstrainedSplitFare = (unconstrainedRes && Number.isFinite(unconstrainedRes.cheapestSplitFare))
           ? unconstrainedRes.cheapestSplitFare
           : null;
+      } else {
+        ROUTE_STATE.unconstrainedSplitFare = null;
       }
 
       if (loadingEl) loadingEl.style.display = 'none';
       ROUTE_STATE.allSplitsResult = allRes;
       updateModalStopoverFeedbackFromResult(baseRes, allRes);
+      renderSplitOverlapOptionRow(baseRes, allRes);
 
       if (!allRes || !allRes.success || (hasConstraint && !allRes.hasValidSolution) || !Array.isArray(allRes.levels) || allRes.levels.length === 0) {
         const msg = (allRes && allRes.infeasibleReason && allRes.infeasibleReason.message)
           ? allRes.infeasibleReason.message
-          : (baseRes.fareRules && baseRes.fareRules.isSuburbanOnly && baseRes.fareRules.isAvailable === false
-            ? '大都市近郊区間内の一周経路は在来線のみでは発券できません。上の途中下車し放題区間を指定して新幹線組込案を確認できます。'
-            : '分割パターンを計算できませんでした。');
+          : ((baseRes.isOneWayTrip === false && !allowOverlap)
+            ? '重複区間を含む経路です。上の「分割時に重複経路（最短折り返し）を許可」をオンにすると別切符間の折り返し分割を計算できます。'
+            : (baseRes.fareRules && baseRes.fareRules.isSuburbanOnly && baseRes.fareRules.isAvailable === false
+              ? '大都市近郊区間内の一周経路は在来線のみでは発券できません。上の途中下車し放題区間を指定して新幹線組込案を確認できます。'
+              : '分割パターンを計算できませんでした。'));
         listEl.innerHTML = `<div class="split-manual-empty">${escapeHtml(msg)}</div>`;
         return;
       }
@@ -14137,7 +14339,9 @@
       // 初期選択: 最も安い段
       let defaultLevelIdx = 0;
       for (let i = 0; i < allRes.levels.length; i++) {
-        if (allRes.levels[i].isCheapestOverall && (allRes.levels[i].bestFare < allRes.throughFare || allRes.throughSatisfiesStopover === false)) {
+        const lv = allRes.levels[i];
+        const canBeatThrough = allRes.throughFare <= 0 || lv.bestFare < allRes.throughFare || allRes.throughSatisfiesStopover === false;
+        if (lv.isCheapestOverall && canBeatThrough) {
           defaultLevelIdx = i;
           break;
         }
@@ -14158,7 +14362,8 @@
 
     allRes.levels.forEach((lvl, lIdx) => {
       const isSelected = (lIdx === selLevelIdx);
-      const isCheapestTag = (lvl.isCheapestOverall && (lvl.bestFare < allRes.throughFare || allRes.throughSatisfiesStopover === false));
+      const hasThrough = Number.isFinite(allRes.throughFare) && allRes.throughFare > 0;
+      const isCheapestTag = (lvl.isCheapestOverall && (!hasThrough || lvl.bestFare < allRes.throughFare || allRes.throughSatisfiesStopover === false));
       const isExpanded = ROUTE_STATE.splitModalExpandedLevels.has(lvl.splitCount);
       const patterns = lvl.patterns || [];
       const activePatIdx = isSelected ? Math.min(ROUTE_STATE.splitModalSelectedPatternIdx || 0, Math.max(0, patterns.length - 1)) : 0;
@@ -14172,10 +14377,15 @@
         : `${lvl.splitBreaks}分割（${lvl.splitCount}枚）`;
 
       const cheapestBadgeHtml = isCheapestTag ? '<span class="badge-cheapest">最安</span>' : '';
+      const overlapBadgeHtml = (lvl.usesOverlapRoute && lvl.splitBreaks > 0)
+        ? '<span class="split-level-badge-overlap">最短折り返し</span>'
+        : '';
 
       let diffBadgeHtml = '';
       if (lvl.splitBreaks === 0) {
         diffBadgeHtml = '<span class="split-diff-badge is-equal">基準</span>';
+      } else if (!hasThrough) {
+        diffBadgeHtml = '<span class="split-diff-badge is-equal">通し不可</span>';
       } else if (lvl.diffFromThrough < 0) {
         diffBadgeHtml = `<span class="split-diff-badge is-cheaper">-￥${Math.abs(lvl.diffFromThrough).toLocaleString()}</span>`;
       } else if (lvl.diffFromThrough === 0) {
@@ -14184,10 +14394,12 @@
         diffBadgeHtml = `<span class="split-diff-badge is-higher">+￥${lvl.diffFromThrough.toLocaleString()}</span>`;
       }
 
-      const prevSavings = (lIdx >= 2 && lvl.savingsFromPrev > 0)
+      const prevLvl = lIdx >= 1 ? allRes.levels[lIdx - 1] : null;
+      const showStepDiff = !!(prevLvl && prevLvl.splitBreaks > 0) || (lIdx >= 2);
+      const prevSavings = (showStepDiff && lvl.savingsFromPrev > 0)
         ? lvl.savingsFromPrev
-        : (lIdx >= 2 ? (allRes.levels[lIdx - 1].bestFare - lvl.bestFare) : 0);
-      const stepDiffHtml = (lIdx >= 2 && prevSavings > 0)
+        : (showStepDiff && prevLvl ? (prevLvl.bestFare - lvl.bestFare) : 0);
+      const stepDiffHtml = (showStepDiff && prevSavings > 0)
         ? `<span class="split-step-diff">前段より -￥${prevSavings.toLocaleString()}</span>`
         : '';
 
@@ -14208,6 +14420,7 @@
           <div class="split-level-title-row">
             <span class="split-level-title">${titleText}</span>
             ${cheapestBadgeHtml}
+            ${overlapBadgeHtml}
           </div>
           <div class="split-level-stations-hint">${escapeHtml(hintNames)}</div>
         </div>
@@ -14295,12 +14508,16 @@
     const pat = lvl.patterns[pIdx];
 
     if (titleEl) {
-      titleEl.textContent = lvl.splitBreaks === 0
+      const baseTitle = lvl.splitBreaks === 0
         ? '選択中：0分割（通し・1枚）'
         : `選択中：${lvl.splitBreaks}分割（${pat.splitStationNames.join('・')}）`;
+      titleEl.innerHTML = escapeHtml(baseTitle) + (pat.usesOverlapRoute ? ' <span class="badge-overlap-route">最短折り返し適用</span>' : '');
     }
     if (totalEl) {
-      totalEl.textContent = `合計 ￥${pat.totalFare.toLocaleString()} (${formatDiffText(pat.diffFromThrough)})`;
+      const hasThrough = Number.isFinite(allRes.throughFare) && allRes.throughFare > 0;
+      totalEl.textContent = hasThrough
+        ? `合計 ￥${pat.totalFare.toLocaleString()} (${formatDiffText(pat.diffFromThrough)})`
+        : `合計 ￥${pat.totalFare.toLocaleString()}（重複折り返し分割）`;
     }
 
     ticketsEl.innerHTML = '';
@@ -15255,6 +15472,13 @@
     ROUTE_STATE.splitModalExpandedLevels.clear();
     ROUTE_STATE.splitModalManualIndices = [];
     ROUTE_STATE.splitModalManualCache.clear();
+    ROUTE_STATE.allowOverlapAcrossSplits = false;
+    ROUTE_STATE.pendingAllowOverlapAcrossSplits = null;
+    ROUTE_STATE.pendingAutoApplyOverlapSplit = false;
+    const allowOverlapChk = document.getElementById('chk-allow-overlap-across-splits');
+    if (allowOverlapChk) allowOverlapChk.checked = false;
+    const overlapOptRow = document.getElementById('split-overlap-option-row');
+    if (overlapOptRow) overlapOptRow.style.display = 'none';
     ROUTE_STATE.stopoverRanges = [];
     ROUTE_STATE.stopoverInfeasibleReason = null;
     ROUTE_STATE.stopoverLastFeedback = null;

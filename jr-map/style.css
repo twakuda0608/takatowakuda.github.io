@@ -6594,3 +6594,78 @@ label {
     font-size: 14px;
   }
 }
+
+/* 分割時重複経路許可オプション＆バッジ */
+.split-overlap-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 11px;
+  margin-bottom: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.split-overlap-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e293b;
+  user-select: none;
+}
+
+.split-overlap-toggle input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #0284c7;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.split-overlap-diff-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+}
+
+.split-overlap-diff-pill.is-cheaper {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #86efac;
+}
+
+.split-level-badge-overlap,
+.badge-overlap-route {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .split-overlap-option-row {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  .split-overlap-toggle {
+    font-size: 12px;
+  }
+}

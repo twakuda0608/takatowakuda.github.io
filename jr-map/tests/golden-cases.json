@@ -4341,6 +4341,76 @@
         "infeasibleReasonCode": "DISTANCE_UNDER_100KM"
       },
       "note": "途中下車し放題制約×全区間100km以下：解なし（100km以下理由）を返却"
+    },
+    {
+      "id": "split-overlap-tokyo-oyama-takasaki-tokyo",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split",
+      "input": {
+        "dept": "東京",
+        "dest": "東京",
+        "via": ["小山", "高崎"],
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "東京", "to": "上野" }],
+        "searchMode": "oneway",
+        "stopoverRanges": [{ "from": "小山", "to": "高崎" }],
+        "allowOverlapAcrossSplits": true
+      },
+      "expected": {
+        "hasStopoverConstraint": true,
+        "hasValidSolution": true,
+        "usesOverlapRoute": true,
+        "cheapestSplitFare": 4880,
+        "verifyStopoverRanges": true,
+        "verifyNoInternalOverlap": true
+      },
+      "note": "分割時重複許可（東京→東京〜上野新幹線→小山→高崎→東京、小山〜高崎途中下車し放題）：一筆書き強制の八高線回り(5280円)に対し、高崎線・東北本線の最短折り返し（東京→上尾＋上尾→蕨＋蕨→東京＝4880円）が選ばれ各切符内に重複なし"
+    },
+    {
+      "id": "split-overlap-mitaka-oyama-takasaki-mitaka",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split",
+      "input": {
+        "dept": "三鷹",
+        "dest": "三鷹",
+        "via": ["小山", "高崎"],
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "東京", "to": "上野" }],
+        "stopoverRanges": [{ "from": "小山", "to": "高崎" }],
+        "allowOverlapAcrossSplits": true
+      },
+      "expected": {
+        "hasStopoverConstraint": true,
+        "hasValidSolution": true,
+        "cheapestSplitFare": 5220,
+        "verifyStopoverRanges": true,
+        "verifyNoInternalOverlap": true
+      },
+      "note": "分割時重複許可（三鷹→東京〜上野新幹線→小山→高崎→三鷹、小山〜高崎途中下車し放題）：八高線回りが既に最短・最安(5220円)のため重複なし5220円を選択し各切符内重複なし"
+    },
+    {
+      "id": "split-overlap-mitaka-utsunomiya-takasaki-mitaka",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split",
+      "input": {
+        "dept": "三鷹",
+        "dest": "三鷹",
+        "via": ["宇都宮", "高崎"],
+        "useShinkansen": true,
+        "shinkansenSegments": [{ "from": "東京", "to": "上野" }],
+        "searchMode": "shortest",
+        "allowOverlapAcrossSplits": true
+      },
+      "expected": {
+        "hasValidSolution": true,
+        "usesOverlapRoute": true,
+        "cheapestSplitFare": 4640,
+        "verifyNoInternalOverlap": true
+      },
+      "note": "分割時重複許可（三鷹→東京〜上野新幹線→宇都宮→高崎→三鷹、最短経路検索）：宇都宮〜小山往復重複のため一筆書き不可だが、別切符間重複許可により有効分割(4640円)を算出し各切符内重複なし"
     }
   ]
 }
