@@ -4210,6 +4210,25 @@
       "note": "複数駅手動区切り（3駅指定＝4枚構成・順不同＆重複正規化）：[27,7,24,7]が[7,24,27]へ正規化され1820円"
     },
     {
+      "id": "split-manual-multi-6stations-7tickets",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "池袋", "dest": "宇都宮", "useShinkansen": false, "splitIndices": [3, 7, 12, 18, 24, 27], "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "splitIndices": [3, 7, 12, 18, 24, 27],
+        "splitStationNames": ["赤羽", "南浦和", "大宮", "久喜", "小山", "石橋"],
+        "ticketCount": 7,
+        "ticketFares": [200, 210, 210, 350, 620, 260, 260],
+        "throughFare": 2090,
+        "totalFare": 2110,
+        "diffFromThrough": 20,
+        "savings": -20
+      },
+      "note": "複数駅手動区切り（6駅指定＝7枚構成）：旧上限(3駅/4枚)を超える多数駅分割でも各区間を厳密算出"
+    },
+    {
       "id": "split-manual-multi-empty-invalid",
       "ruleId": "F-01",
       "status": "active",

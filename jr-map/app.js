@@ -7919,6 +7919,13 @@
   // =======================================================
   // 9. マルス経路探索 UI & 地図連携
   // =======================================================
+  const MAX_MANUAL_SPLIT_STATIONS = 50;
+  const SPLIT_CIRCLED_NUMS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳'];
+
+  function formatCircledIndex(idx) {
+    return SPLIT_CIRCLED_NUMS[idx] || `(${idx + 1})`;
+  }
+
   const ROUTE_STATE = {
     isOpen: false,
     mapPickMode: false,
@@ -10071,7 +10078,6 @@
     const [y, m, d] = dateStr.split('-').map(Number);
     const dateLabel = (y && m && d) ? `${y}年${m}月${d}日` : dateStr;
 
-    const circledNums = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
     const lines = [
       '======================================',
       `JR普通乗車券 購入メモ（計${ctx.physicalCount}枚・${fareTypeLabel}）`,
@@ -10093,7 +10099,7 @@
         fr.destZoneApplied
       );
 
-      const numPrefix = circledNums[idx] || `(${idx + 1})`;
+      const numPrefix = formatCircledIndex(idx);
       const qty = t.quantity || 1;
       const qtySuffix = qty >= 2 ? ` ×${qty}枚` : '';
       lines.push(`${numPrefix} ${deptPrint} → ${destPrint}${qtySuffix}`);
@@ -14599,7 +14605,7 @@
     const selected = (ROUTE_STATE.splitModalManualIndices || []).slice().sort((a, b) => a - b);
 
     if (countEl) {
-      countEl.textContent = `区切り駅（${selected.length} / 3駅選択）`;
+      countEl.textContent = `区切り駅（${selected.length} / ${MAX_MANUAL_SPLIT_STATIONS}駅選択）`;
     }
     if (clearBtn) {
       clearBtn.disabled = (selected.length === 0);
@@ -14706,8 +14712,8 @@
           cur.splice(pos, 1);
           hideSplitManualLimitNotice();
         } else {
-          if (cur.length >= 3) {
-            showSplitManualLimitNotice('最大3駅（4枚構成）まで選択できます。不要な駅を解除してから追加してください。');
+          if (cur.length >= MAX_MANUAL_SPLIT_STATIONS) {
+            showSplitManualLimitNotice(`最大${MAX_MANUAL_SPLIT_STATIONS}駅（${MAX_MANUAL_SPLIT_STATIONS + 1}枚構成）まで選択できます。不要な駅を解除してから追加してください。`);
             return;
           }
           cur.push(idx);
@@ -14736,7 +14742,7 @@
       .sort((a, b) => a - b);
 
     if (selected.length === 0) {
-      resultEl.innerHTML = '<div class="split-manual-empty">上のリストから区切る途中駅を1〜3駅選択してください（最大4枚構成）。</div>';
+      resultEl.innerHTML = `<div class="split-manual-empty">上のリストから区切る途中駅を1〜${MAX_MANUAL_SPLIT_STATIONS}駅選択してください（最大${MAX_MANUAL_SPLIT_STATIONS + 1}枚構成）。</div>`;
       return;
     }
 
@@ -14759,11 +14765,9 @@
     const diff = mRes.diffFromThrough;
     const diffClass = diff < 0 ? 'is-cheaper' : (diff === 0 ? 'is-equal' : 'is-higher');
     const diffLabel = formatManualDiffLabel(diff);
-    const circledNums = ['①', '②', '③', '④'];
-
     const cardsHtml = mRes.tickets.map((ticket, tIdx) => {
       const color = CHEAPEST_TICKET_COLORS[tIdx % CHEAPEST_TICKET_COLORS.length];
-      const title = `${circledNums[tIdx] || (tIdx + 1)} ${tIdx === 0 ? '第1区間' : (tIdx === mRes.tickets.length - 1 ? '最終区間' : `第${tIdx + 1}区間`)}`;
+      const title = `${formatCircledIndex(tIdx)} ${tIdx === 0 ? '第1区間' : (tIdx === mRes.tickets.length - 1 ? '最終区間' : `第${tIdx + 1}区間`)}`;
       const validText = formatValidDaysLabel(ticket);
       const stopoverHtml = ticket.stopoverAllowed
         ? '<span class="split-stopover-pill is-ok">途中下車可</span>'
@@ -14807,10 +14811,13 @@
     const applyManualBtn = document.getElementById('btn-apply-manual-split');
     if (applyManualBtn) {
       applyManualBtn.addEventListener('click', () => {
+        const shortLabel = mRes.splitStationNames.length > 3
+          ? `${mRes.splitStationNames.slice(0, 2).join('・')}ほか${mRes.splitStationNames.length - 2}駅で区切り（${ticketCount}枚）`
+          : `${mRes.splitStationNames.join('・')}で区切り`;
         applySplitPlanToMainView({
           mode: 'manual',
           label: `${mRes.splitStationNames.join('・')}で区切り（${ticketCount}枚）`,
-          shortLabel: `${mRes.splitStationNames.join('・')}で区切り`,
+          shortLabel,
           splitIndices: mRes.splitIndices.slice(),
           totalFare: mRes.totalFare,
           throughFare: mRes.throughFare,
