@@ -404,3 +404,16 @@ flowchart TD
 - `optimizer-engine.js`: `findOptimalSplitTickets` / `findAllSplitPatterns` / `prepareSplitSearchContext` に `stopoverRanges`（配列）および `allowSplitInsideStopoverRange`（デフォルト `false`：指定区間 `B〜C` 内での途中駅分割を禁止し1枚の途中下車可能切符へまとめる）を追加。区間 `[i, j]` に途中駅 `k ∈ S` が含まれる場合は `stopoverAllowed === true` かつ `canStopoverAll`（特定都区市内・山手線内・区間外乗車特例の非衝突）を満たす遷移のみ許可。解なし時は構造化理由（`DISTANCE_UNDER_100KM` / `SUBURBAN_ONLY` / `ZONE_OR_EXEMPTION_CONFLICT`）と `findSuburbanBypassesWithShinkansen` 連携の新幹線1区間組み込み提案を返却。`buildExactSubTicket` に `skipMarsString` 遅延構築を導入して探索を高速化。
 - `index.html` / `style.css` / `app.js`: 経路検索結果内に「途中下車し放題区間」指定バー（開始駅B〜終了駅C選択・適用・解除）、乗車券カードの「途中下車し放題（B〜C対応）」バッジ・まとめ営業キロ表示・制約なし最安との差額表示、解なし理由＆ワンクリック新幹線組込再検索、URLハッシュ（`&stopover=from:to`）・履歴・お気に入り連携を実装。
 - `cli.js` / `tests/run-tests.js` / `tests/golden-cases.json`: `cli.js split` へ `--stopover-range 開始駅:終了駅` オプションを追加し、回帰テスト6件を追加して **`node tests/run-tests.js`: `Active Regression: 287 / 287 PASS, XFAIL: 0 / 0`** を確認。
+
+### Phase P10: 公式営業キロ修正・第69/70/85/140/157/160条の2・最適化エンジン整合修正（✅ 完了）
+1. **公式営業キロ・距離特例マスタ是正**:
+   - `data/official-kilos.js`: `shinkansen-sanyo`（小倉 `576.8`・博多 `644`）および `sanyo-main`（神戸〜竜野）を公式営業キロへ修正。
+   - `data/rules/rules-distance-specials.js`: `art69::tokyo-soga` の東京側隣接駅へ `'上野'` を追加し、`BORDER_TO_CENTER_KILOS` の `'kobe::st-mmsy'`（舞子）を `15.1` へ更新。
+   - `data/rules/rules-riding-exemptions.js`: `art160-2::10-matsushima--shiogama` に方面条件 `sideBNeighborNames: ['高城町']` を追加。
+2. **経路・運賃・最適化エンジンのエッジケース整合**:
+   - `route-engine.js`: `findLeg` に `allowedEdgeFilter` オプションを追加し、`getSameLineParallelCorridors` をエクスポートへ追加。
+   - `fare-engine.js`: `evaluateSuburbanArea` に `areaKey` を追加し Stage 3 Step 1 の近郊区間最短探索を当該近郊区間内のみに限定。第69条第3項（新岩国〜徳山）を端駅・相互発着対応へ拡張、第70条第2項×第69条第5号の二重控除防止、JR九州の幹地混在10km以下控除是正、広島市内×矢野境界駅×呉線三原通過時の第69条第8号補正、JR東海BF逆転防止調整の幹地混在10km以下対応を反映。
+   - `optimizer-engine.js`: `FareRulesData` 依存初期化順序バグを修正、`estimateSubFare` の第69条第3項を端駅発着に対応、`computeMaxValidEnd` で第16条の2原則同一線コリドー重複を禁止、戦略6（最適分割購入）の途中下車文言を動的化。
+3. **検証結果**:
+   - `tests/golden-cases.json` へ新規回帰テスト10件を追加・公式キロ/改定後仕様に合わせ既存期待値を更新し、`tests/run-tests.js` へ `OptimizerEngine.isSeparateShinkansenBypassPair('kokura', 'hakata')` 初期化監査アサートを追加。
+   - **`node tests/run-tests.js`: `Active Regression: 301 / 301 PASS, XFAIL: 0 / 0`** および **`node tests/fuzz-invariants.js --count 2000`: `Invariant Violations: 0`（1,684成功経路・終了コード 0）** を達成。

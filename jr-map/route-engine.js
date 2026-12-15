@@ -376,6 +376,7 @@
           }
         }
         if (options.forbiddenLines && options.forbiddenLines.has(edge.lineId)) continue;
+        if (typeof options.allowedEdgeFilter === 'function' && !options.allowedEdgeFilter(curr.id, edge)) continue;
         if (options.forbiddenEdges) {
           const eKey1 = curr.id + '::' + edge.to;
           const eKey2 = edge.to + '::' + curr.id;
@@ -4167,7 +4168,8 @@
     buildMarsTicketViaString,
     searchMarsRoute,
     buildLegwiseShortestRoute,
-    computeStationReachability
+    computeStationReachability,
+    getSameLineParallelCorridors
   };
 
   if (typeof window !== 'undefined') {

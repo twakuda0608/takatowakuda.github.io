@@ -81,7 +81,7 @@
       company: 'east',
       endStationNames: ['東京', '蘇我'],
       endAspectNeighbors: {
-        '東京': new Set(['品川', '有楽町', '神田']),
+        '東京': new Set(['品川', '有楽町', '神田', '上野']),
         '蘇我': new Set(['鎌取', '浜野'])
       },
       detourLineIds: new Set(['keiyo']),
@@ -459,7 +459,7 @@
     'kobe::shin-kobe': 0,
     'kobe::st-f4sq3j': 12.5,
     'kobe::st-edhy': 1.8,
-    'kobe::st-mmsy': 14.0,
+    'kobe::st-mmsy': 15.1,
     'hiroshima::hiroshima': 0,
     'hiroshima::st-jvoi': 15.2,
     'hiroshima::st-c06s1': 12.1,

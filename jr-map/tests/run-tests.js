@@ -894,6 +894,10 @@ function validateHardcodedStationIds() {
     { label: 'HOKURIKU_ORDER', regex: /const HOKURIKU_ORDER\s*=\s*\[[\s\S]*?\];/ }
   ]);
 
+  if (!OptimizerEngine.isSeparateShinkansenBypassPair('kokura', 'hakata')) {
+    errors.push('optimizer-engine: isSeparateShinkansenBypassPair("kokura", "hakata") returned false (FareRulesData initialization failure)');
+  }
+
   return errors;
 }
 

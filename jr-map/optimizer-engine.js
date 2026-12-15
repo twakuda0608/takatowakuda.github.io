@@ -36,11 +36,25 @@
         CachedTracks = require('./data/tracks.js');
       } catch (e) {}
     }
+    if (FareRulesData) {
+      if (FareRulesData.COMPANY_BORDER_STATION_NAMES) {
+        COMPANY_BORDER_STATION_NAMES = FareRulesData.COMPANY_BORDER_STATION_NAMES;
+      }
+      if (Array.isArray(FareRulesData.SUBURBAN_BYPASS_SHINKANSEN_PAIRS)) {
+        SUBURBAN_BYPASS_SHINKANSEN_PAIRS = FareRulesData.SUBURBAN_BYPASS_SHINKANSEN_PAIRS;
+      }
+      if (FareRulesData.TOKAIDO_SHINKANSEN_SEPARATE_STATIONS) {
+        TOKAIDO_SHINKANSEN_SEPARATE_SET = FareRulesData.TOKAIDO_SHINKANSEN_SEPARATE_STATIONS;
+      }
+      if (FareRulesData.SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS) {
+        SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS = FareRulesData.SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS;
+      }
+    }
   }
 
   // 主要会社境界駅・新幹線バイパス定義 (data/rules/ + data/fare-rules-data.js 参照)
-  const COMPANY_BORDER_STATION_NAMES = (FareRulesData && FareRulesData.COMPANY_BORDER_STATION_NAMES) || new Set();
-  const SUBURBAN_BYPASS_SHINKANSEN_PAIRS = (FareRulesData && FareRulesData.SUBURBAN_BYPASS_SHINKANSEN_PAIRS) || [];
+  let COMPANY_BORDER_STATION_NAMES = (FareRulesData && FareRulesData.COMPANY_BORDER_STATION_NAMES) || new Set();
+  let SUBURBAN_BYPASS_SHINKANSEN_PAIRS = (FareRulesData && FareRulesData.SUBURBAN_BYPASS_SHINKANSEN_PAIRS) || [];
 
   // 2駅間の直線距離（km）計算
   function calcDistKm(st1, st2) {
@@ -50,8 +64,9 @@
     return Math.sqrt(dLat * dLat + dLng * dLng);
   }
 
-  const TOKAIDO_SHINKANSEN_SEPARATE_SET = (FareRulesData && FareRulesData.TOKAIDO_SHINKANSEN_SEPARATE_STATIONS) || new Set(['tokyo', 'shinagawa', 'shin-yokohama', 'odawara', 'atami']);
-  const SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS = (FareRulesData && FareRulesData.SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS) || new Set();
+  let TOKAIDO_SHINKANSEN_SEPARATE_SET = (FareRulesData && FareRulesData.TOKAIDO_SHINKANSEN_SEPARATE_STATIONS) || new Set(['tokyo', 'shinagawa', 'shin-yokohama', 'odawara', 'atami']);
+  let SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS = (FareRulesData && FareRulesData.SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS) || new Set();
+  initDependencies();
 
   /**
    * 新幹線バイパス区間が完全別線（並行在来線代用不可・要特急券）か判定
@@ -59,6 +74,7 @@
    * - 第16条の3（小倉〜博多間）・新幹線単独駅（新神戸・白石蔵王・燕三条等）連絡
    */
   function isSeparateShinkansenBypassPair(fromId, toId) {
+    if (!FareRulesData) initDependencies();
     if (!fromId || !toId) return false;
     if (TOKAIDO_SHINKANSEN_SEPARATE_SET.has(fromId) && TOKAIDO_SHINKANSEN_SEPARATE_SET.has(toId)) {
       return true;
@@ -1091,7 +1107,7 @@
    * 尺取り法 O(N) で各始点 i から「切符内に重複駅・重複辺を含まない最大終点 maxValidEnd[i]」を算出
    * ただし始点 i と終点 j のみが一致する単純環状ルート（途中駅・辺の重複なし、j - i >= 2）は許可する
    */
-  function computeMaxValidEnd(segs, nodeIds) {
+  function computeMaxValidEnd(segs, nodeIds, stations, lines) {
     const N = segs.length;
     const maxValidEnd = new Int32Array(N + 1);
     const edgeKeys = new Array(N);
@@ -1103,36 +1119,97 @@
       edgeKeys[s] = u < v ? `${line}::${u}::${v}` : `${line}::${v}::${u}`;
     }
 
-    const stFreq = new Map();
-    const edgeFreq = new Map();
-    let r = 0;
-    if (N >= 0) stFreq.set(nodeIds[0], 1);
+    const sameLineCorridors = (RouteEngine && typeof RouteEngine.getSameLineParallelCorridors === 'function')
+      ? RouteEngine.getSameLineParallelCorridors(stations, lines).filter(c => !c.isParagraph2)
+      : [];
+
+    const segCorridorHits = new Array(N);
+    const nodeConvMidHits = new Array(N + 1);
+    const nodeShinkMidHits = new Array(N + 1);
+
+    if (sameLineCorridors.length > 0) {
+      for (let s = 0; s < N; s++) {
+        const seg = segs[s];
+        const n1 = (stations && stations[seg.from] && stations[seg.from].name) || seg.from;
+        const n2 = (stations && stations[seg.to] && stations[seg.to].name) || seg.to;
+        const hits = [];
+        for (let cIdx = 0; cIdx < sameLineCorridors.length; cIdx++) {
+          const c = sameLineCorridors[cIdx];
+          const isMatchS = c.shinkansenLines ? c.shinkansenLines.has(seg.lineId) : (seg.lineId === c.shinkansenLine);
+          if (isMatchS && c.shinkansenStations.has(n1) && c.shinkansenStations.has(n2)) {
+            hits.push({ cIdx, side: 1 });
+          } else if (c.conventionalLines.has(seg.lineId) && c.conventionalStations.has(n1) && c.conventionalStations.has(n2)) {
+            hits.push({ cIdx, side: 2 });
+          }
+        }
+        segCorridorHits[s] = hits;
+      }
+      for (let k = 0; k <= N; k++) {
+        const stId = nodeIds[k];
+        const cMids = [];
+        const sMids = [];
+        for (let cIdx = 0; cIdx < sameLineCorridors.length; cIdx++) {
+          const c = sameLineCorridors[cIdx];
+          if (c.conventionalIntermediateStationIds && c.conventionalIntermediateStationIds.has(stId)) cMids.push(cIdx);
+          if (c.shinkansenIntermediateStationIds && c.shinkansenIntermediateStationIds.has(stId)) sMids.push(cIdx);
+        }
+        nodeConvMidHits[k] = cMids;
+        nodeShinkMidHits[k] = sMids;
+      }
+    }
 
     for (let i = 0; i < N; i++) {
-      while (r < N) {
+      const stSeen = new Set([nodeIds[i]]);
+      const edgeSeen = new Set();
+      const usedS = new Set();
+      const usedC = new Set();
+      const seenConvMid = new Set(nodeConvMidHits[i] || []);
+      const seenShinkMid = new Set(nodeShinkMidHits[i] || []);
+
+      let validEnd = i;
+      for (let r = i; r < N; r++) {
         const nextNode = nodeIds[r + 1];
         const nextEdge = edgeKeys[r];
-        if ((stFreq.get(nextNode) || 0) > 0 || (edgeFreq.get(nextEdge) || 0) > 0) {
-          break;
-        }
-        r++;
-        stFreq.set(nextNode, 1);
-        edgeFreq.set(nextEdge, 1);
-      }
+        if (edgeSeen.has(nextEdge)) break;
 
-      let validEnd = r;
-      if (r < N && (r + 1 - i) >= 2 && nodeIds[r + 1] === nodeIds[i] && (edgeFreq.get(edgeKeys[r]) || 0) === 0) {
+        let corridorConflict = false;
+        const hits = segCorridorHits[r] || [];
+        for (let h = 0; h < hits.length; h++) {
+          const { cIdx, side } = hits[h];
+          if (side === 1 && (usedC.has(cIdx) || seenConvMid.has(cIdx))) { corridorConflict = true; break; }
+          if (side === 2 && (usedS.has(cIdx) || seenShinkMid.has(cIdx))) { corridorConflict = true; break; }
+        }
+        if (corridorConflict) break;
+
+        const nextCMids = nodeConvMidHits[r + 1] || [];
+        const nextSMids = nodeShinkMidHits[r + 1] || [];
+        for (let h = 0; h < nextCMids.length; h++) {
+          const cIdx = nextCMids[h];
+          if (usedS.has(cIdx) || hits.some(x => x.cIdx === cIdx && x.side === 1)) { corridorConflict = true; break; }
+        }
+        if (corridorConflict) break;
+        for (let h = 0; h < nextSMids.length; h++) {
+          const cIdx = nextSMids[h];
+          if (usedC.has(cIdx) || hits.some(x => x.cIdx === cIdx && x.side === 2)) { corridorConflict = true; break; }
+        }
+        if (corridorConflict) break;
+
+        const isClosingLoop = (nextNode === nodeIds[i] && (r + 1 - i) >= 2);
+        if (stSeen.has(nextNode) && !isClosingLoop) break;
+
+        edgeSeen.add(nextEdge);
+        stSeen.add(nextNode);
+        for (let h = 0; h < hits.length; h++) {
+          if (hits[h].side === 1) usedS.add(hits[h].cIdx);
+          else usedC.add(hits[h].cIdx);
+        }
+        for (let h = 0; h < nextCMids.length; h++) seenConvMid.add(nextCMids[h]);
+        for (let h = 0; h < nextSMids.length; h++) seenShinkMid.add(nextSMids[h]);
+
         validEnd = r + 1;
+        if (isClosingLoop) break;
       }
       maxValidEnd[i] = validEnd;
-
-      stFreq.set(nodeIds[i], (stFreq.get(nodeIds[i]) || 1) - 1);
-      if (r > i) {
-        edgeFreq.set(edgeKeys[i], (edgeFreq.get(edgeKeys[i]) || 1) - 1);
-      } else {
-        r = i + 1;
-        stFreq.set(nodeIds[r], (stFreq.get(nodeIds[r]) || 0) + 1);
-      }
     }
     maxValidEnd[N] = N;
     return maxValidEnd;
@@ -1449,7 +1526,7 @@
       let kyushuLocalKm = (cumKyushuLocal[j] - cumKyushuLocal[i]) / 10;
 
       for (const shItem of shinkIwakuniTokuyamaSegs) {
-        if (shItem.idx > i && shItem.idx < j - 1) {
+        if (shItem.idx >= i && shItem.idx < j) {
           const shorten = Math.max(0, Math.round((shItem.actualKm - 47.1) * 10) / 10);
           totalKm = Math.max(0, Math.round((totalKm - shorten) * 10) / 10);
           trunkKm = Math.max(0, Math.round((trunkKm - (shItem.actualKm - 3.4)) * 10) / 10);
@@ -1660,7 +1737,7 @@
       : keySplitIndices;
 
     const enforceNoInternalOverlap = !!options.enforceNoInternalOverlap;
-    const maxValidEnd = enforceNoInternalOverlap ? computeMaxValidEnd(segs, nodeIds) : null;
+    const maxValidEnd = enforceNoInternalOverlap ? computeMaxValidEnd(segs, nodeIds, stations, lines) : null;
 
     const stride = N + 1;
     const subFareTable = new Float64Array(stride * stride);
@@ -3074,6 +3151,7 @@
    * 新幹線1区間組み込みによる大都市近郊区間解除の候補探索（上位最大2件を返却）
    */
   function findSuburbanBypassesWithShinkansen(deptId, midStops, destId, baseRoute, stations, cachedSearchFn, options = {}) {
+    if (!FareRulesData) initDependencies();
     if (!baseRoute || !baseRoute.success || !baseRoute.fareRules) return [];
     if (baseRoute.fareRules.isSuburbanOnly !== true) return [];
     if (baseRoute.totalKm < 90) return []; // 100km超えまたはその境界付近のみ対象
@@ -4545,13 +4623,20 @@
           if (splitRes && splitRes.hasCheaperSplit && splitRes.splits.length > 0) {
             const toCandidatePlan = (sp) => {
               const splitNamesText = sp.splitStationNames.join('・');
+              const stopoverCnt = sp.tickets.filter(t => t.stopoverAllowed !== undefined ? !!t.stopoverAllowed : !!(t.routeResult && t.routeResult.fareRules && t.routeResult.fareRules.stopoverAllowed)).length;
+              const stopoverTag = (stopoverCnt === sp.tickets.length)
+                ? '途中下車可能'
+                : (stopoverCnt > 0 ? '一部区間途中下車可' : '途中下車不可（分割駅のみ下車可）');
+              const stopoverNote = (stopoverCnt === sp.tickets.length)
+                ? '各区間で途中下車可'
+                : (stopoverCnt > 0 ? '100km超区間は途中下車可・その他は分割駅のみ下車可' : '分割駅のみ下車可');
               return {
                 title: `最適分割購入（${sp.splitCount}分割）`,
-                strategyTags: [`最適分割（${sp.splitCount}分割）`, '途中下車不可（分割駅のみ下車可）'],
+                strategyTags: [`最適分割（${sp.splitCount}分割）`, stopoverTag],
                 totalFare: sp.totalFare,
                 totalKm: Math.round(sp.tickets.reduce((sum, t) => sum + (t.totalKm || 0), 0) * 10) / 10,
                 ticketCount: sp.tickets.length,
-                summaryNote: `${splitNamesText}駅で${sp.splitCount}枚に分割購入すると、通しより${sp.savings.toLocaleString()}円お得になります（分割駅のみ下車可）。`,
+                summaryNote: `${splitNamesText}駅で${sp.splitCount}枚に分割購入すると、通しより${sp.savings.toLocaleString()}円お得になります（${stopoverNote}）。`,
                 tickets: sp.tickets.map(t => ({ ...t }))
               };
             };
@@ -4607,13 +4692,20 @@
         if (anySplitApplied && combinedFare < baselineFare) {
           const splitCount = combinedTickets.length;
           const savings = baselineFare - combinedFare;
+          const stopoverCnt = combinedTickets.filter(t => t.stopoverAllowed !== undefined ? !!t.stopoverAllowed : !!(t.routeResult && t.routeResult.fareRules && t.routeResult.fareRules.stopoverAllowed)).length;
+          const stopoverTag = (stopoverCnt === combinedTickets.length)
+            ? '途中下車可能'
+            : (stopoverCnt > 0 ? '一部区間途中下車可' : '途中下車不可（分割駅のみ下車可）');
+          const stopoverNote = (stopoverCnt === combinedTickets.length)
+            ? '各区間で途中下車可'
+            : (stopoverCnt > 0 ? '100km超区間は途中下車可・その他は分割駅のみ下車可' : '分割駅のみ下車可');
           candidatePlans.push({
             title: `全区間・最適分割購入（${splitCount}枚構成）`,
-            strategyTags: [`最適分割（${splitCount}分割）`, '途中下車不可（分割駅のみ下車可）'],
+            strategyTags: [`最適分割（${splitCount}分割）`, stopoverTag],
             totalFare: combinedFare,
             totalKm: Math.round(combinedKm * 10) / 10,
             ticketCount: splitCount,
-            summaryNote: `${totalSplitStations.join('・')}駅等で分割購入すると、通常購入より${savings.toLocaleString()}円お得になります（分割駅のみ下車可）。`,
+            summaryNote: `${totalSplitStations.join('・')}駅等で分割購入すると、通常購入より${savings.toLocaleString()}円お得になります（${stopoverNote}）。`,
             tickets: combinedTickets
           });
         }
