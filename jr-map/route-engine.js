@@ -1651,7 +1651,15 @@
       if (!rule.corridorStationSet.has(stId)) return true;
       return !!(rule.allowedEndpointSet && rule.allowedEndpointSet.has(stId));
     };
-    return okSide(deptId) && okSide(destId);
+    if (!okSide(deptId) || !okSide(destId)) return false;
+    if (Array.isArray(rule.requiredEndpointPair) && rule.requiredEndpointPair.length === 2) {
+      const [a, b] = rule.requiredEndpointPair;
+      return (deptId === a && destId === b) || (deptId === b && destId === a);
+    }
+    if (rule.requiredEndpointSet && rule.requiredEndpointSet.size > 0) {
+      return rule.requiredEndpointSet.has(deptId) || rule.requiredEndpointSet.has(destId);
+    }
+    return true;
   }
 
   function checkRuleSideNeighbors(rule, leftName, rightName) {

@@ -485,23 +485,9 @@
         }
         if (matchedEndNode < 0) break;
 
-        // 旅規第69条第1項: 端駅発着ではなく両端駅を通過し指定方面へ抜けていること
-        // ただし第9号ただし書（岩国〜櫛ヶ浜間相互発着＝両端とも端駅かつ山陽本線迂回）のみ例外適用
-        const isPassedThrough = (spanStartNode > 0 && matchedEndNode < normNodeNames.length - 1);
-        const isArt9MutualEnd = (
-          corridor.id === 'art69::iwakuni-kushigahama' &&
-          spanStartNode === 0 &&
-          matchedEndNode === normNodeNames.length - 1
-        );
-        if (!isPassedThrough && !isArt9MutualEnd) {
-          cursorNode = matchedEndNode;
-          continue;
-        }
-        if (isPassedThrough && corridor.endAspectNeighbors) {
-          const startEndName = normNodeNames[spanStartNode];
-          const finishEndName = normNodeNames[matchedEndNode];
-          const prevNeighbor = normNodeNames[spanStartNode - 1];
-          const nextNeighbor = normNodeNames[matchedEndNode + 1];
+        // 旅規第69条第1項: 「A以遠（B方面）とC以遠（D方面）の相互間」は基準駅A・C自身の発着を含む
+        // 端駅を通過する場合のみ指定方面（かっこ内の他方線路にまたがらないこと）を検証する
+        if (corridor.endAspectNeighbors) {
           const resolveAllowedNeighbors = (targetEndName) => {
             for (const [key, set] of Object.entries(corridor.endAspectNeighbors)) {
               if (normalizeName(key) === targetEndName && set) {
@@ -510,11 +496,21 @@
             }
             return null;
           };
-          const startAllowed = resolveAllowedNeighbors(startEndName);
-          const finishAllowed = resolveAllowedNeighbors(finishEndName);
-          if ((startAllowed && !startAllowed.has(prevNeighbor)) || (finishAllowed && !finishAllowed.has(nextNeighbor))) {
-            cursorNode = matchedEndNode;
-            continue;
+          if (spanStartNode > 0) {
+            const startAllowed = resolveAllowedNeighbors(normNodeNames[spanStartNode]);
+            const prevNeighbor = normNodeNames[spanStartNode - 1];
+            if (startAllowed && !startAllowed.has(prevNeighbor)) {
+              cursorNode = matchedEndNode;
+              continue;
+            }
+          }
+          if (matchedEndNode < normNodeNames.length - 1) {
+            const finishAllowed = resolveAllowedNeighbors(normNodeNames[matchedEndNode]);
+            const nextNeighbor = normNodeNames[matchedEndNode + 1];
+            if (finishAllowed && !finishAllowed.has(nextNeighbor)) {
+              cursorNode = matchedEndNode;
+              continue;
+            }
           }
         }
 
@@ -539,8 +535,13 @@
           else subTrunkKm += segDist;
         });
 
+        const allOnDetourLines = !corridor.detourLineIds || (
+          subSegments.length > 0 && subSegments.every(seg => corridor.detourLineIds.has(seg.lineId))
+        );
         let passesDetour = false;
-        if (corridor.id === 'art69::onuma-mori') {
+        if (!allOnDetourLines) {
+          passesDetour = false;
+        } else if (corridor.id === 'art69::onuma-mori') {
           passesDetour = subSegments.some(seg => corridor.detourLineIds.has(seg.lineId)) &&
             (subStationNames.has('渡島砂原') || subStationNames.has('鹿部')) &&
             !subStationNames.has('大沼公園');
@@ -1629,17 +1630,10 @@
     } else {
       // 幹地混在
       if (company === 'kyushu') {
-        // 第85条第1項第4号ロ・ハただし書（第84条の5第2号イ・ロ特例 210円/320円含む）
-        aloneFare = calculateBaseFare(giseiTotalKm, {
-          company,
-          isInterCompany: false,
-          isLocalOnly: false,
-          isMixedGisei: true,
-          salesKmRounded: roundedTotal
-        });
-        honshuRefFare = (giseiTotalKm <= 10 && roundedTotal <= 10 && FareRulesData && FareRulesData.LOCAL_UNDER_10KM_TABLES)
-          ? lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal)
-          : calculateCentralWestBaseFare(giseiTotalKm);
+        // 第85条第1項第4号ロ（運賃計算キロ11km以上: 第81条の5 - 第81条）
+        // およびハただし書（運賃計算キロ10km以下: 第84条の5第2号前段 - 運賃計算キロによる第84条第1号）
+        aloneFare = calculateKyushuBaseFare(giseiTotalKm);
+        honshuRefFare = calculateCentralWestBaseFare(giseiTotalKm);
       } else if (roundedTotal <= 10 && FareRulesData && FareRulesData.LOCAL_UNDER_10KM_TABLES) {
         if (company === 'shikoku') {
           aloneFare = calculateShikokuBaseFare(giseiTotalKm);
