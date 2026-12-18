@@ -361,9 +361,16 @@
     if (!subRouteResult) return;
     let marsString = '';
     let marsNamesList = [];
+    let viaRes = null;
     if (RouteEngine && RouteEngine.buildMarsTicketViaString) {
       try {
-        const viaRes = RouteEngine.buildMarsTicketViaString(subLineRuns, fareRules, subDeptName, subDestName, stations, subSegments, options);
+        viaRes = RouteEngine.buildMarsTicketViaString(subLineRuns, fareRules, subDeptName, subDestName, stations, subSegments, {
+          ...(options || {}),
+          branchExemptions: (options && options.branchExemptions) || subRouteResult.branchExemptions || (fareRules && fareRules.branchExemptions),
+          deptId: (options && options.deptId) || subRouteResult.deptId,
+          destId: (options && options.destId) || subRouteResult.destId,
+          graph: (options && options.graph) || subRouteResult.graph
+        });
         if (viaRes && viaRes.marsFormatString) {
           marsString = viaRes.marsFormatString;
           marsNamesList = viaRes.marsNamesList || [];
@@ -378,7 +385,19 @@
     subRouteResult.marsFormat = marsString;
     subRouteResult.marsNamesList = marsNamesList;
 
-    if (fareRules && Array.isArray(marsNamesList) && marsNamesList.length > 0) {
+    if (fareRules && viaRes) {
+      const count = viaRes.marsRouteCount || (Array.isArray(marsNamesList) && marsNamesList.length > 0 ? marsNamesList.length : 1);
+      fareRules.marsRouteCount = count;
+      fareRules.isMarsIssuable = viaRes.isMarsIssuable !== undefined ? viaRes.isMarsIssuable : (count <= 16);
+      fareRules.marsIssuableStatus = fareRules.isMarsIssuable
+        ? `マルス発券可能（経由線数: ${count} / 16経路以内）`
+        : `マルス発券不可・出札補充券対応（経由線数: ${count} / 16経路超過）`;
+      fareRules.marsConnectionCodeCount = viaRes.marsConnectionCodeCount !== undefined ? viaRes.marsConnectionCodeCount : 0;
+      fareRules.marsTicketSize = viaRes.marsTicketSize || (!fareRules.isMarsIssuable ? 'supplementary' : (fareRules.marsConnectionCodeCount >= 11 ? '120mm' : '85mm'));
+      fareRules.marsViaBytes = viaRes.marsViaBytes !== undefined ? viaRes.marsViaBytes : 0;
+      fareRules.marsPrintOverflow = !!viaRes.marsPrintOverflow;
+      fareRules.marsNamesList = marsNamesList;
+    } else if (fareRules && Array.isArray(marsNamesList) && marsNamesList.length > 0) {
       const postOmissionCount = marsNamesList.length;
       fareRules.marsRouteCount = postOmissionCount;
       fareRules.isMarsIssuable = (postOmissionCount <= 16);

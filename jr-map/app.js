@@ -10483,9 +10483,11 @@
 
     // 7. 券サイズ（85mm / 120mm / 出札補充券）自動判定 & 所轄JR会社別地紋適用
     const marsCount = fr.marsRouteCount || (Array.isArray(result.marsNamesList) && result.marsNamesList.length > 0 ? result.marsNamesList.length : (result.sections ? result.sections.length : 1));
-    const marsStrLen = (result.marsString || '').length;
     const isMarsIssuable = fr.isMarsIssuable !== false && marsCount <= 16;
-    const is120mm = isMarsIssuable && (marsCount >= 7 || marsStrLen >= 28);
+    const is120mm = isMarsIssuable && (
+      fr.marsTicketSize === '120mm' ||
+      (!fr.marsTicketSize && (fr.marsConnectionCodeCount || 0) >= 11)
+    );
 
     const ticketCard = document.getElementById('mars-ticket-card');
     if (ticketCard) {
@@ -10682,12 +10684,19 @@
       });
     }
 
-    // 概算距離警告
+    // 概算距離・印字文字数上限警告
     const kiloWarnElem = document.getElementById('ticket-kilo-warning');
     if (kiloWarnElem) {
+      const warnMsgs = [];
       if (result.hasEstimatedDistance && result.unregisteredLines && result.unregisteredLines.length > 0) {
         const lineNamesStr = result.unregisteredLines.join('、');
-        kiloWarnElem.textContent = `※概算距離を含む（未登録路線: ${lineNamesStr}）`;
+        warnMsgs.push(`※概算距離を含む（未登録路線: ${lineNamesStr}）`);
+      }
+      if (fr.marsPrintOverflow === true) {
+        warnMsgs.push('※印字文字数上限超過（窓口手書き追記または印字省略対象）');
+      }
+      if (warnMsgs.length > 0) {
+        kiloWarnElem.textContent = warnMsgs.join(' / ');
         kiloWarnElem.style.display = 'inline-block';
       } else {
         kiloWarnElem.textContent = '';

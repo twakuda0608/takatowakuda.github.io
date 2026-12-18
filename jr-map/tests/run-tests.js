@@ -426,7 +426,9 @@ function assertCase(tc, execOut) {
       'deptZoneApplied', 'destZoneApplied', 'article69Applied', 'hasBranchShortening', 'branchShortenKm',
       'isSuburbanOnly', 'suburbanAreaName', 'isInterCompany', 'primaryCompany',
       'eastKm', 'centralKm', 'westKm', 'hokkaidoKm', 'shikokuKm', 'kyushuKm',
-      'trunkKm', 'localKm', 'marsRouteCount', 'isMarsIssuable', 'isAvailable'
+      'trunkKm', 'localKm', 'marsRouteCount', 'isMarsIssuable',
+      'marsConnectionCodeCount', 'marsTicketSize', 'marsViaBytes', 'marsPrintOverflow',
+      'isAvailable'
     ];
     for (const k of fareRulesFields) {
       if (exp[k] !== undefined) compareValue(k, fr[k], exp[k], mismatches);

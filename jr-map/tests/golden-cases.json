@@ -639,10 +639,10 @@
         "useShinkansen": false
       },
       "expected": {
-        "marsRouteCount": 20,
+        "marsRouteCount": 23,
         "isMarsIssuable": false
       },
-      "note": "マルス16経路制限超過（第70条省略後20経路 -> 出札補充券扱い）"
+      "note": "マルス16経路制限超過（第70条内・支線別線含む23経路 -> 出札補充券扱い）"
     },
     {
       "id": "active-official-kilos-no-estimated",
@@ -1969,10 +1969,11 @@
         "useShinkansen": false
       },
       "expected": {
-        "marsRouteCount": 15,
-        "isMarsIssuable": true
+        "marsRouteCount": 22,
+        "isMarsIssuable": false,
+        "marsTicketSize": "supplementary"
       },
-      "note": "P2：省略前17区間でも第70条（山手・赤羽線）省略後は15経路のためマルス発券可能"
+      "note": "E-03(6-d)：印字は第70条省略により15要素だが、マルス経由線数は第70条内・総武2・山手2等を含め22経路のため出札補充券扱い"
     },
     {
       "id": "p3-f01-split-special-fare-kyoto-sannomiya",
@@ -2020,9 +2021,9 @@
         "splitCount": 2,
         "splitStationNames": ["東船橋"],
         "ticketFares": [260, 2750],
-        "ticketMarsRouteCounts": [1, 2]
+        "ticketMarsRouteCounts": [1, 3]
       },
-      "note": "P3：分割片道切符(東船橋→甲府)の第70条・中央東省略後marsRouteCount=2をbuildExactSubTicketと同期"
+      "note": "P3：分割片道切符(東船橋→甲府)の6-d準拠marsRouteCount=3（総武・総武2・中央東）をbuildExactSubTicketと同期"
     },
     {
       "id": "p3-f02-cheapest-extension-mito-tokyo",
@@ -4843,6 +4844,69 @@
         "marsString": "総武・酒々井・成田線"
       },
       "note": "特殊経由線：物井→佐倉→成田→下総松崎（片側総武線・片側我孫子支線）で「総武・酒々井・成田線」"
+    },
+    {
+      "id": "mars-branch-pass-count-includes-exempted",
+      "ruleId": "E-03",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "美濃太田", "via": ["多治見", "名古屋"], "dest": "東京", "shinkansenSegments": [{ "from": "名古屋", "to": "東京" }] },
+      "expected": {
+        "marsString": "太多・中央西・新幹線",
+        "marsNotContains": ["名古屋"],
+        "marsRouteCount": 4,
+        "isMarsIssuable": true
+      },
+      "note": "E-03(6-d-7)：美濃太田→東京は分岐駅通過特例で印字は「太多・中央西・新幹線」（3要素）だが、16経路カウントは特例非適用相当（太多・中央西・名古屋乗換・新幹線＝4）"
+    },
+    {
+      "id": "mars-size-85mm-normal",
+      "ruleId": "E-07",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "大阪", "useShinkansen": true },
+      "expected": {
+        "marsTicketSize": "85mm",
+        "marsPrintOverflow": false
+      },
+      "note": "E-07：東京→大阪（新幹線）は85mm券・印字バイト数上限内"
+    },
+    {
+      "id": "mars-size-120mm-multi-route",
+      "ruleId": "E-07",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "水戸",
+        "via": ["友部", "小山", "高崎", "倉賀野", "八王子", "橋本", "茅ケ崎", "大船", "横浜", "川崎", "尻手", "武蔵小杉", "品川", "新宿", "赤羽", "南浦和"],
+        "dest": "新松戸",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "marsRouteCount": 16,
+        "isMarsIssuable": true,
+        "marsConnectionCodeCount": 15,
+        "marsTicketSize": "120mm"
+      },
+      "note": "E-07：水戸→新松戸（16経路・接続駅符号15）で16経路以内かつ接続駅符号11以上のため120mm券判定"
+    },
+    {
+      "id": "mars-supplementary-over-16",
+      "ruleId": "E-03",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "水戸",
+        "via": ["友部", "小山", "高崎", "倉賀野", "八王子", "橋本", "茅ケ崎", "大船", "横浜", "川崎", "尻手", "武蔵小杉", "品川", "新宿", "赤羽", "大宮", "南浦和", "新松戸", "我孫子", "成田", "佐倉", "成東", "大網", "蘇我"],
+        "dest": "館山",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isMarsIssuable": false,
+        "marsTicketSize": "supplementary"
+      },
+      "note": "E-03：17経路超の経路では出札補充券（marsTicketSize: supplementary）判定"
     }
   ]
 }

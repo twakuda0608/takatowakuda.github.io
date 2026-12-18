@@ -2173,6 +2173,10 @@
         marsIssuableStatus: isMarsIssuable
           ? `マルス発券可能（経由線数: ${marsRouteCount} / 16経路以内）`
           : `マルス発券不可・出札補充券対応（経由線数: ${marsRouteCount} / 16経路超過）`,
+        marsConnectionCodeCount: 0,
+        marsTicketSize: '85mm',
+        marsViaBytes: 0,
+        marsPrintOverflow: false,
         hasShinkansen: suburbanInfo.hasShinkansen,
         hasTokaidoShinkansen: actualSteps.hasTokaidoShinkansen,
         isSuburbanOnly: true,
@@ -2990,6 +2994,10 @@
       marsRouteCount: marsRouteCount,
       isMarsIssuable: isMarsIssuable,
       marsIssuableStatus: marsIssuableStatus,
+      marsConnectionCodeCount: 0,
+      marsTicketSize: '85mm',
+      marsViaBytes: 0,
+      marsPrintOverflow: false,
 
       hasShinkansen: suburbanInfo.hasShinkansen,
       hasTokaidoShinkansen: hasTokaidoShinkansen,
