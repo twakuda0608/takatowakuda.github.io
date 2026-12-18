@@ -10346,11 +10346,17 @@
         }
       }
 
-      if (isTruncated) {
+      if (isTruncated || (fullViaString && fullViaString !== viaTextEl.textContent)) {
         viaRow.classList.add('is-truncated');
         const rawText = fullViaString || (ROUTE_STATE.lastResult && ROUTE_STATE.lastResult.marsString) || viaTextEl.textContent || '';
         const fullVia = rawText.startsWith('経由：') ? rawText : `経由：${rawText}`;
-        viaRow.setAttribute('data-full-via', fullVia);
+        const overflowList = (ROUTE_STATE.lastResult && ROUTE_STATE.lastResult.fareRules && Array.isArray(ROUTE_STATE.lastResult.fareRules.marsOverflowTokens))
+          ? ROUTE_STATE.lastResult.fareRules.marsOverflowTokens
+          : [];
+        const tooltipText = overflowList.length > 0
+          ? `${fullVia}\n（印字あふれ：${overflowList.join('・')}）`
+          : fullVia;
+        viaRow.setAttribute('data-full-via', tooltipText);
       } else {
         viaRow.classList.remove('is-truncated');
         viaRow.removeAttribute('data-full-via');
@@ -10404,12 +10410,13 @@
     if (destNameEl) destNameEl.innerHTML = formatStationHtml(displayDest, fr.destZoneApplied);
     fitTicketRowWidth();
 
-    // 4. 経由印字
+    // 4. 経由印字（券面表示は末尾カット後の marsPrintedString、ツールチップには全文 result.marsString）
     const viaTextEl = document.getElementById('ticket-via-text');
     if (viaTextEl) {
-      const marsStr = result.marsString || '(直通)';
-      viaTextEl.textContent = marsStr;
-      fitTicketViaWidth(marsStr);
+      const printedStr = fr.marsPrintedString || result.marsString || '(直通)';
+      const fullStr = result.marsString || printedStr;
+      viaTextEl.textContent = printedStr;
+      fitTicketViaWidth(fullStr);
     }
 
     // 5. 運賃計算とバッジ表示（大人・小児・学割）
@@ -10706,7 +10713,12 @@
         warnMsgs.push(`※概算距離を含む（未登録路線: ${lineNamesStr}）`);
       }
       if (fr.marsPrintOverflow === true) {
-        warnMsgs.push('※印字文字数上限超過（窓口手書き追記または印字省略対象）');
+        const overflowList = Array.isArray(fr.marsOverflowTokens) ? fr.marsOverflowTokens : [];
+        if (overflowList.length > 0) {
+          warnMsgs.push(`※印字あふれ（窓口手書き追記対象）：${overflowList.join('・')}`);
+        } else {
+          warnMsgs.push('※印字文字数上限超過（窓口手書き追記または印字省略対象）');
+        }
       }
       if (warnMsgs.length > 0) {
         kiloWarnElem.textContent = warnMsgs.join(' / ');
@@ -10980,7 +10992,7 @@
     }
 
     // 6. 1行目：経由 (x = 50〜616, 有効幅 566, top = 167, h = 22, font-size = 18)
-    const marsStr = result.marsString || '(直通)';
+    const marsStr = fr.marsPrintedString || result.marsString || '(直通)';
     const viaCenterY = 178;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -11017,29 +11029,33 @@
       }
     }
 
-    // 7. 2行目左：有効期間 (x = 70, top = 193, h = 30, 数字 30px / 文字 18px 下端揃え)
+    // 7. 2行目左：有効期間 (x = 70, top = 193, h = 30, 数字 30px / 文字 18px インク底辺揃え)
     const dateStr = ROUTE_STATE.ticketDate || getLocalISODate();
     const [y, m, d] = dateStr.split('-').map(Number);
     const validDays = fr.validityDays || 1;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#111827';
-    const baseDateY = 223;
-    const baseTxtY = 222;
+    const bottomY = 223;
+    const drawBottomAligned = (text, x, descentSample) => {
+      const metrics = ctx.measureText(descentSample || text);
+      const descent = (typeof metrics.actualBoundingBoxDescent === 'number') ? metrics.actualBoundingBoxDescent : 0;
+      ctx.fillText(text, x, bottomY - descent);
+    };
 
     if (fr.isSuburbanOnly || validDays === 1) {
       let curXPos = 70;
       ctx.font = '900 30px "Noto Sans JP", sans-serif';
-      ctx.fillText(`${m}`, curXPos, baseDateY);
+      drawBottomAligned(`${m}`, curXPos);
       curXPos += ctx.measureText(`${m}`).width + 1;
       ctx.font = '800 18px "Noto Sans JP", sans-serif';
-      ctx.fillText('月', curXPos, baseTxtY);
+      drawBottomAligned('月', curXPos);
       curXPos += ctx.measureText('月').width + 1;
       ctx.font = '900 30px "Noto Sans JP", sans-serif';
-      ctx.fillText(`${d}`, curXPos, baseDateY);
+      drawBottomAligned(`${d}`, curXPos);
       curXPos += ctx.measureText(`${d}`).width + 1;
       ctx.font = '800 18px "Noto Sans JP", sans-serif';
-      ctx.fillText('日当日限り有効', curXPos, baseTxtY);
+      drawBottomAligned('日当日限り有効', curXPos);
     } else {
       const sDate = new Date(y, m - 1, d);
       const eDate = new Date(sDate);
@@ -11049,31 +11065,31 @@
 
       let curXPos = 70;
       ctx.font = '900 30px "Noto Sans JP", sans-serif';
-      ctx.fillText(`${m}`, curXPos, baseDateY);
+      drawBottomAligned(`${m}`, curXPos);
       curXPos += ctx.measureText(`${m}`).width + 1;
       ctx.font = '800 18px "Noto Sans JP", sans-serif';
-      ctx.fillText('月', curXPos, baseTxtY);
+      drawBottomAligned('月', curXPos);
       curXPos += ctx.measureText('月').width + 1;
       ctx.font = '900 30px "Noto Sans JP", sans-serif';
-      ctx.fillText(`${d}`, curXPos, baseDateY);
+      drawBottomAligned(`${d}`, curXPos);
       curXPos += ctx.measureText(`${d}`).width + 1;
       ctx.font = '800 18px "Noto Sans JP", sans-serif';
-      ctx.fillText('日から', curXPos, baseTxtY);
+      drawBottomAligned('日から', curXPos);
       curXPos += ctx.measureText('日から').width + 1;
       ctx.font = '900 30px "Noto Sans JP", sans-serif';
-      ctx.fillText(`${em}`, curXPos, baseDateY);
+      drawBottomAligned(`${em}`, curXPos);
       curXPos += ctx.measureText(`${em}`).width + 1;
       ctx.font = '800 18px "Noto Sans JP", sans-serif';
-      ctx.fillText('月', curXPos, baseTxtY);
+      drawBottomAligned('月', curXPos);
       curXPos += ctx.measureText('月').width + 1;
       ctx.font = '900 30px "Noto Sans JP", sans-serif';
-      ctx.fillText(`${ed}`, curXPos, baseDateY);
+      drawBottomAligned(`${ed}`, curXPos);
       curXPos += ctx.measureText(`${ed}`).width + 1;
       ctx.font = '800 18px "Noto Sans JP", sans-serif';
-      ctx.fillText('日まで有効', curXPos, baseTxtY);
+      drawBottomAligned('日まで有効', curXPos);
     }
 
-    // 8. 2行目右：発売額 (右端 604, top = 193, h = 30, 数字 30px / ￥ 18px 下端揃え)
+    // 8. 2行目右：発売額 (右端 604, top = 193, h = 30, 数字 30px / ￥ 18px インク底辺揃え)
     const adultFare = fr.adultFare || fr.baseFare || 0;
     const childFare = fr.childFare !== undefined ? fr.childFare : Math.floor(adultFare / 2 / 10) * 10;
     const isStudentEligible = fr.isStudentEligible !== undefined ? fr.isStudentEligible : ((fr.fareBasisKm || result.totalKm) > 100.0);
@@ -11087,10 +11103,10 @@
     ctx.fillStyle = '#111827';
     ctx.font = '900 30px "Noto Sans JP", sans-serif';
     const fareStr = displayFare.toLocaleString();
-    ctx.fillText(fareStr, 604, baseDateY);
+    drawBottomAligned(fareStr, 604, fareStr.replace(/,/g, '') || fareStr);
     const fareWidth = ctx.measureText(fareStr).width;
     ctx.font = '900 18px "Noto Sans JP", sans-serif';
-    ctx.fillText('￥', 604 - fareWidth - 2, baseTxtY);
+    drawBottomAligned('￥', 604 - fareWidth - 2);
 
     // 9. 3行目：途中下車文言 (x = 70, top = 230, 18px, 右余白 36 まで)
     ctx.textAlign = 'left';

@@ -299,19 +299,44 @@
 
   // 4. マルス経由印字 短縮略称・省略対象・経由線分類・特殊経由線・新幹線接続境界マスタ
   const MARS_LINE_SHORT_NAMES = {
+    // 在来線
     '東海道': '東海',
+    '御殿場線': '御殿',
+    '篠ノ井線': '篠井線',
+    '陸羽東': '陸東',
+    '陸羽西': '陸西',
+    '磐越東': '磐東',
+    '磐越西': '磐西',
+    '越美北': '越北',
+    'おおさか東': 'おおさ東',
     '大阪環状': '大阪環',
-    '鹿児島線': '鹿児島',
-    '関西空港線': '関空',
-    'おおさか東': 'おおさか',
-    '福知山線': '福知山',
-    '横須賀線': '横須賀',
-    '横浜線': '横浜',
-    '根岸線': '根岸',
-    '高崎線': '高崎',
-    '篠ノ井線': '篠ノ井',
-    '御殿場線': '御殿場',
-    '本四備讃': '本四'
+    '和歌山線': '和歌',
+    '関西空港線': '関西空港',
+    '福知山線': '福知',
+    '加古川線': '加古',
+    '宮崎空港線': '宮崎空港',
+    // 特殊経由線
+    '三河島': '三河',
+    '酒々井': '酒井',
+    '周防花岡': '花岡',
+    // 新幹線乗換駅・同名駅（6経路以上略称）
+    '筑後船小屋': '筑後船小',
+    '鹿児島中央': '鹿児島中',
+    'くりこま高原': 'くりこま',
+    '一ノ関': '一関',
+    'いわて沼宮内': '沼宮内',
+    '奥津軽いまべつ': '奥津軽',
+    '新函館北斗': '新函館',
+    '本庄早稲田': '本早稲田',
+    '黒部宇奈月温泉': '黒部宇奈',
+    '越前たけふ': '越前たけ',
+    'さくらんぼ東根': 'さくら',
+    'かみのやま温泉': 'かみ温泉',
+    '(鹿)川内': '川内',
+    '(北)郡山': '郡山',
+    '(北)福島': '福島',
+    '武蔵小杉': '武小杉',
+    '鹿島サッカースタジアム': 'サッカー'
   };
 
   const MARS_OMIT_PRINT_LINE_IDS = new Set([
@@ -588,16 +613,60 @@
     return bytes;
   }
 
-  function applyMarsShortNames(namesList, byteLimit) {
+  function applyMarsShortNames(namesList, useShort) {
     const result = Array.isArray(namesList) ? namesList.slice() : [];
-    if (calcMarsViaBytes(result) <= byteLimit) return result;
+    if (!useShort) return result;
     for (let i = 0; i < result.length; i++) {
       if (Object.prototype.hasOwnProperty.call(MARS_LINE_SHORT_NAMES, result[i])) {
         result[i] = MARS_LINE_SHORT_NAMES[result[i]];
-        if (calcMarsViaBytes(result) <= byteLimit) return result;
       }
     }
     return result;
+  }
+
+  function splitMarsViaByBytes(namesList, byteLimit) {
+    const list = Array.isArray(namesList) ? namesList.slice() : [];
+    const totalViaBytes = calcMarsViaBytes(list);
+    if (byteLimit === null || byteLimit === undefined || byteLimit === Infinity) {
+      return {
+        printedTokens: list,
+        overflowTokens: [],
+        printedViaBytes: totalViaBytes,
+        totalViaBytes,
+        viaBytes: totalViaBytes,
+        isOverflow: false
+      };
+    }
+
+    const printedTokens = [];
+    const overflowTokens = [];
+    let overflowing = false;
+
+    for (let i = 0; i < list.length; i++) {
+      const tok = list[i];
+      if (overflowing) {
+        overflowTokens.push(tok);
+        continue;
+      }
+      const candidate = [...printedTokens, tok];
+      if (calcMarsViaBytes(candidate) <= byteLimit || printedTokens.length === 0) {
+        printedTokens.push(tok);
+        if (calcMarsViaBytes(printedTokens) > byteLimit) {
+          overflowing = true;
+        }
+      } else {
+        overflowing = true;
+        overflowTokens.push(tok);
+      }
+    }
+
+    return {
+      printedTokens,
+      overflowTokens,
+      printedViaBytes: calcMarsViaBytes(printedTokens),
+      totalViaBytes,
+      isOverflow: overflowTokens.length > 0
+    };
   }
 
   const RulesMarsUi = {
@@ -612,7 +681,8 @@
     MARS_SPECIAL_VIA_LINES,
     MARS_SHINKANSEN_CONV_JUNCTIONS,
     calcMarsViaBytes,
-    applyMarsShortNames
+    applyMarsShortNames,
+    splitMarsViaByBytes
   };
 
   if (typeof window !== 'undefined') window.JR_RULES_MARS_UI = RulesMarsUi;

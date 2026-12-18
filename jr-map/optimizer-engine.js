@@ -396,6 +396,9 @@
       fareRules.marsTicketSize = viaRes.marsTicketSize || (!fareRules.isMarsIssuable ? 'supplementary' : (fareRules.marsConnectionCodeCount >= 11 ? '120mm' : '85mm'));
       fareRules.marsViaBytes = viaRes.marsViaBytes !== undefined ? viaRes.marsViaBytes : 0;
       fareRules.marsPrintOverflow = !!viaRes.marsPrintOverflow;
+      fareRules.marsPrintedString = viaRes.marsPrintedString || marsString;
+      fareRules.marsOverflowTokens = Array.isArray(viaRes.marsOverflowTokens) ? viaRes.marsOverflowTokens : [];
+      fareRules.marsUsedShortNames = !!viaRes.marsUsedShortNames;
       fareRules.marsNamesList = marsNamesList;
     } else if (fareRules && Array.isArray(marsNamesList) && marsNamesList.length > 0) {
       const postOmissionCount = marsNamesList.length;

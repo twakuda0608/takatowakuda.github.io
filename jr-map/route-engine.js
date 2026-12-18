@@ -2227,6 +2227,9 @@
       return {
         marsFormatString: '(直通)',
         marsNamesList: ['(直通)'],
+        marsPrintedString: '(直通)',
+        marsOverflowTokens: [],
+        marsUsedShortNames: false,
         marsRouteCount: 1,
         isMarsIssuable: true,
         marsConnectionCodeCount: 0,
@@ -2972,23 +2975,60 @@
       }
     }
 
-    // C) 印字バイト数計算と略称圧縮（2-b-i準拠）
+    // C) 名称短縮（6経路以上一律適用）とバイト数上限による末尾カット（2-b-i / 実マルス準拠）
     const calcMarsViaBytesFn = (FareRulesDataLocal && FareRulesDataLocal.calcMarsViaBytes) || ((arr) => {
       if (!Array.isArray(arr) || arr.length === 0) return 0;
       return arr.reduce((sum, s) => sum + String(s).length * 2, 0) + (arr.length - 1);
     });
-    const applyMarsShortNamesFn = (FareRulesDataLocal && FareRulesDataLocal.applyMarsShortNames) || ((arr) => arr);
-    const byteLimit = (marsTicketSize === '120mm' || marsTicketSize === 'supplementary') ? 75 : 49;
+    const applyMarsShortNamesFn = (FareRulesDataLocal && FareRulesDataLocal.applyMarsShortNames) || ((arr) => arr.slice());
+    const splitMarsViaByBytesFn = (FareRulesDataLocal && FareRulesDataLocal.splitMarsViaByBytes) || ((arr, limit) => {
+      const list = Array.isArray(arr) ? arr.slice() : [];
+      const total = calcMarsViaBytesFn(list);
+      if (limit === null || limit === undefined || limit === Infinity) {
+        return { printedTokens: list, overflowTokens: [], printedViaBytes: total, totalViaBytes: total, isOverflow: false };
+      }
+      const printed = [];
+      const overflow = [];
+      let over = false;
+      for (const tok of list) {
+        if (over) { overflow.push(tok); continue; }
+        const cand = [...printed, tok];
+        if (calcMarsViaBytesFn(cand) <= limit || printed.length === 0) {
+          printed.push(tok);
+          if (calcMarsViaBytesFn(printed) > limit) over = true;
+        } else {
+          over = true;
+          overflow.push(tok);
+        }
+      }
+      return {
+        printedTokens: printed,
+        overflowTokens: overflow,
+        printedViaBytes: calcMarsViaBytesFn(printed),
+        totalViaBytes: total,
+        isOverflow: overflow.length > 0
+      };
+    });
 
-    if (calcMarsViaBytesFn(compressedList) > byteLimit) {
-      compressedList = applyMarsShortNamesFn(compressedList, byteLimit);
+    const marsUsedShortNames = (marsRouteCount >= 6);
+    if (marsUsedShortNames) {
+      compressedList = applyMarsShortNamesFn(compressedList, true);
     }
-    const marsViaBytes = calcMarsViaBytesFn(compressedList);
-    const marsPrintOverflow = (marsViaBytes > byteLimit);
+
+    const byteLimit = (marsTicketSize === 'supplementary') ? Infinity : (marsTicketSize === '120mm' ? 75 : 49);
+    const splitRes = splitMarsViaByBytesFn(compressedList, byteLimit);
+    const marsFormatString = compressedList.join('・');
+    const marsPrintedString = splitRes.printedTokens.join('・');
+    const marsOverflowTokens = splitRes.overflowTokens;
+    const marsViaBytes = splitRes.totalViaBytes;
+    const marsPrintOverflow = splitRes.isOverflow;
 
     return {
-      marsFormatString: compressedList.join('・'),
+      marsFormatString,
       marsNamesList: compressedList,
+      marsPrintedString,
+      marsOverflowTokens,
+      marsUsedShortNames,
       marsRouteCount,
       isMarsIssuable,
       marsConnectionCodeCount,
@@ -4269,6 +4309,9 @@
       fareRules.marsTicketSize = ticketVia.marsTicketSize || (!fareRules.isMarsIssuable ? 'supplementary' : (fareRules.marsConnectionCodeCount >= 11 ? '120mm' : '85mm'));
       fareRules.marsViaBytes = ticketVia.marsViaBytes !== undefined ? ticketVia.marsViaBytes : 0;
       fareRules.marsPrintOverflow = !!ticketVia.marsPrintOverflow;
+      fareRules.marsPrintedString = ticketVia.marsPrintedString || finalMarsString;
+      fareRules.marsOverflowTokens = Array.isArray(ticketVia.marsOverflowTokens) ? ticketVia.marsOverflowTokens : [];
+      fareRules.marsUsedShortNames = !!ticketVia.marsUsedShortNames;
       fareRules.marsNamesList = finalMarsNamesList;
     } else if (fareRules && Array.isArray(finalMarsNamesList) && finalMarsNamesList.length > 0) {
       const postOmissionCount = finalMarsNamesList.length;

@@ -2288,7 +2288,7 @@ body.theme-dark .sheet-header.jr-station-sign {
   top: calc(193 * var(--u));
   height: calc(30 * var(--u));
   display: flex;
-  align-items: flex-end;
+  align-items: baseline;
   white-space: nowrap;
   transform-origin: left center;
   z-index: 2;
@@ -2296,6 +2296,8 @@ body.theme-dark .sheet-header.jr-station-sign {
   padding: 0;
 }
 .validity-date-line .v-num {
+  position: relative;
+  top: calc(1.8 * var(--u));
   font-size: calc(30 * var(--u));
   line-height: 1;
   font-weight: 900;
@@ -2307,7 +2309,6 @@ body.theme-dark .sheet-header.jr-station-sign {
   line-height: 1;
   font-weight: 800;
   color: #111827;
-  padding-bottom: calc(1 * var(--u));
   letter-spacing: 0;
 }
 
@@ -2336,21 +2337,24 @@ body.theme-dark .sheet-header.jr-station-sign {
   height: calc(30 * var(--u));
   z-index: 2;
   display: flex;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: flex-end;
   line-height: 1;
   margin: 0;
   padding: 0;
 }
 .ticket-fare-box .fare-currency {
+  position: relative;
+  top: calc(1.8 * var(--u));
   font-size: calc(18 * var(--u));
   font-weight: 900;
   color: #111827;
   line-height: 1;
-  padding-bottom: calc(1 * var(--u));
   margin-right: calc(2 * var(--u));
 }
 .ticket-fare-box .fare-amount {
+  position: relative;
+  top: calc(1.8 * var(--u));
   font-size: calc(30 * var(--u));
   font-weight: 900;
   letter-spacing: calc(0.5 * var(--u));

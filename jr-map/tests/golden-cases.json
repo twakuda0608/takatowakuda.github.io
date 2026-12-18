@@ -4907,6 +4907,77 @@
         "marsTicketSize": "supplementary"
       },
       "note": "E-03：17経路超の経路では出札補充券（marsTicketSize: supplementary）判定"
+    },
+    {
+      "id": "mars-short-name-6routes-tokaido",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "熱海", "via": ["茅ケ崎", "橋本", "八王子", "西国分寺", "南浦和"], "dest": "大宮（埼玉県）" },
+      "expected": {
+        "isOneWayTrip": true,
+        "marsRouteCount": 6,
+        "marsUsedShortNames": true,
+        "marsViaBytes": 35,
+        "marsString": "東海・相模・横浜線・中央東・武蔵野・東北",
+        "marsPrintedString": "東海・相模・横浜線・中央東・武蔵野・東北",
+        "marsContains": ["東海"],
+        "marsNotContains": ["東海道"],
+        "marsOverflowTokens": []
+      },
+      "note": "E-04：6経路以上・49B未満でも一律で経由略示を適用（東海道→東海）"
+    },
+    {
+      "id": "mars-full-name-5routes-tokaido",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "熱海", "via": ["茅ケ崎", "橋本"], "dest": "八王子" },
+      "expected": {
+        "isOneWayTrip": true,
+        "marsRouteCount": 3,
+        "marsUsedShortNames": false,
+        "marsString": "東海道・相模・横浜線",
+        "marsPrintedString": "東海道・相模・横浜線",
+        "marsContains": ["東海道"]
+      },
+      "note": "E-04：5経路以下では経由略示を適用せず正式略称（東海道）を維持"
+    },
+    {
+      "id": "mars-short-name-6routes-station-and-special",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "天王寺", "via": ["京橋（大阪府）", "尼崎（兵庫県）", "谷川", "加古川", "姫路"], "dest": "播磨新宮" },
+      "expected": {
+        "isOneWayTrip": true,
+        "marsRouteCount": 6,
+        "marsUsedShortNames": true,
+        "marsString": "大阪環・東海・福知・加古・山陽・姫新",
+        "marsPrintedString": "大阪環・東海・福知・加古・山陽・姫新"
+      },
+      "note": "E-04：6経路以上で西日本路線（大阪環状→大阪環、東海道→東海、福知山線→福知、加古川線→加古）を一律短縮"
+    },
+    {
+      "id": "mars-85mm-overflow-tail-cut",
+      "ruleId": "E-07",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "和歌山", "via": ["高田（奈良県）", "奈良", "木津（京都府）", "放出", "新大阪", "尼崎（兵庫県）", "谷川", "加古川", "姫路"], "dest": "播磨新宮" },
+      "expected": {
+        "isOneWayTrip": true,
+        "marsRouteCount": 9,
+        "isMarsIssuable": true,
+        "marsConnectionCodeCount": 8,
+        "marsTicketSize": "85mm",
+        "marsUsedShortNames": true,
+        "marsViaBytes": 50,
+        "marsPrintOverflow": true,
+        "marsString": "和歌・関西・片町線・おおさ東・東海・福知・加古・山陽・姫新",
+        "marsPrintedString": "和歌・関西・片町線・おおさ東・東海・福知・加古・山陽",
+        "marsOverflowTokens": ["姫新"]
+      },
+      "note": "E-07：85mm券（49B上限）超過時は短縮後に末尾から項目単位カットし、印字文字列と手書き追記対象を分離"
     }
   ]
 }

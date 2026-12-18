@@ -428,12 +428,19 @@ function assertCase(tc, execOut) {
       'eastKm', 'centralKm', 'westKm', 'hokkaidoKm', 'shikokuKm', 'kyushuKm',
       'trunkKm', 'localKm', 'marsRouteCount', 'isMarsIssuable',
       'marsConnectionCodeCount', 'marsTicketSize', 'marsViaBytes', 'marsPrintOverflow',
+      'marsPrintedString', 'marsUsedShortNames',
       'isAvailable'
     ];
     for (const k of fareRulesFields) {
       if (exp[k] !== undefined) compareValue(k, fr[k], exp[k], mismatches);
     }
 
+    if (Array.isArray(exp.marsOverflowTokens)) {
+      const actualOverflow = Array.isArray(fr.marsOverflowTokens) ? fr.marsOverflowTokens : [];
+      if (JSON.stringify(actualOverflow) !== JSON.stringify(exp.marsOverflowTokens)) {
+        mismatches.push(`marsOverflowTokens: expected ${JSON.stringify(exp.marsOverflowTokens)}, got ${JSON.stringify(actualOverflow)}`);
+      }
+    }
     if (exp.marsContains !== undefined) {
       const ms = String(res.marsString || '');
       const targets = Array.isArray(exp.marsContains) ? exp.marsContains : [exp.marsContains];
