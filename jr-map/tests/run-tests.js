@@ -428,7 +428,7 @@ function assertCase(tc, execOut) {
       'eastKm', 'centralKm', 'westKm', 'hokkaidoKm', 'shikokuKm', 'kyushuKm',
       'trunkKm', 'localKm', 'marsRouteCount', 'isMarsIssuable',
       'marsConnectionCodeCount', 'marsTicketSize', 'marsViaBytes', 'marsPrintOverflow',
-      'marsPrintedString', 'marsUsedShortNames',
+      'marsPrintedString', 'marsUsedShortNames', 'marsPrintedBytes',
       'isAvailable'
     ];
     for (const k of fareRulesFields) {
@@ -439,6 +439,12 @@ function assertCase(tc, execOut) {
       const actualOverflow = Array.isArray(fr.marsOverflowTokens) ? fr.marsOverflowTokens : [];
       if (JSON.stringify(actualOverflow) !== JSON.stringify(exp.marsOverflowTokens)) {
         mismatches.push(`marsOverflowTokens: expected ${JSON.stringify(exp.marsOverflowTokens)}, got ${JSON.stringify(actualOverflow)}`);
+      }
+    }
+    if (Array.isArray(exp.marsPrintedTokens)) {
+      const actualPrinted = Array.isArray(fr.marsPrintedTokens) ? fr.marsPrintedTokens : [];
+      if (JSON.stringify(actualPrinted) !== JSON.stringify(exp.marsPrintedTokens)) {
+        mismatches.push(`marsPrintedTokens: expected ${JSON.stringify(exp.marsPrintedTokens)}, got ${JSON.stringify(actualPrinted)}`);
       }
     }
     if (exp.marsContains !== undefined) {

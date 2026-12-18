@@ -4641,9 +4641,9 @@
       "command": "route",
       "input": { "dept": "平井", "dest": "武蔵小杉" },
       "expected": {
-        "marsString": "総武・横須賀線"
+        "marsString": "総武・新川崎"
       },
-      "note": "マルス経由印字：第70条通過（平井→武蔵小杉）で品鶴線(横須賀線)は省略せず維持"
+      "note": "マルス経由印字：第70条通過（平井→武蔵小杉）で品鶴線(新川崎)は省略せず維持"
     },
     {
       "id": "mars-art70-endpoint-yamanote-chuo-omit",
@@ -4978,6 +4978,92 @@
         "marsOverflowTokens": ["姫新"]
       },
       "note": "E-07：85mm券（49B上限）超過時は短縮後に末尾から項目単位カットし、印字文字列と手書き追記対象を分離"
+    },
+    {
+      "id": "mars-hinkaku-shinkawasaki-print",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "via": ["品川", "武蔵小杉"], "dest": "大船" },
+      "expected": {
+        "marsString": "東海道・新川崎・東海道",
+        "marsPrintedTokens": ["東海道", "新川崎", "東海道"],
+        "marsPrintedBytes": 20
+      },
+      "note": "E-04：品鶴線のマルス経由印字は「横須賀線」ではなく「新川崎」"
+    },
+    {
+      "id": "mars-city-zone-noncenter-shinkansen-transfer",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "新宿", "dest": "京都", "shinkansenSegments": [{ "from": "品川", "to": "京都" }] },
+      "expected": {
+        "deptZoneApplied": true,
+        "displayDeptName": "東京都区内",
+        "marsString": "品川・新幹線",
+        "marsRouteCount": 2
+      },
+      "note": "E-04：東京都区内発でも中心駅（東京）以外の品川新幹線乗換駅は省略せず「品川・新幹線」＆2経路計上"
+    },
+    {
+      "id": "mars-osaka-shinosaka-omit-transfer",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "大阪", "dest": "相生", "shinkansenSegments": [{ "from": "新大阪", "to": "相生" }] },
+      "expected": {
+        "displayDeptName": "大阪・新大阪",
+        "marsString": "新幹線",
+        "marsRouteCount": 1
+      },
+      "note": "E-04：第88条「大阪・新大阪」発着で大阪〜新大阪の東海道線および新大阪新幹線乗換駅を省略"
+    },
+    {
+      "id": "mars-sanyo-shinkobe-no-kobe-code",
+      "ruleId": "E-07",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "新神戸", "useShinkansen": true },
+      "expected": {
+        "marsConnectionCodeCount": 0,
+        "marsTicketSize": "85mm"
+      },
+      "note": "E-07：東京→新神戸（山陽新幹線）は西明石以西へ跨らないため神戸接続駅符号を加算しない（0）"
+    },
+    {
+      "id": "mars-sanyo-okayama-with-kobe-code",
+      "ruleId": "E-07",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "東京", "dest": "岡山", "useShinkansen": true },
+      "expected": {
+        "marsConnectionCodeCount": 1,
+        "marsTicketSize": "85mm"
+      },
+      "note": "E-07：東京→岡山（山陽新幹線）は新神戸〜西明石を跨ぐため神戸接続駅符号を1加算"
+    },
+    {
+      "id": "mars-uchiurawan-omit-hakodate",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "函館", "via": ["長万部", "沼ノ端", "白石（北海道）"], "dest": "小樽" },
+      "expected": {
+        "marsString": "室蘭線・千歳線"
+      },
+      "note": "E-04：内浦湾線（長万部〜沼ノ端〜白石）前後の函館〜長万部・白石〜小樽の函館線を印字省略"
+    },
+    {
+      "id": "mars-uchiurawan-keep-north-hakodate",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "函館", "via": ["長万部", "沼ノ端", "白石（北海道）"], "dest": "岩見沢" },
+      "expected": {
+        "marsString": "室蘭線・千歳線・函館線"
+      },
+      "note": "E-04：内浦湾線経由で白石以北（岩見沢方面）へ進む場合、南側のみ省略し北側の函館線は残す"
     }
   ]
 }

@@ -395,8 +395,10 @@
       fareRules.marsConnectionCodeCount = viaRes.marsConnectionCodeCount !== undefined ? viaRes.marsConnectionCodeCount : 0;
       fareRules.marsTicketSize = viaRes.marsTicketSize || (!fareRules.isMarsIssuable ? 'supplementary' : (fareRules.marsConnectionCodeCount >= 11 ? '120mm' : '85mm'));
       fareRules.marsViaBytes = viaRes.marsViaBytes !== undefined ? viaRes.marsViaBytes : 0;
+      fareRules.marsPrintedBytes = viaRes.marsPrintedBytes !== undefined ? viaRes.marsPrintedBytes : fareRules.marsViaBytes;
       fareRules.marsPrintOverflow = !!viaRes.marsPrintOverflow;
       fareRules.marsPrintedString = viaRes.marsPrintedString || marsString;
+      fareRules.marsPrintedTokens = Array.isArray(viaRes.marsPrintedTokens) ? viaRes.marsPrintedTokens : [];
       fareRules.marsOverflowTokens = Array.isArray(viaRes.marsOverflowTokens) ? viaRes.marsOverflowTokens : [];
       fareRules.marsUsedShortNames = !!viaRes.marsUsedShortNames;
       fareRules.marsNamesList = marsNamesList;

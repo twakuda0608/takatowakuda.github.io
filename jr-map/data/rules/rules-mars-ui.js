@@ -369,7 +369,8 @@
     yoyogi: new Set(['代々木']),
     yamanote2: new Set(['新大久保', '高田馬場', '目白', '池袋', '大塚', '巣鴨', '駒込', '田端']),
     sobu2: new Set(['御茶ノ水', '秋葉原', '浅草橋', '両国']),
-    yosanSea: new Set(['高野川', '伊予上灘', '下灘', '串', '喜多灘', '伊予長浜', '伊予出石', '伊予白滝', '八多喜', '春賀', '五郎'])
+    yosanSea: new Set(['高野川', '伊予上灘', '下灘', '串', '喜多灘', '伊予長浜', '伊予出石', '伊予白滝', '八多喜', '春賀', '五郎']),
+    joetsuGala: new Set(['ガーラ湯沢'])
   };
 
   function classifyMarsSegment(seg, stations) {
@@ -427,7 +428,7 @@
       omitPrint = false;
     } else if (seg.lineId === 'tokaido' && hasAny(MARS_SEG_SETS.hinkaku)) {
       subLineKey = 'hinkaku';
-      marsName = '横須賀線';
+      marsName = '新川崎';
       omitPrint = false;
     } else if (seg.lineId === 'tohoku-main' && hasAny(MARS_SEG_SETS.saikyo)) {
       subLineKey = 'saikyo';
@@ -470,6 +471,9 @@
       subLineKey = 'yosan-sea';
       marsName = '予讃';
       omitPrint = false;
+    } else if (seg.lineId === 'joetsu-line' && hasAny(MARS_SEG_SETS.joetsuGala)) {
+      subLineKey = 'joetsu-gala';
+      omitPrint = true;
     }
 
     return {

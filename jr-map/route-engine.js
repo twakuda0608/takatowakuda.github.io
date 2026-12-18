@@ -2228,6 +2228,7 @@
         marsFormatString: '(直通)',
         marsNamesList: ['(直通)'],
         marsPrintedString: '(直通)',
+        marsPrintedTokens: ['(直通)'],
         marsOverflowTokens: [],
         marsUsedShortNames: false,
         marsRouteCount: 1,
@@ -2235,6 +2236,7 @@
         marsConnectionCodeCount: 0,
         marsTicketSize: '85mm',
         marsViaBytes: 8,
+        marsPrintedBytes: 8,
         marsPrintOverflow: false
       };
     }
@@ -2667,26 +2669,47 @@
       return merged;
     }
 
+    const isZoneOmittedShinkansenStation = (stId, zone, centerName, displayName) => {
+      const rawName = getStName(stId);
+      if (!rawName) return false;
+      if (displayName === '大阪・新大阪' && rawName === '新大阪') return true;
+      if (!zone) return false;
+      if (centerName && rawName === centerName) return true;
+      if (zone.id === 'osaka' && rawName === '新大阪') return true;
+      if (zone.id === 'yokohama' && rawName === '新横浜') return true;
+      if (zone.id === 'kobe' && rawName === '新神戸') return true;
+      return false;
+    };
+
+    const OSAKA_SHINOSAKA_STATIONS = new Set(['大阪', '新大阪']);
     function trimZoneRuns(runsList, dZone, aZone) {
       const res = runsList.map(r => ({
         ...r,
         stationIds: [...(r.stationIds || [])],
         segments: [...(r.segments || [])]
       }));
-      if (dZone) {
+      const hasDeptTrim = !!(dZone || (fareRules && fareRules.displayDeptName === '大阪・新大阪'));
+      if (hasDeptTrim) {
         while (res.length > 1) {
           const first = res[0];
           if (first.isShinkansen) break;
-          const allInZone = (first.stationIds || []).length > 0 && first.stationIds.every(id => isStationInZone(id, getStName(id), dZone, stations));
+          const allInZone = (first.stationIds || []).length > 0 && first.stationIds.every(id => {
+            const stName = getStName(id);
+            return dZone ? isStationInZone(id, stName, dZone, stations) : OSAKA_SHINOSAKA_STATIONS.has(stName);
+          });
           if (allInZone) res.shift();
           else break;
         }
       }
-      if (aZone) {
+      const hasDestTrim = !!(aZone || (fareRules && fareRules.displayDestName === '大阪・新大阪'));
+      if (hasDestTrim) {
         while (res.length > 1) {
           const last = res[res.length - 1];
           if (last.isShinkansen) break;
-          const allInZone = (last.stationIds || []).length > 0 && last.stationIds.every(id => isStationInZone(id, getStName(id), aZone, stations));
+          const allInZone = (last.stationIds || []).length > 0 && last.stationIds.every(id => {
+            const stName = getStName(id);
+            return aZone ? isStationInZone(id, stName, aZone, stations) : OSAKA_SHINOSAKA_STATIONS.has(stName);
+          });
           if (allInZone) res.pop();
           else break;
         }
@@ -2723,15 +2746,15 @@
       marsRouteCount += 1;
       if (r.isShinkansen) {
         const prevShinkSameNode = i > 0 && countRuns[i - 1].isShinkansen && countRuns[i - 1].to === r.from;
-        const isDeptSelf = resolvedDeptId ? (r.from === resolvedDeptId) : (i === 0 && getStName(r.from) === deptName);
-        const isFirstInZone = (i === 0) && !!(deptZone && isStationInZone(r.from, getMarsStationName(r.from, stations), deptZone, stations));
-        if (!prevShinkSameNode && !isDeptSelf && !isFirstInZone) {
+        const isFirstOmitted = (i === 0) && isZoneOmittedShinkansenStation(r.from, deptZone, deptCenterName, fareRules ? fareRules.displayDeptName : null);
+        const isDeptSelf = !deptZone && (resolvedDeptId ? (r.from === resolvedDeptId) : (i === 0 && getStName(r.from) === deptName));
+        if (!prevShinkSameNode && !isDeptSelf && !isFirstOmitted) {
           marsRouteCount += 1;
         }
         const isLast = (i === countRuns.length - 1);
-        const isDestSelf = resolvedDestId ? (r.to === resolvedDestId) : (isLast && getStName(r.to) === destName);
-        const isLastInZone = isLast && !!(destZone && isStationInZone(r.to, getMarsStationName(r.to, stations), destZone, stations));
-        if (!isDestSelf && !isLastInZone) {
+        const isLastOmitted = isLast && isZoneOmittedShinkansenStation(r.to, destZone, destCenterName, fareRules ? fareRules.displayDestName : null);
+        const isDestSelf = !destZone && (resolvedDestId ? (r.to === resolvedDestId) : (isLast && getStName(r.to) === destName));
+        if (!isDestSelf && !isLastOmitted) {
           marsRouteCount += 1;
         }
       }
@@ -2794,14 +2817,10 @@
       const segs = r.segments || [];
 
       const hasSanyo = segs.some(s => s.lineId === 'shinkansen-sanyo');
-      const hasTokaido = segs.some(s => s.lineId === 'shinkansen-tokaido');
       const hasJoetsu = segs.some(s => s.lineId === 'shinkansen-joetsu');
       const hasHokuriku = segs.some(s => s.lineId === 'shinkansen-hokuriku');
 
-      const crossesKobe = hasSanyo && (
-        hasTokaido ||
-        ((stNames.has('新大阪') || stNames.has('新神戸')) && Array.from(stNames).some(n => SANYO_WEST_OF_KOBE.has(n)))
-      );
+      const crossesKobe = hasSanyo && (stNames.has('新大阪') || stNames.has('新神戸')) && Array.from(stNames).some(n => SANYO_WEST_OF_KOBE.has(n));
       if (crossesKobe && deptName !== '神戸' && destName !== '神戸') {
         marsConnectionCodeCount += 1;
       }
@@ -2892,6 +2911,50 @@
       filteredRuns = trimZoneRuns(filteredRuns, deptZone, destZone);
     }
 
+    // 7-b. 総称線「内浦湾線」（函館〜長万部〜室蘭線〜千歳線〜白石〜小樽）の函館線印字省略
+    const HAKODATE_SOUTH_NAMES = new Set([
+      '函館', '五稜郭', '桔梗', '大中山', '七飯', '新函館北斗', '仁山', '大沼', '大沼公園',
+      '赤井川', '駒ヶ岳', '森', '石倉', '落部', '野田生', '山越', '八雲', '山崎', '黒岩', '国縫', '長万部'
+    ]);
+    const HAKODATE_OTARU_SHIROISHI_NAMES = new Set([
+      '小樽', '南小樽', '小樽築港', '朝里', '銭函', 'ほしみ', '星置', '稲穂', '手稲',
+      '稲積公園', '発寒', '発寒中央', '琴似', '桑園', '札幌', '苗穂', '白石'
+    ]);
+    const isUchiuraMuroranRun = (r) => {
+      if (!r || r.isShinkansen || r.subLineKey !== 'hokkaido-muroran') return false;
+      const names = new Set((r.stationIds || []).map(id => getStName(id)));
+      return names.has('長万部') && names.has('沼ノ端');
+    };
+    const isUchiuraChitoseRun = (r) => {
+      if (!r || r.isShinkansen || r.subLineKey !== 'hokkaido-chitose') return false;
+      const names = new Set((r.stationIds || []).map(id => getStName(id)));
+      return names.has('沼ノ端') && names.has('白石');
+    };
+    const isHakodateRunInSet = (r, nameSet) => {
+      if (!r || r.isShinkansen || r.subLineKey !== 'hokkaido-hakodate') return false;
+      const stIds = r.stationIds || [];
+      return stIds.length > 0 && stIds.every(id => nameSet.has(getStName(id)));
+    };
+    for (let i = 0; i < filteredRuns.length - 1; i++) {
+      const rA = filteredRuns[i];
+      const rB = filteredRuns[i + 1];
+      if (isUchiuraMuroranRun(rA) && isUchiuraChitoseRun(rB)) {
+        if (i - 1 >= 0 && isHakodateRunInSet(filteredRuns[i - 1], HAKODATE_SOUTH_NAMES)) {
+          filteredRuns[i - 1].omitPrint = true;
+        }
+        if (i + 2 < filteredRuns.length && isHakodateRunInSet(filteredRuns[i + 2], HAKODATE_OTARU_SHIROISHI_NAMES)) {
+          filteredRuns[i + 2].omitPrint = true;
+        }
+      } else if (isUchiuraChitoseRun(rA) && isUchiuraMuroranRun(rB)) {
+        if (i - 1 >= 0 && isHakodateRunInSet(filteredRuns[i - 1], HAKODATE_OTARU_SHIROISHI_NAMES)) {
+          filteredRuns[i - 1].omitPrint = true;
+        }
+        if (i + 2 < filteredRuns.length && isHakodateRunInSet(filteredRuns[i + 2], HAKODATE_SOUTH_NAMES)) {
+          filteredRuns[i + 2].omitPrint = true;
+        }
+      }
+    }
+
     // 8. 連続新幹線ランの統合・乗換駅印字・非印字支線の除去＆重複圧縮
     const finalMergedRuns = mergeShinkansenRuns(filteredRuns);
 
@@ -2913,8 +2976,8 @@
         if (omittedShinkansenTransferIds.has(r.from)) {
           omitDeptStation = true;
         } else if (isFirstRun) {
-          const isDeptInZone = deptZone && isStationInZone(r.from, deptSt, deptZone, stations);
-          if (deptSt === deptName || (!isDeptDup && rawDeptName === deptName) || (deptCenterName && deptSt === deptCenterName) || isDeptInZone) {
+          const isOmittedZoneSt = isZoneOmittedShinkansenStation(r.from, deptZone, deptCenterName, fareRules ? fareRules.displayDeptName : null);
+          if (isOmittedZoneSt || (!deptZone && (deptSt === deptName || (!isDeptDup && rawDeptName === deptName)))) {
             omitDeptStation = true;
           }
         }
@@ -2929,8 +2992,8 @@
         if (omittedShinkansenTransferIds.has(r.to)) {
           omitDestStation = true;
         } else if (isLastRun) {
-          const isDestInZone = destZone && isStationInZone(r.to, destSt, destZone, stations);
-          if (destSt === destName || (!isDestDup && rawDestName === destName) || (destCenterName && destSt === destCenterName) || isDestInZone) {
+          const isOmittedZoneSt = isZoneOmittedShinkansenStation(r.to, destZone, destCenterName, fareRules ? fareRules.displayDestName : null);
+          if (isOmittedZoneSt || (!destZone && (destSt === destName || (!isDestDup && rawDestName === destName)))) {
             omitDestStation = true;
           }
         }
@@ -3027,6 +3090,7 @@
       marsFormatString,
       marsNamesList: compressedList,
       marsPrintedString,
+      marsPrintedTokens: splitRes.printedTokens,
       marsOverflowTokens,
       marsUsedShortNames,
       marsRouteCount,
@@ -3034,6 +3098,7 @@
       marsConnectionCodeCount,
       marsTicketSize,
       marsViaBytes,
+      marsPrintedBytes: splitRes.printedViaBytes,
       marsPrintOverflow
     };
   }
@@ -4308,8 +4373,10 @@
       fareRules.marsConnectionCodeCount = ticketVia.marsConnectionCodeCount !== undefined ? ticketVia.marsConnectionCodeCount : 0;
       fareRules.marsTicketSize = ticketVia.marsTicketSize || (!fareRules.isMarsIssuable ? 'supplementary' : (fareRules.marsConnectionCodeCount >= 11 ? '120mm' : '85mm'));
       fareRules.marsViaBytes = ticketVia.marsViaBytes !== undefined ? ticketVia.marsViaBytes : 0;
+      fareRules.marsPrintedBytes = ticketVia.marsPrintedBytes !== undefined ? ticketVia.marsPrintedBytes : fareRules.marsViaBytes;
       fareRules.marsPrintOverflow = !!ticketVia.marsPrintOverflow;
       fareRules.marsPrintedString = ticketVia.marsPrintedString || finalMarsString;
+      fareRules.marsPrintedTokens = Array.isArray(ticketVia.marsPrintedTokens) ? ticketVia.marsPrintedTokens : [];
       fareRules.marsOverflowTokens = Array.isArray(ticketVia.marsOverflowTokens) ? ticketVia.marsOverflowTokens : [];
       fareRules.marsUsedShortNames = !!ticketVia.marsUsedShortNames;
       fareRules.marsNamesList = finalMarsNamesList;
