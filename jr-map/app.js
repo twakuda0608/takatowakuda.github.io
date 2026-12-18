@@ -10181,7 +10181,7 @@
     const fareBox = document.getElementById('ticket-fare-box');
     const cardW = card ? card.clientWidth : 0;
     if (cardW <= 0) return;
-    const u = cardW / 640;
+    const u = card.classList.contains('is-120mm') ? (cardW / 897.3913) : (cardW / 640);
     const leftEdge = validityEl.offsetLeft;
     const rightLimit = (fareBox && fareBox.offsetLeft > leftEdge)
       ? (fareBox.offsetLeft - 12 * u)
@@ -10201,7 +10201,7 @@
     const card = document.getElementById('mars-ticket-card');
     const cardW = card ? card.clientWidth : 0;
     if (cardW <= 0) return;
-    const u = cardW / 640;
+    const u = card.classList.contains('is-120mm') ? (cardW / 897.3913) : (cardW / 640);
     const leftEdge = stopoverEl.offsetLeft;
     const rightLimit = cardW - 36 * u;
     const availableW = rightLimit - leftEdge;
@@ -10375,6 +10375,40 @@
     const fr = result.fareRules || {};
     const fareType = ROUTE_STATE.currentFareType || 'adult';
 
+    // 0. 券サイズ（85mm / 120mm / 出札補充券）判定 & 所轄JR会社別地紋適用
+    const marsCount = fr.marsRouteCount || (Array.isArray(result.marsNamesList) && result.marsNamesList.length > 0 ? result.marsNamesList.length : (result.sections ? result.sections.length : 1));
+    const isMarsIssuable = fr.isMarsIssuable !== false && marsCount <= 16;
+    const is120mm = isMarsIssuable && (
+      fr.marsTicketSize === '120mm' ||
+      (!fr.marsTicketSize && (fr.marsConnectionCodeCount || 0) >= 11)
+    );
+
+    const ticketCard = document.getElementById('mars-ticket-card');
+    const ticketWrapper = ticketCard ? ticketCard.closest('.mars-ticket-wrapper') : null;
+    const routePanelEl = document.getElementById('route-panel');
+    if (routePanelEl) {
+      routePanelEl.classList.toggle('has-120mm-ticket', is120mm);
+    }
+    if (ticketWrapper) {
+      ticketWrapper.classList.toggle('is-120mm', is120mm);
+    }
+    if (ticketCard) {
+      const deptSt = (typeof STATIONS !== 'undefined' && result.deptId && STATIONS[result.deptId])
+        ? STATIONS[result.deptId]
+        : (typeof STATIONS !== 'undefined' && result.deptName ? Object.values(STATIONS).find(s => s.name === result.deptName) : null);
+      const companyKey = (typeof getTicketIssuingCompanyKey === 'function')
+        ? getTicketIssuingCompanyKey(result, deptSt)
+        : ((typeof getStationCompanyKey === 'function') ? getStationCompanyKey(deptSt) : 'east');
+      const jimonUri = getMarsJimonDataUri(companyKey);
+      ticketCard.style.setProperty('--mars-jimon-url', 'url("' + jimonUri + '")');
+
+      // 120mmの場合のみ 120mm×57.5mm サイズへ切替（出札補充券等は85mm比のまま）
+      if (is120mm) ticketCard.classList.add('is-120mm');
+      else ticketCard.classList.remove('is-120mm');
+
+      ticketCard.classList.remove('is-hojyu');
+    }
+
     // 1. 券タイトル & 幹在識別記号
     const typeLabel = document.getElementById('ticket-type-label');
     if (typeLabel) {
@@ -10501,49 +10535,20 @@
       fitStopoverWidth();
     }
 
-    // 7. 券サイズ（85mm / 120mm / 出札補充券）自動判定 & 所轄JR会社別地紋適用
-    const marsCount = fr.marsRouteCount || (Array.isArray(result.marsNamesList) && result.marsNamesList.length > 0 ? result.marsNamesList.length : (result.sections ? result.sections.length : 1));
-    const isMarsIssuable = fr.isMarsIssuable !== false && marsCount <= 16;
-    const is120mm = isMarsIssuable && (
-      fr.marsTicketSize === '120mm' ||
-      (!fr.marsTicketSize && (fr.marsConnectionCodeCount || 0) >= 11)
-    );
-
-    const ticketCard = document.getElementById('mars-ticket-card');
-    if (ticketCard) {
-      const deptSt = (typeof STATIONS !== 'undefined' && result.deptId && STATIONS[result.deptId])
-        ? STATIONS[result.deptId]
-        : (typeof STATIONS !== 'undefined' && result.deptName ? Object.values(STATIONS).find(s => s.name === result.deptName) : null);
-      const companyKey = (typeof getTicketIssuingCompanyKey === 'function')
-        ? getTicketIssuingCompanyKey(result, deptSt)
-        : ((typeof getStationCompanyKey === 'function') ? getStationCompanyKey(deptSt) : 'east');
-      const jimonUri = getMarsJimonDataUri(companyKey);
-      ticketCard.style.setProperty('--mars-jimon-url', 'url("' + jimonUri + '")');
-
-      if (is120mm || !isMarsIssuable) ticketCard.classList.add('is-120mm');
-      else ticketCard.classList.remove('is-120mm');
-
-      ticketCard.classList.remove('is-hojyu');
-    }
-
-    // きっぷ詳細カード側: 例外時のみサイズ・発券区分バッジ表示
+    // 7. きっぷ詳細カード側: 例外時のみ発券区分バッジ表示（120mm券表記は出さない）
     const gateBadge = document.getElementById('ticket-gate-badge');
     if (gateBadge) {
       if (!fr.isAvailable) {
         gateBadge.textContent = '発売不可';
         gateBadge.className = 'ticket-gate-badge gate-unavailable';
         gateBadge.style.display = 'inline-block';
-      } else if (!is120mm && isMarsIssuable) {
-        gateBadge.textContent = '';
-        gateBadge.style.display = 'none';
-      } else if (isMarsIssuable) {
-        gateBadge.textContent = '120mm券';
-        gateBadge.className = 'ticket-gate-badge gate-manual';
-        gateBadge.style.display = 'inline-block';
-      } else {
+      } else if (!isMarsIssuable) {
         gateBadge.textContent = '出札補充券';
         gateBadge.className = 'ticket-gate-badge gate-manual';
         gateBadge.style.display = 'inline-block';
+      } else {
+        gateBadge.textContent = '';
+        gateBadge.style.display = 'none';
       }
     }
 
@@ -10759,16 +10764,24 @@
       ? getTicketIssuingCompanyKey(result, deptSt)
       : ((typeof getStationCompanyKey === 'function') ? getStationCompanyKey(deptSt) : 'east');
 
-    // 2倍解像度 Canvas (1280 × 860、基準座標系 640 × 430)
+    const marsCountPng = fr.marsRouteCount || (Array.isArray(result.marsNamesList) && result.marsNamesList.length > 0 ? result.marsNamesList.length : (result.sections ? result.sections.length : 1));
+    const isMarsIssuablePng = fr.isMarsIssuable !== false && marsCountPng <= 16;
+    const is120mmPng = isMarsIssuablePng && (
+      fr.marsTicketSize === '120mm' ||
+      (!fr.marsTicketSize && (fr.marsConnectionCodeCount || 0) >= 11)
+    );
+    const ticketW = is120mmPng ? (430 * 120 / 57.5) : 640;
+
+    // 2倍解像度 Canvas (85mm: 1280 × 860 / 120mm: 1795 × 860、基準高さ 430)
     const canvas = document.createElement('canvas');
-    canvas.width = 1280;
+    canvas.width = Math.round(ticketW * 2);
     canvas.height = 860;
     const ctx = canvas.getContext('2d');
     ctx.scale(2, 2);
 
     // 1. 券面ベース背景
     ctx.fillStyle = 'rgb(236, 243, 237)';
-    ctx.fillRect(0, 0, 640, 430);
+    ctx.fillRect(0, 0, ticketW, 430);
 
     // 地紋タイルパターン (オフスクリーン Canvas 72 × 48)
     const patternCanvas = document.createElement('canvas');
@@ -10806,7 +10819,7 @@
     const pattern = ctx.createPattern(patternCanvas, 'repeat');
     if (pattern) {
       ctx.fillStyle = pattern;
-      ctx.fillRect(0, 0, 640, 430);
+      ctx.fillRect(0, 0, ticketW, 430);
     }
 
     // 2. 濃い緑の帯 (y = 260〜320, h = 60)
@@ -10816,29 +10829,28 @@
     bandGrad.addColorStop(0.8, 'rgba(172, 210, 197, 0.65)');
     bandGrad.addColorStop(1, 'rgba(172, 210, 197, 0.2)');
     ctx.fillStyle = bandGrad;
-    ctx.fillRect(0, 260, 640, 60);
+    ctx.fillRect(0, 260, ticketW, 60);
 
     // 3. 券面タイトル・下線・幹在識別記号
-    // 「乗車券」は x = 240, y = 55 (フォント 30px)
+    const titleCenterX = is120mmPng ? (ticketW / 2) : 240;
     const kanzaiMark = buildKanZaiMark(result);
     ctx.fillStyle = '#111827';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '900 30px "Noto Sans JP", sans-serif';
-    ctx.fillText('乗車券', 240, 55);
+    ctx.fillText('乗車券', titleCenterX, 55);
 
     if (kanzaiMark) {
-      // 幹在識別記号は x = 240, y = 85 (等幅 18px)
       ctx.font = '700 18px "SFMono-Regular", Consolas, "Courier New", monospace';
-      ctx.fillText(kanzaiMark, 240, 85);
+      ctx.fillText(kanzaiMark, titleCenterX, 85);
     } else {
       // 幹在識別記号が無いときだけタイトル幅に合わせた黒下線を描画
       const titleWidth = ctx.measureText('乗車券').width;
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#111827';
       ctx.beginPath();
-      ctx.moveTo(240 - titleWidth / 2 - 2, 73);
-      ctx.lineTo(240 + titleWidth / 2 + 2, 73);
+      ctx.moveTo(titleCenterX - titleWidth / 2 - 2, 73);
+      ctx.lineTo(titleCenterX + titleWidth / 2 + 2, 73);
       ctx.stroke();
     }
 
@@ -10860,9 +10872,13 @@
       c.closePath();
     }
 
+    const stationSlotWidth = is120mmPng ? (ticketW - 100 - 68) / 2 : 236;
+    const deptSlotCenterX = 50 + stationSlotWidth / 2;
+    const destSlotCenterX = ticketW - 50 - stationSlotWidth / 2;
+
     function drawStationSlot(stationName, isZone, slotCenterX) {
       const slotCenterY = 136;
-      const slotWidth = 236;
+      const slotWidth = stationSlotWidth;
       const hasBrackets = stationName.includes('(') || stationName.includes(')') || stationName.includes('（') || stationName.includes('）');
       const isSpread = !isZone && !hasBrackets && stationName.length >= 2 && stationName.length <= 4;
 
@@ -10950,12 +10966,12 @@
       }
     }
 
-    // 発駅スロット (中心 x = 168)
-    drawStationSlot(displayDept, fr.deptZoneApplied, 168);
+    // 発駅スロット
+    drawStationSlot(displayDept, fr.deptZoneApplied, deptSlotCenterX);
 
-    // 中央マルス風ブロック矢印 (中心 x = 320, y = 136, 28 × 21)
+    // 中央マルス風ブロック矢印 (28 × 21)
     ctx.save();
-    ctx.translate(306, 125.5);
+    ctx.translate(ticketW / 2 - 14, 125.5);
     ctx.scale(28 / 32, 21 / 24);
     ctx.beginPath();
     ctx.moveTo(2, 8.5);
@@ -10970,10 +10986,10 @@
     ctx.fill();
     ctx.restore();
 
-    // 着駅スロット (中心 x = 472)
-    drawStationSlot(displayDest, fr.destZoneApplied, 472);
+    // 着駅スロット
+    drawStationSlot(displayDest, fr.destZoneApplied, destSlotCenterX);
 
-    // 5. 小児インク抜きスタンプ (着駅スロット中央 x=472 の直上 x=451, y=64、論理サイズ 42 × 42)
+    // 5. 小児インク抜きスタンプ (着駅スロット中央の直上, 論理サイズ 42 × 42)
     if (fareType === 'child') {
       const stampCanvas = document.createElement('canvas');
       stampCanvas.width = 84;
@@ -10988,10 +11004,10 @@
       sctx.textAlign = 'center';
       sctx.textBaseline = 'middle';
       sctx.fillText('小', 21, 21);
-      ctx.drawImage(stampCanvas, 451, 64, 42, 42);
+      ctx.drawImage(stampCanvas, destSlotCenterX - 21, 64, 42, 42);
     }
 
-    // 6. 1行目：経由 (x = 50〜616, 有効幅 566, top = 167, h = 22, font-size = 18)
+    // 6. 1行目：経由 (x = 50〜ticketW-24, top = 167, h = 22, font-size = 18)
     const marsStr = fr.marsPrintedString || result.marsString || '(直通)';
     const viaCenterY = 178;
     ctx.textAlign = 'left';
@@ -11004,7 +11020,7 @@
 
     ctx.font = '700 18px "Noto Sans JP", sans-serif';
     const contentStartX = 50 + prefixW + 2;
-    const availViaW = 616 - contentStartX;
+    const availViaW = (ticketW - 24) - contentStartX;
     const viaTextW = ctx.measureText(marsStr).width;
     if (viaTextW <= availViaW) {
       ctx.fillText(marsStr, contentStartX, viaCenterY);
@@ -11102,11 +11118,12 @@
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#111827';
     ctx.font = '900 30px "Noto Sans JP", sans-serif';
+    const fareRightX = ticketW - 36;
     const fareStr = displayFare.toLocaleString();
-    drawBottomAligned(fareStr, 604, fareStr.replace(/,/g, '') || fareStr);
+    drawBottomAligned(fareStr, fareRightX, fareStr.replace(/,/g, '') || fareStr);
     const fareWidth = ctx.measureText(fareStr).width;
     ctx.font = '900 18px "Noto Sans JP", sans-serif';
-    drawBottomAligned('￥', 604 - fareWidth - 2);
+    drawBottomAligned('￥', fareRightX - fareWidth - 2);
 
     // 9. 3行目：途中下車文言 (x = 70, top = 230, 18px, 右余白 36 まで)
     ctx.textAlign = 'left';
@@ -11121,7 +11138,7 @@
     }
     if (stopoverText) {
       const textW = ctx.measureText(stopoverText).width;
-      const maxStopoverW = (640 - 36) - 70;
+      const maxStopoverW = (ticketW - 36) - 70;
       const stopoverCenterY = 240;
       if (textW > maxStopoverW) {
         const scaleX = Math.max(0.5, maxStopoverW / textW);
@@ -11151,7 +11168,7 @@
       const boxH = 20;
 
       const totalCertW = Math.max(w1 + boxW, line2W);
-      const certLeft = (640 - 28) - totalCertW;
+      const certLeft = (ticketW - 28) - totalCertW;
       const certTop = 258;
 
       ctx.textAlign = 'left';
@@ -15469,6 +15486,14 @@
 
     const resultContainer = document.getElementById('route-result-container');
     if (resultContainer) resultContainer.style.display = 'none';
+    const routePanelClear = document.getElementById('route-panel');
+    if (routePanelClear) routePanelClear.classList.remove('has-120mm-ticket');
+    const ticketCardClear = document.getElementById('mars-ticket-card');
+    if (ticketCardClear) {
+      ticketCardClear.classList.remove('is-120mm');
+      const wrapperClear = ticketCardClear.closest('.mars-ticket-wrapper');
+      if (wrapperClear) wrapperClear.classList.remove('is-120mm');
+    }
     clearRouteResultStale();
 
     // 結果内分割パネル＆アクションバー＆重複ガイドの非表示＆初期化

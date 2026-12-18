@@ -2012,12 +2012,32 @@ body.theme-dark .sheet-header.jr-station-sign {
   font-family: "SFMono-Regular", Consolas, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, monospace;
   box-sizing: border-box;
   color: #111827;
-  transition: max-width 0.25s ease;
 }
 
-/* 120mm券モード (多情報対応) */
+/* 120mm券モード (実寸比 120mm × 57.5mm、120mm時のみ適用) */
 .mars-ticket-card.is-120mm {
   max-width: 520px;
+  aspect-ratio: 120 / 57.5;
+  --u: calc(100cqw / 897.3913);
+}
+@media (min-width: 769px) {
+  .route-panel.has-120mm-ticket {
+    width: 516px;
+    max-width: calc(100vw - 24px);
+  }
+  .mars-ticket-wrapper.is-120mm {
+    max-width: none;
+  }
+  .mars-ticket-card.is-120mm {
+    max-width: none;
+  }
+}
+.mars-ticket-card.is-120mm .ticket-header-row,
+.mars-ticket-card.is-120mm .ticket-shinkansen-row {
+  left: 50%;
+}
+.mars-ticket-card.is-120mm .ticket-stations-inner {
+  grid-template-columns: 1fr calc(68 * var(--u)) 1fr;
 }
 
 /* 1. 帯 (#ticket-bottom-band: y=260〜320, h=60, フル幅貫通, z-index: 1) */
