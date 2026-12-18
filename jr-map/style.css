@@ -2211,18 +2211,17 @@ body.theme-dark .sheet-header.jr-station-sign {
   line-height: 1;
 }
 
-/* 5. 経由印字 (x=50, y=165〜190, h=25, font-size=23) */
+/* 5. 経由印字 (x=50, y=167〜189, h=22, font-size=18) */
 .ticket-via-row {
   position: absolute;
   left: calc(50 * var(--u));
   right: calc(24 * var(--u));
-  top: calc(165 * var(--u));
-  height: calc(25 * var(--u));
-  font-size: calc(23 * var(--u));
-  line-height: calc(25 * var(--u));
+  top: calc(167 * var(--u));
+  height: calc(22 * var(--u));
+  font-size: calc(18 * var(--u));
+  line-height: calc(22 * var(--u));
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   display: flex;
   align-items: center;
   gap: calc(2 * var(--u));
@@ -2236,7 +2235,8 @@ body.theme-dark .sheet-header.jr-station-sign {
   font-weight: 800;
   color: #111827;
   white-space: nowrap;
-  font-size: calc(23 * var(--u));
+  flex-shrink: 0;
+  font-size: calc(18 * var(--u));
 }
 .ticket-via-row.is-truncated {
   cursor: help;
@@ -2247,11 +2247,12 @@ body.theme-dark .sheet-header.jr-station-sign {
 }
 .ticket-via-content {
   font-weight: 700;
-  letter-spacing: calc(0.5 * var(--u));
+  letter-spacing: 0;
   color: #111827;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: inline-block;
+  flex-shrink: 0;
+  transform-origin: left center;
 }
 
 /* マルス券面「経由」省略時の全文ツールチップ (body直下固定配置) */
@@ -2280,11 +2281,11 @@ body.theme-dark .sheet-header.jr-station-sign {
   transform: translateY(0);
 }
 
-/* 6. 有効期間 (x=70, top=190, h=30) */
+/* 6. 有効期間 (x=70, top=193, h=30) */
 .validity-date-line {
   position: absolute;
   left: calc(70 * var(--u));
-  top: calc(190 * var(--u));
+  top: calc(193 * var(--u));
   height: calc(30 * var(--u));
   display: flex;
   align-items: flex-end;
@@ -2302,23 +2303,23 @@ body.theme-dark .sheet-header.jr-station-sign {
   letter-spacing: calc(0.5 * var(--u));
 }
 .validity-date-line .v-txt {
-  font-size: calc(23 * var(--u));
+  font-size: calc(18 * var(--u));
   line-height: 1;
   font-weight: 800;
   color: #111827;
   padding-bottom: calc(1 * var(--u));
-  letter-spacing: calc(0.5 * var(--u));
+  letter-spacing: 0;
 }
 
-/* 7. 途中下車文言 (x=70, top=227, font-size=23: 上段「日当日限り有効」と同サイズ) */
+/* 7. 途中下車文言 (x=70, top=230, font-size=18) */
 .stopover-line {
   position: absolute;
   left: calc(70 * var(--u));
-  top: calc(227 * var(--u));
-  font-size: calc(23 * var(--u));
+  top: calc(230 * var(--u));
+  font-size: calc(18 * var(--u));
   font-weight: 800;
   color: #111827;
-  letter-spacing: calc(0.5 * var(--u));
+  letter-spacing: 0;
   line-height: 1.1;
   white-space: nowrap;
   transform-origin: left center;
@@ -2327,11 +2328,12 @@ body.theme-dark .sheet-header.jr-station-sign {
   padding: 0;
 }
 
-/* 8. 発売額 (right=36, top=206, z-index=2) */
+/* 8. 発売額 (right=36, top=193, h=30, z-index=2) */
 .ticket-fare-box {
   position: absolute;
   right: calc(36 * var(--u));
-  top: calc(206 * var(--u));
+  top: calc(193 * var(--u));
+  height: calc(30 * var(--u));
   z-index: 2;
   display: flex;
   align-items: flex-end;
@@ -2341,16 +2343,17 @@ body.theme-dark .sheet-header.jr-station-sign {
   padding: 0;
 }
 .ticket-fare-box .fare-currency {
-  font-size: calc(28 * var(--u));
+  font-size: calc(18 * var(--u));
   font-weight: 900;
   color: #111827;
   line-height: 1;
+  padding-bottom: calc(1 * var(--u));
   margin-right: calc(2 * var(--u));
 }
 .ticket-fare-box .fare-amount {
-  font-size: calc(42 * var(--u));
+  font-size: calc(30 * var(--u));
   font-weight: 900;
-  letter-spacing: calc(1 * var(--u));
+  letter-spacing: calc(0.5 * var(--u));
   color: #111827;
   line-height: 1;
 }
@@ -2942,30 +2945,6 @@ body.theme-dark .sheet-header.jr-station-sign {
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
-  }
-
-  /* スマホ幅マルス券面: 有効期間と料金表示の余白・長体圧縮スケーリング確保 */
-  .validity-date-line {
-    left: calc(64 * var(--u));
-  }
-  .validity-date-line .v-num {
-    font-size: calc(27 * var(--u));
-  }
-  .validity-date-line .v-txt {
-    font-size: calc(20.5 * var(--u));
-  }
-  .stopover-line {
-    left: calc(64 * var(--u));
-    font-size: calc(20.5 * var(--u));
-  }
-  .ticket-fare-box {
-    right: calc(32 * var(--u));
-  }
-  .ticket-fare-box .fare-currency {
-    font-size: calc(25 * var(--u));
-  }
-  .ticket-fare-box .fare-amount {
-    font-size: calc(38 * var(--u));
   }
 }
 
