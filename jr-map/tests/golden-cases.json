@@ -4755,6 +4755,94 @@
         "marsNotContains": ["名古屋"]
       },
       "note": "マルス経由印字：分岐駅通過特例（名古屋〜金山）適用時に新幹線乗換駅「名古屋」を省略"
+    },
+    {
+      "id": "mars-special-via-gotemba-inner",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "松田", "via": ["沼津"], "dest": "東京", "searchMode": "oneway" },
+      "expected": {
+        "marsString": "大岡・東海道"
+      },
+      "note": "特殊経由線：御殿場線松田発・沼津経由東京着（親線内側折り返し）で「大岡・東海道」"
+    },
+    {
+      "id": "mars-special-via-gotemba-outer",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "松田", "via": ["国府津"], "dest": "平塚", "searchMode": "oneway" },
+      "expected": {
+        "marsString": "御殿場線・東海道"
+      },
+      "note": "特殊経由線：御殿場線松田発・国府津経由平塚着（親線外側直通）で「御殿場線・東海道」"
+    },
+    {
+      "id": "mars-special-via-gotemba-single",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "下土狩", "dest": "沼津" },
+      "expected": {
+        "marsString": "御殿場線"
+      },
+      "note": "特殊経由線：子線完結（下土狩→沼津）は特殊経由線変換せず「御殿場線」"
+    },
+    {
+      "id": "mars-special-via-gotemba-loop",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "小田原", "via": ["沼津", "松田"], "dest": "小田原", "searchMode": "oneway" },
+      "expected": {
+        "marsString": "東海道・大岡・下曽我・東海道"
+      },
+      "note": "特殊経由線：小田原→沼津→松田→国府津→小田原（両端親線・内側折り返し）で「東海道・大岡・下曽我・東海道」"
+    },
+    {
+      "id": "mars-special-via-echigo-turnback",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "直江津", "via": ["柏崎", "吉田", "新潟"], "dest": "亀田", "searchMode": "oneway" },
+      "expected": {
+        "marsString": "信越・柏崎・上所・信越"
+      },
+      "note": "特殊経由線：直江津→柏崎→吉田→新潟→亀田（越後線折り返し）で「信越・柏崎・上所・信越」"
+    },
+    {
+      "id": "mars-special-via-nagayo-normal",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "長崎", "via": ["長与"], "dest": "諫早", "searchMode": "oneway" },
+      "expected": {
+        "marsString": "長崎線"
+      },
+      "note": "特殊経由線：長崎→長与→喜々津→諫早（長与支線通常通過）は長与支線印字省略で「長崎線」"
+    },
+    {
+      "id": "mars-special-via-nagayo-turnback",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "現川", "via": ["浦上", "長与"], "dest": "諫早", "searchMode": "oneway" },
+      "expected": {
+        "marsString": "長崎線・西浦上・東園・長崎線"
+      },
+      "note": "特殊経由線：現川→浦上→長与→喜々津→諫早（新線・長与支線折り返し）で「長崎線・西浦上・東園・長崎線」"
+    },
+    {
+      "id": "mars-special-via-narita-branch",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "物井", "via": ["佐倉", "成田"], "dest": "下総松崎", "searchMode": "oneway" },
+      "expected": {
+        "marsString": "総武・酒々井・成田線"
+      },
+      "note": "特殊経由線：物井→佐倉→成田→下総松崎（片側総武線・片側我孫子支線）で「総武・酒々井・成田線」"
     }
   ]
 }

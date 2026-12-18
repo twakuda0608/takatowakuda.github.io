@@ -2058,6 +2058,166 @@
     };
   }
 
+  function getParentStationKilo(parentLineIds, stId, stName, stations, lines) {
+    if (!Array.isArray(parentLineIds) || !Array.isArray(lines)) return null;
+    const normKe = (s) => String(s || '').replace(/ヶ/g, 'ケ');
+    const getStName = (id) => (stations && stations[id] ? stations[id].name : id);
+    const lineById = new Map();
+    for (const l of lines) {
+      if (l && l.id) lineById.set(l.id, l);
+    }
+
+    const nTarget = stName ? normKe(stName) : null;
+    for (const lid of parentLineIds) {
+      const line = lineById.get(lid);
+      if (!line || !line.stationKilos) continue;
+      const kilos = line.stationKilos;
+      if (stId && kilos[stId] !== undefined && kilos[stId] !== null) {
+        return kilos[stId];
+      }
+      if (stName) {
+        if (kilos[stName] !== undefined && kilos[stName] !== null) return kilos[stName];
+        if (kilos[nTarget] !== undefined && kilos[nTarget] !== null) return kilos[nTarget];
+        const allIds = [...(line.stations || []), ...((line.branches || []).flat())];
+        for (const id of allIds) {
+          if (normKe(getStName(id)) === nTarget && kilos[id] !== undefined && kilos[id] !== null) {
+            return kilos[id];
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function isInsideParent(spec, neighborId, neighborName, stations, lines) {
+    if (!spec || (!neighborId && !neighborName)) return false;
+    const kA = getParentStationKilo(spec.parentLineIds, null, spec.endA.name, stations, lines);
+    const kB = getParentStationKilo(spec.parentLineIds, null, spec.endB.name, stations, lines);
+    const kN = getParentStationKilo(spec.parentLineIds, neighborId, neighborName, stations, lines);
+    if (kA === undefined || kA === null || kB === undefined || kB === null || kN === undefined || kN === null) {
+      return false;
+    }
+    const minK = Math.min(kA, kB);
+    const maxK = Math.max(kA, kB);
+    return (kN > minK + 1e-6 && kN < maxK - 1e-6);
+  }
+
+  function applySpecialViaLines(runs, stations, lines, specialViaLines) {
+    if (!Array.isArray(runs) || runs.length <= 1 || !Array.isArray(specialViaLines) || specialViaLines.length === 0) {
+      return runs;
+    }
+    const normKe = (s) => String(s || '').replace(/ヶ/g, 'ケ');
+    const getStName = (id) => (id && stations && stations[id] ? stations[id].name : id);
+
+    const outRuns = [];
+    for (let i = 0; i < runs.length; i++) {
+      const r = runs[i];
+      if (r.isShinkansen) {
+        outRuns.push(r);
+        continue;
+      }
+
+      const spec = specialViaLines.find(
+        s => s.lineId === r.lineId && (!s.subLineKey || s.subLineKey === r.subLineKey)
+      );
+      if (!spec) {
+        outRuns.push(r);
+        continue;
+      }
+
+      const entryName = normKe(getStName(r.from));
+      const exitName = normKe(getStName(r.to));
+      const endAName = normKe(spec.endA.name);
+      const endBName = normKe(spec.endB.name);
+      const prevRun = runs[i - 1];
+      const nextRun = runs[i + 1];
+
+      const isParentRun = (run) => !!(
+        run &&
+        !run.isShinkansen &&
+        spec.parentLineIds.includes(run.lineId) &&
+        (!spec.subLineKey || run.subLineKey !== spec.subLineKey)
+      );
+      const prevIsParent = isParentRun(prevRun);
+      const nextIsParent = isParentRun(nextRun);
+
+      const prevNeighborId = (prevRun && Array.isArray(prevRun.stationIds) && prevRun.stationIds.length >= 2)
+        ? prevRun.stationIds[prevRun.stationIds.length - 2]
+        : (prevRun ? prevRun.from : null);
+      const nextNeighborId = (nextRun && Array.isArray(nextRun.stationIds) && nextRun.stationIds.length >= 2)
+        ? nextRun.stationIds[1]
+        : (nextRun ? nextRun.to : null);
+
+      const printNameFor = (name) => (
+        name === endAName ? spec.endA.printName : (name === endBName ? spec.endB.printName : null)
+      );
+
+      if (
+        prevIsParent &&
+        nextIsParent &&
+        ((entryName === endAName && exitName === endBName) || (entryName === endBName && exitName === endAName))
+      ) {
+        const entryInside = isInsideParent(spec, prevNeighborId, getStName(prevNeighborId), stations, lines);
+        const exitInside = isInsideParent(spec, nextNeighborId, getStName(nextNeighborId), stations, lines);
+        if (!entryInside && !exitInside) {
+          r.specialViaPassThrough = true;
+          if (spec.omitPrintOnNormalPass) {
+            r.omitPrint = true;
+          }
+          outRuns.push(r);
+        } else {
+          outRuns.push({
+            ...r,
+            stationIds: [...(r.stationIds || [])],
+            segments: [...(r.segments || [])],
+            marsName: printNameFor(entryName),
+            subLineKey: spec.id + ':sp1',
+            omitPrint: false,
+            allowDuplicateAdjacentName: false,
+            isSpecialVia: true
+          });
+          outRuns.push({
+            ...r,
+            stationIds: [...(r.stationIds || [])],
+            segments: [...(r.segments || [])],
+            marsName: printNameFor(exitName),
+            subLineKey: spec.id + ':sp2',
+            omitPrint: false,
+            allowDuplicateAdjacentName: false,
+            isSpecialVia: true
+          });
+        }
+      } else if (prevIsParent && !nextRun && printNameFor(entryName)) {
+        if (isInsideParent(spec, prevNeighborId, getStName(prevNeighborId), stations, lines)) {
+          r.marsName = printNameFor(entryName);
+          r.omitPrint = false;
+          r.isSpecialVia = true;
+        }
+        outRuns.push(r);
+      } else if (nextIsParent && !prevRun && printNameFor(exitName)) {
+        if (isInsideParent(spec, nextNeighborId, getStName(nextNeighborId), stations, lines)) {
+          r.marsName = printNameFor(exitName);
+          r.omitPrint = false;
+          r.isSpecialVia = true;
+        }
+        outRuns.push(r);
+      } else if (prevIsParent && nextRun && !nextIsParent && printNameFor(entryName)) {
+        r.marsName = printNameFor(entryName);
+        r.omitPrint = false;
+        r.isSpecialVia = true;
+        outRuns.push(r);
+      } else if (nextIsParent && prevRun && !prevIsParent && printNameFor(exitName)) {
+        r.marsName = printNameFor(exitName);
+        r.omitPrint = false;
+        r.isSpecialVia = true;
+        outRuns.push(r);
+      } else {
+        outRuns.push(r);
+      }
+    }
+    return outRuns;
+  }
+
   /**
    * 実物マルス経由印字フォーマッタ (JRマルス券面印字仕様完全準拠)
    * fareRules (特定都区市内・山手線内・第70条適用結果) 確定後に呼び出される
@@ -2071,6 +2231,7 @@
     const resolvedDeptId = options.deptId || (Array.isArray(fullSegments) && fullSegments.length > 0 ? fullSegments[0].from : (lineRuns[0] ? lineRuns[0].from : null));
     const resolvedDestId = options.destId || (Array.isArray(fullSegments) && fullSegments.length > 0 ? fullSegments[fullSegments.length - 1].to : (lineRuns[lineRuns.length - 1] ? lineRuns[lineRuns.length - 1].to : null));
     const resolvedGraph = options.graph || cachedGraph;
+    const resolvedLines = options.lines || cachedLines || (typeof window !== 'undefined' && window.JR_LINES) || [];
 
     let FareRulesDataLocal = (typeof window !== 'undefined' && window.JR_FARE_RULES_DATA) ? window.JR_FARE_RULES_DATA : null;
     if (!FareRulesDataLocal && typeof require !== 'undefined') {
@@ -2088,6 +2249,7 @@
 
     const SPECIFIC_CITY_ZONES = (FareRulesDataLocal && FareRulesDataLocal.SPECIFIC_CITY_ZONES) || {};
     const ARTICLE_69_CORRIDORS = (FareRulesDataLocal && FareRulesDataLocal.ARTICLE_69_CORRIDORS) || [];
+    const MARS_SPECIAL_VIA_LINES = (FareRulesDataLocal && FareRulesDataLocal.MARS_SPECIAL_VIA_LINES) || [];
     const RULE_70_STATION_NAMES = (FareRulesDataLocal && FareRulesDataLocal.RULE_70_STATION_NAMES)
       ? FareRulesDataLocal.RULE_70_STATION_NAMES
       : new Set([
@@ -2427,10 +2589,13 @@
       });
     }
 
+    // 4-b. 特殊経由線判定（御殿場線・越後線・長与支線・成田線・予讃線海回り等）
+    const specialViaRuns = applySpecialViaLines(mergedRuns4, stations, resolvedLines, MARS_SPECIAL_VIA_LINES);
+
     // 5. 分岐駅通過特例（exemptedConvSegSet）および新幹線乗換駅省略
-    let activeRuns = mergedRuns4;
+    let activeRuns = specialViaRuns;
     if (options.exemptedConvSegSet && options.exemptedConvSegSet.size > 0) {
-      const nonExemptRuns = mergedRuns4.filter(r => {
+      const nonExemptRuns = specialViaRuns.filter(r => {
         if (r.isShinkansen || !r.segments || r.segments.length === 0) return true;
         return !r.segments.every(seg => options.exemptedConvSegSet.has(seg));
       });

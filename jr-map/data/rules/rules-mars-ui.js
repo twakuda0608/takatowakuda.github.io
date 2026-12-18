@@ -343,7 +343,8 @@
     tohokuRifu: new Set(['新利府', '利府']),
     yoyogi: new Set(['代々木']),
     yamanote2: new Set(['新大久保', '高田馬場', '目白', '池袋', '大塚', '巣鴨', '駒込', '田端']),
-    sobu2: new Set(['御茶ノ水', '秋葉原', '浅草橋', '両国'])
+    sobu2: new Set(['御茶ノ水', '秋葉原', '浅草橋', '両国']),
+    yosanSea: new Set(['高野川', '伊予上灘', '下灘', '串', '喜多灘', '伊予長浜', '伊予出石', '伊予白滝', '八多喜', '春賀', '五郎'])
   };
 
   function classifyMarsSegment(seg, stations) {
@@ -440,6 +441,10 @@
       marsName = '総武';
       omitPrint = false;
       isSobu2 = true;
+    } else if (seg.lineId === 'shikoku-yosan' && hasAny(MARS_SEG_SETS.yosanSea)) {
+      subLineKey = 'yosan-sea';
+      marsName = '予讃';
+      omitPrint = false;
     }
 
     return {
