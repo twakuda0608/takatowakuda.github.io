@@ -22,13 +22,12 @@ const EXPIRY_OPTIONS = [
 ];
 const LONG_CLIP_CHARS = 360;
 const LONG_CLIP_LINES = 8;
-const MIN_ROOM_CODE_LEN = 8;
 
 function sanitizeRoomCode(raw) {
   return String(raw || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32);
 }
 
-function makeRandomRoomCode(length = 10) {
+function makeRandomRoomCode(length = 8) {
   const chars = "abcdefghijkmnpqrstuvwxyz23456789";
   const bytes = new Uint8Array(length);
   crypto.getRandomValues(bytes);
@@ -124,7 +123,7 @@ function openRoomSwitchUI() {
 function confirmRoomSwitch() {
   const newCode = sanitizeRoomCode(roomSwitchInput.value);
   closeRoomSwitchUI();
-  if (newCode.length >= MIN_ROOM_CODE_LEN && newCode !== roomCode) {
+  if (newCode && newCode !== roomCode) {
     roomClips = [];
     enterRoom(newCode);
   } else {
@@ -233,9 +232,10 @@ mainRoomInput.addEventListener("input", () => setRoomError(""));
 
 function enterRoom(raw) {
   const code = sanitizeRoomCode(raw);
-  if (!code) return;
-  if (code.length < MIN_ROOM_CODE_LEN) {
-    setRoomError(`ルームコードは${MIN_ROOM_CODE_LEN}文字以上の英数字・記号（-_）にしてください`);
+  if (!code) {
+    if (String(raw || "").trim()) {
+      setRoomError("英数字・記号（-_）で入力してください");
+    }
     return;
   }
   setRoomError("");
