@@ -2067,25 +2067,48 @@
       return { marsFormatString: '(直通)', marsNamesList: ['(直通)'] };
     }
 
-    let FareRulesDataLocal = null;
-    if (typeof window !== 'undefined' && window.JR_FARE_RULES_DATA) {
-      FareRulesDataLocal = window.JR_FARE_RULES_DATA;
-    } else if (typeof require !== 'undefined') {
+    options = options || {};
+    const resolvedDeptId = options.deptId || (Array.isArray(fullSegments) && fullSegments.length > 0 ? fullSegments[0].from : (lineRuns[0] ? lineRuns[0].from : null));
+    const resolvedDestId = options.destId || (Array.isArray(fullSegments) && fullSegments.length > 0 ? fullSegments[fullSegments.length - 1].to : (lineRuns[lineRuns.length - 1] ? lineRuns[lineRuns.length - 1].to : null));
+    const resolvedGraph = options.graph || cachedGraph;
+
+    let FareRulesDataLocal = (typeof window !== 'undefined' && window.JR_FARE_RULES_DATA) ? window.JR_FARE_RULES_DATA : null;
+    if (!FareRulesDataLocal && typeof require !== 'undefined') {
       try {
         FareRulesDataLocal = require('./data/fare-rules-data.js');
       } catch (e) {}
     }
 
-    let FareEngineLocal = null;
-    if (typeof window !== 'undefined' && window.JR_FARE_ENGINE) {
-      FareEngineLocal = window.JR_FARE_ENGINE;
-    } else if (typeof require !== 'undefined') {
+    let FareEngineLocal = (typeof window !== 'undefined' && window.JR_FARE_ENGINE) ? window.JR_FARE_ENGINE : null;
+    if (!FareEngineLocal && typeof require !== 'undefined') {
       try {
         FareEngineLocal = require('./fare-engine.js');
       } catch (e) {}
     }
 
     const SPECIFIC_CITY_ZONES = (FareRulesDataLocal && FareRulesDataLocal.SPECIFIC_CITY_ZONES) || {};
+    const ARTICLE_69_CORRIDORS = (FareRulesDataLocal && FareRulesDataLocal.ARTICLE_69_CORRIDORS) || [];
+    const RULE_70_STATION_NAMES = (FareRulesDataLocal && FareRulesDataLocal.RULE_70_STATION_NAMES)
+      ? FareRulesDataLocal.RULE_70_STATION_NAMES
+      : new Set([
+          '東京', '有楽町', '新橋', '浜松町', '田町', '高輪ゲートウェイ', '品川', '大崎', '五反田', '目黒', '恵比寿',
+          '渋谷', '原宿', '代々木', '新宿', '新大久保', '高田馬場', '目白', '池袋', '大塚', '巣鴨', '駒込', '田端',
+          '西日暮里', '日暮里', '鶯谷', '上野', '御徒町', '秋葉原', '神田',
+          '板橋', '十条', '赤羽', '尾久', '上中里', '王子', '東十条',
+          '御茶ノ水', '水道橋', '飯田橋', '市ケ谷', '市ヶ谷', '四ツ谷', '信濃町', '千駄ケ谷', '千駄ヶ谷',
+          '浅草橋', '両国', '錦糸町', '新日本橋', '馬喰町'
+        ]);
+
+    const classifyMarsSegmentFn = (FareRulesDataLocal && FareRulesDataLocal.classifyMarsSegment) || ((seg) => ({
+      subLineKey: seg.lineId,
+      marsName: seg.marsName || MARS_LINE_NAMES[seg.lineId] || seg.lineName || '',
+      omitPrint: false,
+      allowDuplicateAdjacentName: false,
+      isYamanote2: false,
+      isTohoku2: false,
+      isSobu2: false
+    }));
+
     const isStationInZone = (FareEngineLocal && FareEngineLocal.isStationInZone) || ((stId, stName, zone, stMap) => {
       if (!zone || !zone.stationNames || !stName) return false;
       const alt1 = stName.replace(/ヶ/g, 'ケ');
@@ -2109,93 +2132,305 @@
       return Math.abs(st.lat - centerSt.lat) < 0.6 && Math.abs(st.lng - centerSt.lng) < 0.6;
     });
 
-    // 1. 中央東線（チユト：東京〜塩尻）の統合ルール & ミニ新幹線の在来線ラン正規化
-    const AKITA_TAZAWAKO_NAMES = new Set(['盛岡', '雫石', '田沢湖', '角館', '大曲']);
-    const runs = [];
-    for (let i = 0; i < lineRuns.length; i++) {
-      const r = lineRuns[i];
-      if (r.lineId === 'shinkansen-yamagata') {
-        runs.push({
-          ...r,
-          lineId: 'ou-main',
-          lineName: '奥羽本線',
-          marsName: '奥羽',
-          isShinkansen: false,
-          stationIds: [...(r.stationIds || [])],
-          segments: [...(r.segments || [])]
-        });
-      } else if (r.lineId === 'shinkansen-akita' && Array.isArray(r.segments) && r.segments.length > 0) {
-        let curRun = null;
-        for (const seg of r.segments) {
-          const fn = stations[seg.from] ? stations[seg.from].name : seg.from;
-          const tn = stations[seg.to] ? stations[seg.to].name : seg.to;
-          const isTazawako = AKITA_TAZAWAKO_NAMES.has(fn) && AKITA_TAZAWAKO_NAMES.has(tn);
-          const convLineId = isTazawako ? 'tazawako-line' : 'ou-main';
-          const convMarsName = isTazawako ? '田沢湖線' : '奥羽';
-          if (curRun && curRun.lineId === convLineId) {
-            curRun.to = seg.to;
-            curRun.stationIds.push(seg.to);
-            curRun.segments.push(seg);
-          } else {
-            curRun = {
-              ...r,
-              lineId: convLineId,
-              lineName: isTazawako ? '田沢湖線' : '奥羽本線',
-              marsName: convMarsName,
-              isShinkansen: false,
-              from: seg.from,
-              to: seg.to,
-              stationIds: [seg.from, seg.to],
-              segments: [seg]
-            };
-            runs.push(curRun);
+    const normKe = (s) => String(s || '').replace(/ヶ/g, 'ケ');
+    const getStName = (id) => (stations && stations[id] ? stations[id].name : id);
+
+    // 1. 第69条補正（運賃計算経路への差し替え）
+    let workingSegs = Array.isArray(fullSegments) ? fullSegments.slice() : null;
+    if (workingSegs && workingSegs.length > 0 && fareRules && fareRules.article69Applied && Array.isArray(fareRules.article69Details)) {
+      const corridorById = new Map(ARTICLE_69_CORRIDORS.map(cor => [cor.id, cor]));
+      const validReplacements = [];
+      for (const c of fareRules.article69Details) {
+        if (!c || c.id === 'art69::shinkansen-shiniwakuni-tokuyama') continue;
+        if (!Number.isInteger(c.startSegIdx) || !Number.isInteger(c.endSegIdx)) continue;
+        if (c.startSegIdx < 0 || c.endSegIdx < c.startSegIdx || c.endSegIdx >= workingSegs.length) continue;
+        const corridor = corridorById.get(c.id);
+        if (!corridor || !Array.isArray(corridor.endStationNames) || corridor.endStationNames.length < 2) continue;
+
+        const spanStartId = workingSegs[c.startSegIdx].from;
+        const spanEndId = workingSegs[c.endSegIdx].to;
+        const sName = normKe(getStName(spanStartId));
+        const eName = normKe(getStName(spanEndId));
+        const end0 = normKe(corridor.endStationNames[0]);
+        const end1 = normKe(corridor.endStationNames[1]);
+        if ((sName === end0 && eName === end1) || (sName === end1 && eName === end0)) {
+          validReplacements.push({ c, corridor, spanStartId, spanEndId, sName, eName });
+        }
+      }
+
+      if (validReplacements.length > 0) {
+        validReplacements.sort((a, b) => b.c.startSegIdx - a.c.startSegIdx);
+        let chibaId = (stations && stations.chiba && stations.chiba.name === '千葉') ? 'chiba' : null;
+        if (!chibaId && stations) {
+          for (const [id, st] of Object.entries(stations)) {
+            if (st && st.name === '千葉') {
+              chibaId = id;
+              break;
+            }
           }
         }
-      } else {
-        runs.push({
-          ...r,
-          stationIds: [...(r.stationIds || [])],
-          segments: [...(r.segments || [])]
-        });
+
+        for (const item of validReplacements) {
+          const { c, corridor, spanStartId, spanEndId, sName, eName } = item;
+          let replSegs;
+          if (corridor.id === 'art69::tokyo-soga' && chibaId) {
+            if (sName === '東京' && eName === '蘇我') {
+              replSegs = [
+                { from: spanStartId, to: chibaId, lineId: 'sobu-main', lineName: '総武本線', marsName: MARS_LINE_NAMES['sobu-main'] || '総武', isShinkansen: false },
+                { from: chibaId, to: spanEndId, lineId: 'sotobo-line', lineName: '外房線', marsName: MARS_LINE_NAMES['sotobo-line'] || '外房', isShinkansen: false }
+              ];
+            } else {
+              replSegs = [
+                { from: spanStartId, to: chibaId, lineId: 'sotobo-line', lineName: '外房線', marsName: MARS_LINE_NAMES['sotobo-line'] || '外房', isShinkansen: false },
+                { from: chibaId, to: spanEndId, lineId: 'sobu-main', lineName: '総武本線', marsName: MARS_LINE_NAMES['sobu-main'] || '総武', isShinkansen: false }
+              ];
+            }
+          } else {
+            const scId = corridor.shortcutLineId;
+            replSegs = [
+              {
+                from: spanStartId,
+                to: spanEndId,
+                lineId: scId,
+                lineName: '',
+                marsName: MARS_LINE_NAMES[scId] || '',
+                isShinkansen: false
+              }
+            ];
+          }
+          workingSegs.splice(c.startSegIdx, c.endSegIdx - c.startSegIdx + 1, ...replSegs);
+        }
       }
     }
+
+    // 第70条ブロック検出ヘルパー（両端駅がRULE_70_STATION_NAMES内の非東海道新幹線セグメントの連続ブロック）
+    const isIn70Seg = (seg) => {
+      if (!seg || seg.lineId === 'shinkansen-tokaido' || seg.lineName === '東海道新幹線') return false;
+      return RULE_70_STATION_NAMES.has(getStName(seg.from)) && RULE_70_STATION_NAMES.has(getStName(seg.to));
+    };
+
+    const collectBlocks70 = (segs) => {
+      const blocks = [];
+      let cur = null;
+      for (let i = 0; i < segs.length; i++) {
+        if (isIn70Seg(segs[i])) {
+          if (!cur) {
+            cur = { startIdx: i, endIdx: i };
+          } else {
+            cur.endIdx = i;
+          }
+        } else if (cur) {
+          blocks.push(cur);
+          cur = null;
+        }
+      }
+      if (cur) blocks.push(cur);
+      return blocks;
+    };
+
+    // 2. 第70条通過の最短補正
+    if (
+      workingSegs && workingSegs.length > 0 &&
+      !RULE_70_STATION_NAMES.has(deptName) &&
+      !RULE_70_STATION_NAMES.has(destName) &&
+      fareRules && fareRules.article70Applied === true &&
+      resolvedGraph
+    ) {
+      const blocks70 = collectBlocks70(workingSegs);
+      if (blocks70.length === 1) {
+        const blk = blocks70[0];
+        const entryId = workingSegs[blk.startIdx].from;
+        const exitId = workingSegs[blk.endIdx].to;
+        if (entryId && exitId && entryId !== exitId) {
+          const blockKm = workingSegs
+            .slice(blk.startIdx, blk.endIdx + 1)
+            .reduce((sum, s) => sum + (s.dist !== undefined ? s.dist : (s.km || 0)), 0);
+          const shortestSegs = findLeg(resolvedGraph, entryId, exitId, { allowShinkansen: false, useShinkansen: false });
+          if (Array.isArray(shortestSegs) && shortestSegs.length > 0) {
+            const shortestKm = shortestSegs.reduce((sum, s) => sum + (s.dist !== undefined ? s.dist : (s.km || 0)), 0);
+            if (shortestKm + 0.05 < blockKm) {
+              workingSegs.splice(blk.startIdx, blk.endIdx - blk.startIdx + 1, ...shortestSegs);
+            }
+          }
+        }
+      }
+    }
+
+    // 3. 補正後セグメントからマルス経由ラン構築
+    const AKITA_TAZAWAKO_NAMES = new Set(['盛岡', '雫石', '田沢湖', '角館', '大曲']);
+    const sourceSegs = (workingSegs && workingSegs.length > 0)
+      ? workingSegs
+      : lineRuns.flatMap(r => (Array.isArray(r.segments) ? r.segments : []));
+
+    const runs = [];
+    if (sourceSegs.length > 0) {
+      for (const seg of sourceSegs) {
+        let effLineId = seg.lineId;
+        let effLineName = seg.lineName || '';
+        let effMarsName = seg.marsName || '';
+        let effIsShinkansen = !!seg.isShinkansen;
+
+        if (seg.lineId === 'shinkansen-yamagata') {
+          effLineId = 'ou-main';
+          effLineName = '奥羽本線';
+          effMarsName = '奥羽';
+          effIsShinkansen = false;
+        } else if (seg.lineId === 'shinkansen-akita') {
+          const fn = getStName(seg.from);
+          const tn = getStName(seg.to);
+          const isTazawako = AKITA_TAZAWAKO_NAMES.has(fn) && AKITA_TAZAWAKO_NAMES.has(tn);
+          effLineId = isTazawako ? 'tazawako-line' : 'ou-main';
+          effLineName = isTazawako ? '田沢湖線' : '奥羽本線';
+          effMarsName = isTazawako ? '田沢湖線' : '奥羽';
+          effIsShinkansen = false;
+        }
+
+        let cls;
+        if (effIsShinkansen) {
+          cls = {
+            subLineKey: effLineId,
+            marsName: effMarsName || '新幹線',
+            omitPrint: false,
+            allowDuplicateAdjacentName: false,
+            isYamanote2: false,
+            isTohoku2: false,
+            isSobu2: false
+          };
+        } else {
+          const segForCls = (effLineId === seg.lineId && effMarsName === (seg.marsName || ''))
+            ? seg
+            : { ...seg, lineId: effLineId, lineName: effLineName, marsName: effMarsName, isShinkansen: false };
+          cls = classifyMarsSegmentFn(segForCls, stations);
+        }
+
+        const lastRun = runs.length > 0 ? runs[runs.length - 1] : null;
+        const canMerge = lastRun && (
+          (!lastRun.isShinkansen && !effIsShinkansen && lastRun.subLineKey === cls.subLineKey) ||
+          (lastRun.isShinkansen && effIsShinkansen && lastRun.lineId === effLineId)
+        );
+        if (canMerge) {
+          lastRun.to = seg.to;
+          lastRun.stationIds.push(seg.to);
+          lastRun.segments.push(seg);
+        } else {
+          runs.push({
+            lineId: effLineId,
+            lineName: effLineName,
+            subLineKey: cls.subLineKey,
+            marsName: cls.marsName,
+            omitPrint: !!cls.omitPrint,
+            allowDuplicateAdjacentName: !!cls.allowDuplicateAdjacentName,
+            isYamanote2: !!cls.isYamanote2,
+            isTohoku2: !!cls.isTohoku2,
+            isSobu2: !!cls.isSobu2,
+            isShinkansen: effIsShinkansen,
+            from: seg.from,
+            to: seg.to,
+            stationIds: [seg.from, seg.to],
+            segments: [seg]
+          });
+        }
+      }
+    } else {
+      for (const r of lineRuns) {
+        if (r.lineId === 'shinkansen-yamagata') {
+          runs.push({
+            ...r,
+            lineId: 'ou-main',
+            lineName: '奥羽本線',
+            subLineKey: 'ou-main',
+            marsName: '奥羽',
+            omitPrint: false,
+            allowDuplicateAdjacentName: false,
+            isYamanote2: false,
+            isTohoku2: false,
+            isSobu2: false,
+            isShinkansen: false,
+            stationIds: [...(r.stationIds || [])],
+            segments: [...(r.segments || [])]
+          });
+        } else {
+          const isShink = !!r.isShinkansen;
+          const cls = isShink
+            ? { subLineKey: r.lineId, marsName: r.marsName || '新幹線', omitPrint: false, allowDuplicateAdjacentName: false, isYamanote2: false, isTohoku2: false, isSobu2: false }
+            : classifyMarsSegmentFn({ from: r.from, to: r.to, lineId: r.lineId, lineName: r.lineName, marsName: r.marsName }, stations);
+          runs.push({
+            ...r,
+            subLineKey: cls.subLineKey,
+            marsName: cls.marsName,
+            omitPrint: !!cls.omitPrint,
+            allowDuplicateAdjacentName: !!cls.allowDuplicateAdjacentName,
+            isYamanote2: !!cls.isYamanote2,
+            isTohoku2: !!cls.isTohoku2,
+            isSobu2: !!cls.isSobu2,
+            stationIds: [...(r.stationIds || [])],
+            segments: [...(r.segments || [])]
+          });
+        }
+      }
+    }
+
+    // 4. 中央東・山手統合ルール
+    const isYamanoteLikeRun = (x) => !!(x && !x.isShinkansen && (x.subLineKey === 'yamanote' || x.subLineKey === 'yamanote-2'));
+    const isChuoMainRun = (x) => !!(x && !x.isShinkansen && x.subLineKey === 'chuo-main');
 
     for (let i = 0; i < runs.length; i++) {
       const r = runs[i];
-      const fSt = stations[r.from];
-      const tSt = stations[r.to];
-      const fName = fSt ? fSt.name : r.from;
-      const tName = tSt ? tSt.name : r.to;
+      if (r.isShinkansen) continue;
+      const fName = getStName(r.from);
+      const tName = getStName(r.to);
+      const prev = runs[i - 1];
+      const next = runs[i + 1];
 
-      if (r.lineId === 'tohoku-main') {
-        const isTokyoKanda = (fName === '東京' && tName === '神田') || (fName === '神田' && tName === '東京');
-        if (isTokyoKanda) {
-          const prev = runs[i - 1];
-          const next = runs[i + 1];
-          const prevIsChuo = prev && prev.lineId === 'chuo-main';
-          const nextIsChuo = next && next.lineId === 'chuo-main';
-          if (prevIsChuo || nextIsChuo) {
-            r.marsName = '中央東';
-          }
+      if (r.subLineKey === 'tohoku-main') {
+        const isTokyoKanda = (!r.segments || r.segments.length === 1) && ((fName === '東京' && tName === '神田') || (fName === '神田' && tName === '東京'));
+        if (isTokyoKanda && (isChuoMainRun(prev) || isChuoMainRun(next))) {
+          r.marsName = '中央東';
+          r.subLineKey = 'chuo-main';
         }
-      } else if (r.lineId === 'yamanote') {
-        const isYoyogiShinjuku = (fName === '代々木' && tName === '新宿') || (fName === '新宿' && tName === '代々木');
+      } else if (r.subLineKey === 'chuo-main') {
+        const isYoyogiShinjuku = (!r.segments || r.segments.length === 1) && ((fName === '代々木' && tName === '新宿') || (fName === '新宿' && tName === '代々木'));
+        if (isYoyogiShinjuku && (isYamanoteLikeRun(prev) || isYamanoteLikeRun(next))) {
+          r.marsName = '山手';
+          r.subLineKey = 'yamanote';
+          r.isYamanote2 = false;
+        }
+      } else if (r.subLineKey === 'yamanote') {
+        const isYoyogiShinjuku = (!r.segments || r.segments.length === 1) && ((fName === '代々木' && tName === '新宿') || (fName === '新宿' && tName === '代々木'));
         if (isYoyogiShinjuku) {
-          const prev = runs[i - 1];
-          const next = runs[i + 1];
-          const prevIsChuo = prev && prev.lineId === 'chuo-main';
-          const nextIsChuo = next && next.lineId === 'chuo-main';
-          if (prevIsChuo || nextIsChuo) {
+          const adjChuoNoYamanoteOpp =
+            (isChuoMainRun(prev) && !isYamanoteLikeRun(next)) ||
+            (isChuoMainRun(next) && !isYamanoteLikeRun(prev));
+          if (adjChuoNoYamanoteOpp) {
             r.marsName = '中央東';
+            r.subLineKey = 'chuo-main';
           }
         }
       }
     }
 
-    // 1-b. 折り返し特例（分岐駅通過・特定列車折り返し）により運賃計算から除外される区間のみを通るランを省略
-    let activeRuns = runs;
-    if (options && options.exemptedConvSegSet && options.exemptedConvSegSet.size > 0) {
-      const nonExemptRuns = runs.filter(r => {
+    const mergedRuns4 = [];
+    for (const r of runs) {
+      if (mergedRuns4.length > 0) {
+        const last = mergedRuns4[mergedRuns4.length - 1];
+        if (!last.isShinkansen && !r.isShinkansen && last.subLineKey === r.subLineKey) {
+          last.to = r.to;
+          last.stationIds.push(...r.stationIds.slice(1));
+          last.segments.push(...(r.segments || []));
+          continue;
+        }
+      }
+      mergedRuns4.push({
+        ...r,
+        stationIds: [...(r.stationIds || [])],
+        segments: [...(r.segments || [])]
+      });
+    }
+
+    // 5. 分岐駅通過特例（exemptedConvSegSet）および新幹線乗換駅省略
+    let activeRuns = mergedRuns4;
+    if (options.exemptedConvSegSet && options.exemptedConvSegSet.size > 0) {
+      const nonExemptRuns = mergedRuns4.filter(r => {
         if (r.isShinkansen || !r.segments || r.segments.length === 0) return true;
         return !r.segments.every(seg => options.exemptedConvSegSet.has(seg));
       });
@@ -2204,61 +2439,62 @@
       }
     }
 
-    // 隣接同一マルス名ランの事前マージ
-    const preMergedRuns = [];
-    for (let i = 0; i < activeRuns.length; i++) {
-      const r = activeRuns[i];
-      if (preMergedRuns.length > 0) {
-        const last = preMergedRuns[preMergedRuns.length - 1];
-        if (last.marsName === r.marsName && !last.isShinkansen && !r.isShinkansen) {
-          last.to = r.to;
-          last.stationIds.push(...r.stationIds.slice(1));
-          continue;
+    const omittedShinkansenTransferIds = new Set();
+    if (Array.isArray(options.branchExemptions)) {
+      for (const ex of options.branchExemptions) {
+        if (ex && ex.pattern === 'shinkansen-bypass' && ex.turnaroundStationId) {
+          omittedShinkansenTransferIds.add(ex.turnaroundStationId);
         }
       }
-      preMergedRuns.push({ ...r, stationIds: [...r.stationIds] });
     }
 
-    // 2. 旅規第70条太線区間（東京付近）通過時の印字省略ルール (Single Source of Truth)
-    let ruleDataFor70 = (typeof window !== 'undefined' && window.JR_FARE_RULES_DATA) ? window.JR_FARE_RULES_DATA : null;
-    if (!ruleDataFor70 && typeof require !== 'undefined') {
-      try { ruleDataFor70 = require('./data/fare-rules-data.js'); } catch (e) {}
-    }
-    const RULE_70_STATION_NAMES = (ruleDataFor70 && ruleDataFor70.RULE_70_STATION_NAMES)
-      ? ruleDataFor70.RULE_70_STATION_NAMES
-      : new Set([
-          '東京', '有楽町', '新橋', '浜松町', '田町', '高輪ゲートウェイ', '品川', '大崎', '五反田', '目黒', '恵比寿',
-          '渋谷', '原宿', '代々木', '新宿', '新大久保', '高田馬場', '目白', '池袋', '大塚', '巣鴨', '駒込', '田端',
-          '西日暮里', '日暮里', '鶯谷', '上野', '御徒町', '秋葉原', '神田',
-          '板橋', '十条', '赤羽', '尾久', '上中里', '王子', '東十条',
-          '御茶ノ水', '水道橋', '飯田橋', '市ケ谷', '市ヶ谷', '四ツ谷', '信濃町', '千駄ケ谷', '千駄ヶ谷',
-          '浅草橋', '両国', '錦糸町', '新日本橋', '馬喰町'
-        ]);
+    // 6. 第70条太線区間の3区分印字フィルタ
+    const isStIn70 = (id) => RULE_70_STATION_NAMES.has(getStName(id));
+    const isMutual70 =
+      RULE_70_STATION_NAMES.has(deptName) &&
+      RULE_70_STATION_NAMES.has(destName) &&
+      activeRuns.every(r => (r.stationIds || []).length > 0 && (r.stationIds || []).every(isStIn70));
+    const bothOutside70 = !RULE_70_STATION_NAMES.has(deptName) && !RULE_70_STATION_NAMES.has(destName);
+    const blockCount70 = sourceSegs.length > 0
+      ? collectBlocks70(sourceSegs).length
+      : collectBlocks70(activeRuns.flatMap(r => r.segments || [])).length;
 
-    let filteredRuns = [...preMergedRuns];
-    if (!RULE_70_STATION_NAMES.has(deptName) && !RULE_70_STATION_NAMES.has(destName)) {
-      const isRule70OmitCandidate = (r) => {
-        if (r.isShinkansen) return false;
-        const allIn70 = r.stationIds.every(id => {
-          const name = stations[id] ? stations[id].name : id;
-          return RULE_70_STATION_NAMES.has(name);
-        });
-        if (!allIn70) return false;
-        if (r.lineId === 'yamanote') return true;
-        if (r.lineId === 'akabane-line') return true;
-        if (r.lineId === 'sobu-main') return true;
-        if (r.lineId === 'tokaido') return true;
-        if (r.lineId === 'tohoku-main') return true;
-        return false;
-      };
+    let filteredRuns = activeRuns.map(r => ({
+      ...r,
+      stationIds: [...(r.stationIds || [])],
+      segments: [...(r.segments || [])]
+    }));
 
-      const remaining = filteredRuns.filter(r => !isRule70OmitCandidate(r));
+    if (isMutual70 || (bothOutside70 && blockCount70 >= 2)) {
+      const ART70_MUTUAL_KEEP_KEYS = new Set(['tokaido', 'tohoku-main', 'tohoku-oku', 'chuo-main', 'sobu-main']);
+      const remaining = filteredRuns.filter(r => {
+        if (r.isShinkansen) return true;
+        const allIn70 = (r.stationIds || []).length > 0 && (r.stationIds || []).every(isStIn70);
+        if (!allIn70) return true;
+        return ART70_MUTUAL_KEEP_KEYS.has(r.subLineKey);
+      });
+      if (remaining.length > 0) {
+        filteredRuns = remaining;
+      }
+    } else if (bothOutside70 && blockCount70 === 1) {
+      const ART70_PASS_OMIT_KEYS = new Set([
+        'yamanote', 'yamanote-2', 'akabane-line',
+        'sobu-main', 'sobu-2',
+        'tokaido',
+        'tohoku-main', 'tohoku-oku', 'tohoku-2'
+      ]);
+      const remaining = filteredRuns.filter(r => {
+        if (r.isShinkansen) return true;
+        const allIn70 = (r.stationIds || []).length > 0 && (r.stationIds || []).every(isStIn70);
+        if (!allIn70) return true;
+        return !ART70_PASS_OMIT_KEYS.has(r.subLineKey);
+      });
       if (remaining.length > 0) {
         filteredRuns = remaining;
       }
     }
 
-    // 3. 特定都区市内・東京山手線内（deptZoneApplied / destZoneApplied）完結区間の省略ルール
+    // 7. 特定都区市内・東京山手線内完結区間の省略（新幹線隣接制約の撤廃）
     let deptZone = null;
     let destZone = null;
     if (fareRules) {
@@ -2275,18 +2511,11 @@
       deptZone = getZoneObj(fareRules.deptZoneApplied, fareRules.displayDeptName);
       destZone = getZoneObj(fareRules.destZoneApplied, fareRules.displayDestName);
 
-      // 発側の先頭から連続するゾーン内完結在来線ランの省略 (直後が新幹線ランの場合)
       if (deptZone) {
         while (filteredRuns.length > 1) {
           const first = filteredRuns[0];
           if (first.isShinkansen) break;
-          const nextIsShinkansen = filteredRuns[1] && filteredRuns[1].isShinkansen;
-          if (!nextIsShinkansen) break;
-
-          const allInZone = first.stationIds.every(id => {
-            const name = stations[id] ? stations[id].name : id;
-            return isStationInZone(id, name, deptZone, stations);
-          });
+          const allInZone = (first.stationIds || []).length > 0 && first.stationIds.every(id => isStationInZone(id, getStName(id), deptZone, stations));
           if (allInZone) {
             filteredRuns.shift();
           } else {
@@ -2295,18 +2524,11 @@
         }
       }
 
-      // 着側の末尾から連続するゾーン内完結在来線ランの省略 (直前が新幹線ランの場合)
       if (destZone) {
         while (filteredRuns.length > 1) {
           const last = filteredRuns[filteredRuns.length - 1];
           if (last.isShinkansen) break;
-          const prevIsShinkansen = filteredRuns[filteredRuns.length - 2] && filteredRuns[filteredRuns.length - 2].isShinkansen;
-          if (!prevIsShinkansen) break;
-
-          const allInZone = last.stationIds.every(id => {
-            const name = stations[id] ? stations[id].name : id;
-            return isStationInZone(id, name, destZone, stations);
-          });
+          const allInZone = (last.stationIds || []).length > 0 && last.stationIds.every(id => isStationInZone(id, getStName(id), destZone, stations));
           if (allInZone) {
             filteredRuns.pop();
           } else {
@@ -2316,12 +2538,10 @@
       }
     }
 
-    // 4. 連続する新幹線ランの統合
-    // ※ 東海道新幹線 (shinkansen-tokaido) と東北系新幹線 (shinkansen-tohoku, shinkansen-joetsu, shinkansen-hokuriku 等) の
-    // 東京駅乗換は直通運転しないため統合せず、間に東京を挟んで「新幹線・東京・新幹線」と分離印字
+    // 8. 連続新幹線ランの統合・乗換駅印字・非印字支線の除去＆重複圧縮
     function isTokaidoTohokuTokyoTransfer(r1, r2) {
       if (!r1 || !r2 || !r1.isShinkansen || !r2.isShinkansen) return false;
-      const transSt = stations[r1.to] ? stations[r1.to].name : r1.to;
+      const transSt = getStName(r1.to);
       if (transSt !== '東京') return false;
       const isTokaido = (lid) => lid === 'shinkansen-tokaido';
       const isTohokuSystem = (lid) => lid && lid.startsWith('shinkansen-') && lid !== 'shinkansen-tokaido' && lid !== 'shinkansen-sanyo' && lid !== 'shinkansen-kyushu' && lid !== 'shinkansen-nishi-kyushu';
@@ -2339,12 +2559,16 @@
           !isTokaidoTohokuTokyoTransfer(finalMergedRuns[finalMergedRuns.length - 1], r)) {
         finalMergedRuns[finalMergedRuns.length - 1].to = r.to;
         finalMergedRuns[finalMergedRuns.length - 1].stationIds.push(...r.stationIds.slice(1));
+        finalMergedRuns[finalMergedRuns.length - 1].segments.push(...(r.segments || []));
       } else {
-        finalMergedRuns.push({ ...r, stationIds: [...r.stationIds] });
+        finalMergedRuns.push({
+          ...r,
+          stationIds: [...(r.stationIds || [])],
+          segments: [...(r.segments || [])]
+        });
       }
     }
 
-    // 5. マルス経由線リストの組み立て（発着駅・中心駅の新幹線駅名省略）
     const resolveZoneCenterName = (zoneObj, displayName) => {
       if (zoneObj && zoneObj.centerName) return zoneObj.centerName;
       if (!displayName) return null;
@@ -2358,13 +2582,13 @@
     const deptCenterName = resolveZoneCenterName(fareRules ? fareRules.deptZone : null, fareRules ? fareRules.displayDeptName : null);
     const destCenterName = resolveZoneCenterName(fareRules ? fareRules.destZone : null, fareRules ? fareRules.displayDestName : null);
 
-    const marsNamesList = [];
+    const marsTokens = [];
     for (let i = 0; i < finalMergedRuns.length; i++) {
       const r = finalMergedRuns[i];
       const deptSt = getMarsStationName(r.from, stations);
       const destSt = getMarsStationName(r.to, stations);
-      const rawDeptName = stations[r.from] ? stations[r.from].name : r.from;
-      const rawDestName = stations[r.to] ? stations[r.to].name : r.to;
+      const rawDeptName = getStName(r.from);
+      const rawDestName = getStName(r.to);
       const isDeptDup = !!(r.from && MARS_DUPLICATE_STATION_MAP[r.from]);
       const isDestDup = !!(r.to && MARS_DUPLICATE_STATION_MAP[r.to]);
 
@@ -2372,11 +2596,10 @@
         const isFirstRun = (i === 0);
         const isLastRun = (i === finalMergedRuns.length - 1);
 
-        // 乗車駅 (deptSt) の印字判定:
-        // 先頭新幹線であり、かつ実発駅または発側ゾーン中心駅または発側ゾーン内新幹線駅と一致する場合のみ省略
-        // 途中の在来線⇄新幹線乗換駅は対称に省略せず必ず印字
         let omitDeptStation = false;
-        if (isFirstRun) {
+        if (omittedShinkansenTransferIds.has(r.from)) {
+          omitDeptStation = true;
+        } else if (isFirstRun) {
           const isDeptInZone = deptZone && isStationInZone(r.from, deptSt, deptZone, stations);
           if (deptSt === deptName || (!isDeptDup && rawDeptName === deptName) || (deptCenterName && deptSt === deptCenterName) || isDeptInZone) {
             omitDeptStation = true;
@@ -2384,19 +2607,15 @@
         }
 
         if (!omitDeptStation) {
-          if (marsNamesList.length === 0 || marsNamesList[marsNamesList.length - 1] !== deptSt) {
-            marsNamesList.push(deptSt);
-          }
+          marsTokens.push({ name: deptSt, subLineKey: null, allowDuplicateAdjacentName: false });
         }
 
-        // 新幹線
-        marsNamesList.push('新幹線');
+        marsTokens.push({ name: '新幹線', subLineKey: r.lineId, allowDuplicateAdjacentName: false });
 
-        // 降車駅 (destSt) の印字判定:
-        // 末尾新幹線であり、かつ実着駅または着側ゾーン中心駅または着側ゾーン内新幹線駅と一致する場合のみ省略
-        // 途中の在来線⇄新幹線乗換駅は対称に省略せず必ず印字
         let omitDestStation = false;
-        if (isLastRun) {
+        if (omittedShinkansenTransferIds.has(r.to)) {
+          omitDestStation = true;
+        } else if (isLastRun) {
           const isDestInZone = destZone && isStationInZone(r.to, destSt, destZone, stations);
           if (destSt === destName || (!isDestDup && rawDestName === destName) || (destCenterName && destSt === destCenterName) || isDestInZone) {
             omitDestStation = true;
@@ -2404,26 +2623,39 @@
         }
 
         if (!omitDestStation) {
-          marsNamesList.push(destSt);
+          marsTokens.push({ name: destSt, subLineKey: null, allowDuplicateAdjacentName: false });
         }
       } else {
-        // 在来線区間
-        if (marsNamesList.length === 0 || marsNamesList[marsNamesList.length - 1] !== r.marsName) {
-          marsNamesList.push(r.marsName);
+        if (!r.omitPrint && r.marsName) {
+          marsTokens.push({
+            name: r.marsName,
+            subLineKey: r.subLineKey,
+            allowDuplicateAdjacentName: !!r.allowDuplicateAdjacentName
+          });
         }
       }
     }
 
-    // 6. 隣接同一マルス名の圧縮とフォールバック
-    const compressedList = [];
-    for (const name of marsNamesList) {
-      if (compressedList.length === 0 || compressedList[compressedList.length - 1] !== name) {
-        compressedList.push(name);
+    const compressedTokens = [];
+    for (const tok of marsTokens) {
+      if (!tok.name) continue;
+      if (compressedTokens.length === 0) {
+        compressedTokens.push(tok);
+        continue;
       }
+      const prev = compressedTokens[compressedTokens.length - 1];
+      if (prev.name === tok.name) {
+        const keepDuplicate =
+          (prev.allowDuplicateAdjacentName || tok.allowDuplicateAdjacentName) &&
+          prev.subLineKey !== tok.subLineKey;
+        if (!keepDuplicate) continue;
+      }
+      compressedTokens.push(tok);
     }
 
+    const compressedList = compressedTokens.map(t => t.name);
     if (compressedList.length === 0) {
-      if (lineRuns.length > 0) {
+      if (lineRuns.length > 0 && lineRuns[0].marsName) {
         compressedList.push(lineRuns[0].marsName);
       } else {
         compressedList.push('(直通)');
@@ -3677,7 +3909,11 @@
     try {
       const ticketVia = buildMarsTicketViaString(lineRuns, fareRules, deptName, destName, stations, fullSegments, {
         ...options,
-        exemptedConvSegSet
+        exemptedConvSegSet,
+        branchExemptions,
+        deptId,
+        destId,
+        graph
       });
       if (ticketVia && ticketVia.marsFormatString) {
         finalMarsString = ticketVia.marsFormatString;

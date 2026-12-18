@@ -176,7 +176,7 @@
     'kyushu-nichinan': '日南',
     'kyushu-miyazaki-airport': '宮崎空港線',
     'kyushu-ibusuki': '指宿枕崎',
-    'kyushu-chikuhi': '筑肥',
+    'kyushu-chikuhi': '筑肥線',
     'kyushu-karatsu': '唐津線',
     'kyushu-chikuho': '筑豊',
     'kyushu-sasaguri': '篠栗線',
@@ -297,12 +297,317 @@
     'niigata::st-h22od'
   ]);
 
+  // 4. マルス経由印字 短縮略称・省略対象・経由線分類・特殊経由線・新幹線接続境界マスタ
+  const MARS_LINE_SHORT_NAMES = {
+    '東海道': '東海',
+    '大阪環状': '大阪環',
+    '鹿児島線': '鹿児島',
+    '関西空港線': '関空',
+    'おおさか東': 'おおさか',
+    '福知山線': '福知山',
+    '横須賀線': '横須賀',
+    '横浜線': '横浜',
+    '根岸線': '根岸',
+    '高崎線': '高崎',
+    '篠ノ井線': '篠ノ井',
+    '御殿場線': '御殿場',
+    '本四備讃': '本四'
+  };
+
+  const MARS_OMIT_PRINT_LINE_IDS = new Set([
+    'sakurajima-line',
+    'tokai-minoakasaka',
+    'sanyo-wadamisaki',
+    'sanin-senzaki',
+    'hokkaido-chitose-airport',
+    'hokkaido-muroran-branch',
+    'kyushu-nagasaki-nagayo'
+  ]);
+
+  const MARS_SEG_SETS = {
+    nambu2: new Set(['八丁畷', '川崎新町', '小田栄', '浜川崎']),
+    tsurumiBranch: new Set(['新芝浦', '海芝浦', '大川']),
+    keiyoBranch: new Set(['西船橋']),
+    suigunOta: new Set(['南酒出', '額田', '河合', '谷河原', '常陸太田']),
+    hanwaHagoromo: new Set(['東羽衣']),
+    onodaMotoyama: new Set(['浜河内', '長門本山']),
+    naritaAirport: new Set(['空港第2ビル', '成田空港']),
+    narita2: new Set(['我孫子', '東我孫子', '湖北', '新木', '布佐', '木下', '小林', '安食', '下総松崎']),
+    kashii2: new Set(['西戸崎', '海ノ中道', '雁ノ巣', '奈多', '和白']),
+    osakaLoop2: new Set(['福島', '野田', '西九条', '弁天町', '大正', '芦原橋', '今宮', '新今宮']),
+    hinkaku: new Set(['西大井', '武蔵小杉', '新川崎', '羽沢横浜国大']),
+    saikyo: new Set(['北赤羽', '浮間舟渡', '戸田公園', '戸田', '北戸田', '武蔵浦和', '中浦和', '南与野', '与野本町', '北与野']),
+    tohokuOku: new Set(['尾久']),
+    tohoku2: new Set(['上中里', '王子', '東十条']),
+    tohokuNishiNippori: new Set(['西日暮里']),
+    tohokuRifu: new Set(['新利府', '利府']),
+    yoyogi: new Set(['代々木']),
+    yamanote2: new Set(['新大久保', '高田馬場', '目白', '池袋', '大塚', '巣鴨', '駒込', '田端']),
+    sobu2: new Set(['御茶ノ水', '秋葉原', '浅草橋', '両国'])
+  };
+
+  function classifyMarsSegment(seg, stations) {
+    const fn = stations?.[seg.from]?.name || seg.from;
+    const tn = stations?.[seg.to]?.name || seg.to;
+    const hasAny = (set) => set.has(fn) || set.has(tn);
+
+    let subLineKey = seg.lineId;
+    let marsName = seg.marsName || MARS_LINE_NAMES[seg.lineId] || seg.lineName || '';
+    let omitPrint = MARS_OMIT_PRINT_LINE_IDS.has(seg.lineId);
+    let allowDuplicateAdjacentName = false;
+    let isYamanote2 = false;
+    let isTohoku2 = false;
+    let isSobu2 = false;
+
+    if (seg.lineId === 'nambu' && hasAny(MARS_SEG_SETS.nambu2)) {
+      subLineKey = 'nambu-2';
+      omitPrint = true;
+    } else if (seg.lineId === 'tsurumi-line' && hasAny(MARS_SEG_SETS.tsurumiBranch)) {
+      subLineKey = 'tsurumi-branch';
+      omitPrint = true;
+    } else if (seg.lineId === 'keiyo' && hasAny(MARS_SEG_SETS.keiyoBranch)) {
+      subLineKey = 'keiyo-branch';
+      omitPrint = true;
+    } else if (seg.lineId === 'suigun-line' && hasAny(MARS_SEG_SETS.suigunOta)) {
+      subLineKey = 'suigun-ota';
+      omitPrint = true;
+    } else if (seg.lineId === 'hanwa-line' && hasAny(MARS_SEG_SETS.hanwaHagoromo)) {
+      subLineKey = 'hanwa-hagoromo';
+      omitPrint = true;
+    } else if (seg.lineId === 'onoda-line' && hasAny(MARS_SEG_SETS.onodaMotoyama)) {
+      subLineKey = 'onoda-motoyama';
+      omitPrint = true;
+    } else if (seg.lineId === 'narita-line' && hasAny(MARS_SEG_SETS.naritaAirport)) {
+      subLineKey = 'narita-airport';
+      omitPrint = true;
+    } else if (seg.lineId === 'narita-line' && hasAny(MARS_SEG_SETS.narita2)) {
+      subLineKey = 'narita-2';
+      marsName = '成田線';
+      omitPrint = false;
+      allowDuplicateAdjacentName = true;
+    } else if (seg.lineId === 'hokkaido-hakodate-sawara') {
+      subLineKey = 'hakodate-2';
+      marsName = '函館線';
+      omitPrint = false;
+      allowDuplicateAdjacentName = true;
+    } else if (seg.lineId === 'kyushu-kashii' && hasAny(MARS_SEG_SETS.kashii2)) {
+      subLineKey = 'kashii-2';
+      marsName = '香椎線';
+      omitPrint = false;
+      allowDuplicateAdjacentName = true;
+    } else if (seg.lineId === 'osaka-loop' && hasAny(MARS_SEG_SETS.osakaLoop2)) {
+      subLineKey = 'osaka-loop-2';
+      marsName = '大阪環状';
+      omitPrint = false;
+    } else if (seg.lineId === 'tokaido' && hasAny(MARS_SEG_SETS.hinkaku)) {
+      subLineKey = 'hinkaku';
+      marsName = '横須賀線';
+      omitPrint = false;
+    } else if (seg.lineId === 'tohoku-main' && hasAny(MARS_SEG_SETS.saikyo)) {
+      subLineKey = 'saikyo';
+      marsName = '埼京';
+      omitPrint = false;
+    } else if (seg.lineId === 'tohoku-main' && hasAny(MARS_SEG_SETS.tohokuOku)) {
+      subLineKey = 'tohoku-oku';
+      marsName = '東北';
+      omitPrint = false;
+    } else if (seg.lineId === 'tohoku-main' && hasAny(MARS_SEG_SETS.tohoku2)) {
+      subLineKey = 'tohoku-2';
+      marsName = '東北';
+      omitPrint = false;
+      isTohoku2 = true;
+    } else if (
+      seg.lineId === 'tohoku-main' &&
+      (hasAny(MARS_SEG_SETS.tohokuNishiNippori) || ((fn === '田端' && tn === '日暮里') || (fn === '日暮里' && tn === '田端')))
+    ) {
+      subLineKey = 'yamanote-2';
+      marsName = '山手';
+      omitPrint = false;
+      isYamanote2 = true;
+    } else if (seg.lineId === 'tohoku-main' && hasAny(MARS_SEG_SETS.tohokuRifu)) {
+      subLineKey = 'tohoku-rifu';
+      omitPrint = true;
+    } else if (
+      seg.lineId === 'yamanote' &&
+      (((fn === '新宿' || tn === '新宿') && !hasAny(MARS_SEG_SETS.yoyogi)) || hasAny(MARS_SEG_SETS.yamanote2))
+    ) {
+      subLineKey = 'yamanote-2';
+      marsName = '山手';
+      omitPrint = false;
+      isYamanote2 = true;
+    } else if (seg.lineId === 'sobu-main' && hasAny(MARS_SEG_SETS.sobu2)) {
+      subLineKey = 'sobu-2';
+      marsName = '総武';
+      omitPrint = false;
+      isSobu2 = true;
+    }
+
+    return {
+      subLineKey,
+      marsName,
+      omitPrint,
+      allowDuplicateAdjacentName,
+      isYamanote2,
+      isTohoku2,
+      isSobu2
+    };
+  }
+
+  const MARS_SPECIAL_VIA_LINES = [
+    {
+      id: 'tokai-gotemba',
+      lineId: 'tokai-gotemba',
+      parentLineIds: ['tokaido', 'tokai-tokaido'],
+      endA: { name: '国府津', printName: '下曽我' },
+      endB: { name: '沼津', printName: '大岡' },
+      omitPrintOnNormalPass: false
+    },
+    {
+      id: 'ako-line',
+      lineId: 'ako-line',
+      parentLineIds: ['sanyo-main'],
+      endA: { name: '相生', printName: '西相生' },
+      endB: { name: '東岡山', printName: '大多羅' },
+      omitPrintOnNormalPass: false
+    },
+    {
+      id: 'echigo-line',
+      lineId: 'echigo-line',
+      parentLineIds: ['shinetsu-line'],
+      endA: { name: '柏崎', printName: '柏崎' },
+      endB: { name: '新潟', printName: '上所' },
+      omitPrintOnNormalPass: false
+    },
+    {
+      id: 'kure-line',
+      lineId: 'kure-line',
+      parentLineIds: ['sanyo-main'],
+      endA: { name: '三原', printName: '須波' },
+      endB: { name: '海田市', printName: '矢野' },
+      omitPrintOnNormalPass: false
+    },
+    {
+      id: 'gantoku-line',
+      lineId: 'gantoku-line',
+      parentLineIds: ['sanyo-main'],
+      endA: { name: '岩国', printName: '西岩国' },
+      endB: { name: '櫛ヶ浜', printName: '周防花岡' },
+      omitPrintOnNormalPass: false
+    },
+    {
+      id: 'ube-line',
+      lineId: 'ube-line',
+      parentLineIds: ['sanyo-main'],
+      endA: { name: '新山口', printName: '上嘉川' },
+      endB: { name: '宇部', printName: '岩鼻' },
+      omitPrintOnNormalPass: false
+    },
+    {
+      id: 'kyushu-nagasaki-nagayo',
+      lineId: 'kyushu-nagasaki-nagayo',
+      parentLineIds: ['kyushu-nagasaki'],
+      endA: { name: '喜々津', printName: '東園' },
+      endB: { name: '浦上', printName: '西浦上' },
+      omitPrintOnNormalPass: true
+    },
+    {
+      id: 'hokkaido-hakodate-sawara',
+      lineId: 'hokkaido-hakodate-sawara',
+      parentLineIds: ['hokkaido-hakodate'],
+      endA: { name: '大沼', printName: '鹿部' },
+      endB: { name: '森', printName: '東森' },
+      omitPrintOnNormalPass: false
+    },
+    {
+      id: 'narita-line',
+      lineId: 'narita-line',
+      subLineKey: 'narita-line',
+      parentLineIds: ['sobu-main'],
+      endA: { name: '佐倉', printName: '酒々井' },
+      endB: { name: '松岸', printName: '椎柴' },
+      omitPrintOnNormalPass: false
+    },
+    {
+      id: 'joban',
+      lineId: 'joban',
+      parentLineIds: ['tohoku-main'],
+      endA: { name: '日暮里', printName: '三河島' },
+      endB: { name: '岩沼', printName: '逢隈' },
+      omitPrintOnNormalPass: false
+    },
+    {
+      id: 'negishi-line',
+      lineId: 'negishi-line',
+      parentLineIds: ['tokaido'],
+      endA: { name: '横浜', printName: '桜木町' },
+      endB: { name: '大船', printName: '本郷台' },
+      omitPrintOnNormalPass: false
+    },
+    {
+      id: 'shikoku-yosan',
+      lineId: 'shikoku-yosan',
+      subLineKey: 'yosan-sea',
+      parentLineIds: ['shikoku-yosan'],
+      endA: { name: '向井原', printName: '高野川' },
+      endB: { name: '伊予大洲', printName: '五郎' },
+      omitPrintOnNormalPass: false
+    }
+  ];
+
+  const MARS_SHINKANSEN_CONV_JUNCTIONS = {
+    'shinkansen-tokaido': [],
+    'shinkansen-sanyo': [
+      { name: '神戸', after: '新神戸', before: '西明石' },
+      { name: '門司', after: '新下関', before: '小倉' }
+    ],
+    'shinkansen-tohoku': [],
+    'shinkansen-joetsu': [
+      { name: '大宮' },
+      { name: '高崎' },
+      { name: '越後川口' },
+      { name: '宮内' }
+    ],
+    'shinkansen-hokuriku': [
+      { name: '大宮' },
+      { name: '高崎' }
+    ],
+    'shinkansen-kyushu': []
+  };
+
+  function calcMarsViaBytes(namesList) {
+    if (!Array.isArray(namesList) || namesList.length === 0) return 0;
+    let bytes = namesList.length - 1;
+    for (let i = 0; i < namesList.length; i++) {
+      bytes += String(namesList[i]).length * 2;
+    }
+    return bytes;
+  }
+
+  function applyMarsShortNames(namesList, byteLimit) {
+    const result = Array.isArray(namesList) ? namesList.slice() : [];
+    if (calcMarsViaBytes(result) <= byteLimit) return result;
+    for (let i = 0; i < result.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(MARS_LINE_SHORT_NAMES, result[i])) {
+        result[i] = MARS_LINE_SHORT_NAMES[result[i]];
+        if (calcMarsViaBytes(result) <= byteLimit) return result;
+      }
+    }
+    return result;
+  }
+
   const RulesMarsUi = {
     MARS_LINE_NAMES,
     MARS_DUPLICATE_STATION_MAP,
     MARS_STATION_DISPLAY_MAP,
     SUBURBAN_BYPASS_SHINKANSEN_PAIRS,
-    SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS
+    SEPARATE_SHINKANSEN_BYPASS_PAIR_KEYS,
+    MARS_LINE_SHORT_NAMES,
+    MARS_OMIT_PRINT_LINE_IDS,
+    classifyMarsSegment,
+    MARS_SPECIAL_VIA_LINES,
+    MARS_SHINKANSEN_CONV_JUNCTIONS,
+    calcMarsViaBytes,
+    applyMarsShortNames
   };
 
   if (typeof window !== 'undefined') window.JR_RULES_MARS_UI = RulesMarsUi;

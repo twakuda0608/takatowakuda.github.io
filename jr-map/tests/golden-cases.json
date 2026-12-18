@@ -299,7 +299,7 @@
         "actualKm": 97.8,
         "fareKm": 85,
         "adultFare": 1520,
-        "marsString": "新幹線・広島・呉線"
+        "marsString": "新幹線・呉線"
       },
       "note": "旅規第16条の2第2項 条件付別線（三原〜広島間・途中駅海田市で呉線接続により成立・別表第1号準拠で呉線は幹線）"
     },
@@ -371,7 +371,7 @@
         "fareKm": 395.6,
         "adultFare": 6600,
         "displayDeptName": "東京都区内",
-        "marsString": "新幹線・名古屋・中央西"
+        "marsString": "新幹線・中央西"
       },
       "note": "旅規第160条の4 分岐駅通過列車特例（金山通過・名古屋乗換で金山〜名古屋往復分6.6km除外）"
     },
@@ -639,10 +639,10 @@
         "useShinkansen": false
       },
       "expected": {
-        "marsRouteCount": 19,
+        "marsRouteCount": 20,
         "isMarsIssuable": false
       },
-      "note": "マルス16経路制限超過（第70条省略後19経路 -> 出札補充券扱い）"
+      "note": "マルス16経路制限超過（第70条省略後20経路 -> 出札補充券扱い）"
     },
     {
       "id": "active-official-kilos-no-estimated",
@@ -1353,7 +1353,7 @@
         "actualKm": 114.6,
         "totalKm": 112.8,
         "fareKm": 115,
-        "marsString": "新幹線・博多・篠栗線・筑豊",
+        "marsString": "新幹線・篠栗線・筑豊",
         "appliedRuleIds": ["A-05"]
       },
       "note": "P1-B：基準規程第43条の2準拠、山陽新幹線小倉〜博多通過乗継で在来線吉塚〜博多1.8km除外＆マルス経由から鹿児島線省略（別表第1号準拠で筑豊線全線地方交通線のため換算86km）"
@@ -1666,7 +1666,7 @@
         "actualKm": 31,
         "totalKm": 27.8,
         "fareKm": 27.8,
-        "marsString": "新幹線・長崎・長崎線"
+        "marsString": "新幹線"
       },
       "note": "P1-B：西九州新幹線(諫早〜長崎)と長崎本線長与支線は公式第16条の2上別線扱いであり、浦上〜長崎分岐特例と併用成立"
     },
@@ -4596,6 +4596,165 @@
       "input": { "dept": "近江塩津", "via": ["八丁堀"], "dest": "新大阪" },
       "expected": { "article69Applied": false, "totalKm": 1023.5, "fareKm": 1027.3, "adultFare": 12980, "eastKm": 211.6, "centralKm": 662.6, "westKm": 153.1 },
       "note": "Phase P11(Fuzz #1909回帰): 第69条第1項第6号 迂回線外の大回り経路(東京往復経由)での第69条誤適用・会社別キロ不整合防止"
+    },
+    {
+      "id": "mars-city-zone-conv-omit-kyoto-kosei",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "京都", "via": ["近江今津", "敦賀", "東舞鶴"], "dest": "福知山", "searchMode": "oneway" },
+      "expected": {
+        "deptZoneApplied": true,
+        "displayDeptName": "京都市内",
+        "marsString": "湖西・北陸・小浜線・舞鶴・山陰",
+        "marsNotContains": ["東海道"]
+      },
+      "note": "マルス経由印字：京都市内適用時に在来線直通でも発側ゾーン内完結ラン(東海道：京都〜山科)を省略"
+    },
+    {
+      "id": "mars-yamanote-zone-shink-shinagawa",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "新宿", "dest": "静岡", "shinkansenSegments": [{ "from": "東京", "to": "品川" }] },
+      "expected": {
+        "marsString": "新幹線・品川・東海道"
+      },
+      "note": "マルス経由印字：東京山手線内発＋東京〜品川新幹線＋在来線乗換で降車駅「品川」を省略せず印字"
+    },
+    {
+      "id": "mars-art70-pass-omit-hirai-mikawashima",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "平井", "dest": "三河島" },
+      "expected": {
+        "marsString": "総武・常磐"
+      },
+      "note": "マルス経由印字：第70条通過（平井→三河島）で70条内太線区間を省略"
+    },
+    {
+      "id": "mars-art70-pass-omit-hirai-musashikosugi",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "平井", "dest": "武蔵小杉" },
+      "expected": {
+        "marsString": "総武・横須賀線"
+      },
+      "note": "マルス経由印字：第70条通過（平井→武蔵小杉）で品鶴線(横須賀線)は省略せず維持"
+    },
+    {
+      "id": "mars-art70-endpoint-yamanote-chuo-omit",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "大井町", "dest": "新大久保" },
+      "expected": {
+        "marsString": "東海道・山手"
+      },
+      "note": "マルス経由印字：第70条片側発着（大井町→新大久保）で代々木〜新宿間を山手に統合"
+    },
+    {
+      "id": "mars-art70-endpoint-kawaguchi-asakusabashi",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "川口", "dest": "浅草橋" },
+      "expected": {
+        "marsString": "東北・山手・東北・総武"
+      },
+      "note": "マルス経由印字：第70条片側発着（川口→浅草橋）では70条区間を省略しない"
+    },
+    {
+      "id": "mars-art70-mutual-osaki-tokyo",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "大崎", "via": ["品川"], "dest": "東京" },
+      "expected": {
+        "marsString": "東海道"
+      },
+      "note": "マルス経由印字：第70条相互発着（大崎→品川→東京）で山手線完結ランを省略し東海道のみ印字"
+    },
+    {
+      "id": "mars-art69-kure-corrected-to-sanyo",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "福山", "via": ["呉"], "dest": "広島" },
+      "expected": {
+        "marsString": "山陽"
+      },
+      "note": "マルス経由印字：第69条適用（福山〜呉〜広島）で運賃計算経路の山陽本線へ差し替えて印字"
+    },
+    {
+      "id": "mars-branch-omit-sakurajima",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "大阪", "dest": "桜島" },
+      "expected": {
+        "marsString": "大阪環状",
+        "marsNotContains": ["桜島線"]
+      },
+      "note": "マルス経由印字：桜島線は印字省略対象"
+    },
+    {
+      "id": "mars-branch-omit-tsurumi-nambu2",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "鶴見", "via": ["浜川崎"], "dest": "尻手" },
+      "expected": {
+        "marsString": "鶴見線"
+      },
+      "note": "マルス経由印字：南武支線（八丁畷〜浜川崎）は印字省略対象"
+    },
+    {
+      "id": "mars-branch-omit-keiyo-nishifunabashi",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "新浦安", "via": ["西船橋"], "dest": "新習志野" },
+      "expected": {
+        "marsString": "京葉"
+      },
+      "note": "マルス経由印字：京葉線西船橋支線は印字省略対象"
+    },
+    {
+      "id": "mars-branch-keep-dup-narita",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "酒々井", "dest": "下総松崎" },
+      "expected": {
+        "marsString": "成田線・成田線"
+      },
+      "note": "マルス経由印字：成田線本線と我孫子支線は別線扱いで「成田線・成田線」と重複維持"
+    },
+    {
+      "id": "mars-branch-keep-dup-kashii",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "香椎神宮", "dest": "和白" },
+      "expected": {
+        "marsString": "香椎線・香椎線"
+      },
+      "note": "マルス経由印字：香椎線宇美方面と西戸崎方面は別線扱いで「香椎線・香椎線」と重複維持"
+    },
+    {
+      "id": "mars-branch-pass-shinkansen-omit-nagoya",
+      "ruleId": "E-04",
+      "status": "active",
+      "command": "route",
+      "input": { "dept": "美濃太田", "via": ["多治見", "名古屋"], "dest": "東京", "shinkansenSegments": [{ "from": "名古屋", "to": "東京" }] },
+      "expected": {
+        "marsString": "太多・中央西・新幹線",
+        "marsNotContains": ["名古屋"]
+      },
+      "note": "マルス経由印字：分岐駅通過特例（名古屋〜金山）適用時に新幹線乗換駅「名古屋」を省略"
     }
   ]
 }
