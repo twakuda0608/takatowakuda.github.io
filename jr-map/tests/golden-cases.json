@@ -5064,6 +5064,137 @@
         "marsString": "室蘭線・千歳線・函館線"
       },
       "note": "E-04：内浦湾線経由で白石以北（岩見沢方面）へ進む場合、南側のみ省略し北側の函館線は残す"
+    },
+    {
+      "id": "split-manual-zone-snap-dest-tokyo-ward",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "大阪", "via": ["新宿"], "dest": "三鷹", "useShinkansen": true, "splitStation": "新宿", "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "hasZoneAdjustment": true,
+        "requestedSplitStationNames": ["新宿"],
+        "splitStationNames": ["西荻窪"],
+        "splitStationName": "西荻窪",
+        "firstDisplayDeptName": "大阪市内",
+        "firstDisplayDestName": "東京都区内",
+        "secondDisplayDeptName": "西荻窪",
+        "secondDisplayDestName": "三鷹",
+        "firstFare": 8910,
+        "secondFare": 200,
+        "throughFare": 9150,
+        "totalFare": 9110,
+        "diffFromThrough": -40,
+        "savings": 40
+      },
+      "note": "F-01：大阪→三鷹（新宿分割）で着側・東京都区内適用により分割駅が西荻窪へ自動調整され9170円→9110円"
+    },
+    {
+      "id": "split-manual-zone-snap-dept-tokyo-ward",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "三鷹", "via": ["新宿"], "dest": "大阪", "useShinkansen": true, "splitStation": "新宿", "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "hasZoneAdjustment": true,
+        "requestedSplitStationNames": ["新宿"],
+        "splitStationNames": ["西荻窪"],
+        "splitStationName": "西荻窪",
+        "firstDisplayDeptName": "三鷹",
+        "firstDisplayDestName": "西荻窪",
+        "secondDisplayDeptName": "東京都区内",
+        "secondDisplayDestName": "大阪市内",
+        "firstFare": 200,
+        "secondFare": 8910,
+        "throughFare": 9150,
+        "totalFare": 9110,
+        "diffFromThrough": -40,
+        "savings": 40
+      },
+      "note": "F-01：三鷹→大阪（新宿分割）で発側・東京都区内適用により分割駅が西荻窪へ自動調整され9170円→9110円"
+    },
+    {
+      "id": "split-manual-zone-snap-dest-yamanote",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "静岡", "via": ["品川", "新宿"], "dest": "三鷹", "useShinkansen": false, "splitStation": "品川", "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "hasZoneAdjustment": true,
+        "requestedSplitStationNames": ["品川"],
+        "splitStationNames": ["新宿"],
+        "splitStationName": "新宿",
+        "firstDisplayDeptName": "静岡",
+        "firstDisplayDestName": "東京山手線内",
+        "secondDisplayDeptName": "新宿",
+        "secondDisplayDestName": "三鷹",
+        "firstFare": 3520,
+        "secondFare": 260,
+        "throughFare": 3520,
+        "totalFare": 3780,
+        "diffFromThrough": 260,
+        "savings": -260
+      },
+      "note": "F-01：静岡→三鷹（品川分割）で101〜200km東京山手線内適用により境界駅の新宿へ自動調整され3960円→3780円"
+    },
+    {
+      "id": "split-manual-zone-snap-none-no-zone-yugawara",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "湯河原", "via": ["新宿"], "dest": "三鷹", "useShinkansen": false, "splitStation": "新宿", "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "hasZoneAdjustment": false,
+        "requestedSplitStationNames": ["新宿"],
+        "splitStationNames": ["新宿"],
+        "splitStationName": "新宿",
+        "firstDisplayDestName": "新宿",
+        "firstFare": 2090,
+        "secondFare": 260,
+        "totalFare": 2350
+      },
+      "note": "F-01：湯河原→三鷹（新宿分割）は200km以下・都区市内/山手線内非適用のため新宿のまま調整なし"
+    },
+    {
+      "id": "split-manual-zone-snap-disabled-option",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "大阪", "via": ["新宿"], "dest": "三鷹", "useShinkansen": true, "splitStation": "新宿", "adjustForCityZones": false, "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "hasZoneAdjustment": false,
+        "requestedSplitStationNames": ["新宿"],
+        "splitStationNames": ["新宿"],
+        "splitStationName": "新宿",
+        "firstFare": 8910,
+        "secondFare": 260,
+        "totalFare": 9170
+      },
+      "note": "F-01：adjustForCityZones: false 指定時は東京都区内適用でも新宿のまま調整しない"
+    },
+    {
+      "id": "split-manual-zone-snap-none-reentry",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "split-manual",
+      "input": { "dept": "大阪", "via": ["東京", "新木場", "舞浜", "西船橋", "市川", "錦糸町", "新宿"], "dest": "三鷹", "useShinkansen": true, "splitStation": "新宿", "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "hasZoneAdjustment": false,
+        "requestedSplitStationNames": ["新宿"],
+        "splitStationNames": ["新宿"],
+        "splitStationName": "新宿",
+        "firstDisplayDestName": "新宿",
+        "firstFare": 9840,
+        "secondFare": 260,
+        "totalFare": 10100
+      },
+      "note": "F-01：東京都区内再進入（東京→新木場→舞浜→西船橋→市川→錦糸町→新宿）で特例除外時は新宿からシフトしない"
     }
   ]
 }

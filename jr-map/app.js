@@ -14869,6 +14869,15 @@
     }).join('');
 
     const ticketCount = mRes.tickets.length;
+    const zoneNoteHtml = (mRes.hasZoneAdjustment && Array.isArray(mRes.zoneAdjustments) && mRes.zoneAdjustments.length > 0)
+      ? `<div class="split-manual-zone-note">${mRes.zoneAdjustments.map(adj => {
+          const zoneLabel = escapeHtml(adj.zoneDisplayName || adj.zoneId || '特定都区市内');
+          const fromLabel = escapeHtml(adj.fromStationName || '');
+          const toLabel = escapeHtml(adj.toStationName || '');
+          const savedText = adj.savedFare > 0 ? `-${adj.savedFare.toLocaleString()}円 / ` : '';
+          return `<div>${zoneLabel}適用により分割駅を自動調整：${fromLabel} → ${toLabel}（${savedText}分割駅で改札を出ない場合）</div>`;
+        }).join('')}</div>`
+      : '';
     resultEl.innerHTML = `
       <div class="split-manual-compare-banner">
         <div class="split-manual-compare-fares">
@@ -14878,6 +14887,7 @@
         </div>
         <span class="split-manual-diff-pill ${diffClass}">${diffLabel}</span>
       </div>
+      ${zoneNoteHtml}
       <div class="split-manual-tickets-grid">
         ${cardsHtml}
       </div>

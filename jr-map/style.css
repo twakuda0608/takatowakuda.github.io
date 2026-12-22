@@ -5195,6 +5195,17 @@ label {
   color: #b45309;
 }
 
+.split-manual-zone-note {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  color: #1e40af;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+}
+
 .split-manual-tickets-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

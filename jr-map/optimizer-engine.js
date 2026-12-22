@@ -1892,14 +1892,167 @@
       directShortestCache,
       getExactSubFare,
       constraintState,
+      maxValidEnd,
       throughSatisfiesStopover
     };
   }
 
   /**
+   * 特定都区市内（旅規第86条）および東京山手線内（旅規第87条）の適用範囲を加味し、
+   * 分割境界駅をゾーンの最も外側の連続境界駅へ自動調整する共通ヘルパー
+   */
+  function snapSplitBoundariesToZones(routeResult, boundaries, options = {}) {
+    if (!routeResult || !Array.isArray(routeResult.fullSegments) || !Array.isArray(boundaries) || boundaries.length < 3) {
+      return { boundaries: Array.isArray(boundaries) ? boundaries.slice() : [], adjustments: [] };
+    }
+    if (!FareEngine || !FareEngine.isStationInZone) {
+      initDependencies();
+    }
+    if (!FareEngine || !FareEngine.isStationInZone) {
+      return { boundaries: boundaries.slice(), adjustments: [] };
+    }
+
+    const segs = routeResult.fullSegments;
+    const N = segs.length;
+    if (N < 2) {
+      return { boundaries: boundaries.slice(), adjustments: [] };
+    }
+
+    const md = options._masterData || resolveMasterData(options);
+    const { stations } = md;
+    const nodeIds = [segs[0].from, ...segs.map(s => s.to)];
+    const out = boundaries.slice();
+    const k = out.length - 1;
+    const fareType = options.fareType || 'adult';
+    const constraintState = options.constraintState || null;
+    const maxValidEnd = options.maxValidEnd || null;
+    const evalOpts = {
+      fareType,
+      buildGeometry: false,
+      skipMarsString: options.skipMarsString !== false,
+      cache: options.cache || null,
+      directShortestCache: options.directShortestCache || null,
+      _masterData: md
+    };
+
+    const adjustments = [];
+
+    for (let pass = 0; pass < 2; pass++) {
+      let changed = false;
+      for (let m = 1; m < k; m++) {
+        const left = out[m - 1];
+        const curP = out[m];
+        const right = out[m + 1];
+        if (curP <= left || curP >= right) continue;
+
+        const tLeft = buildExactSubTicket(routeResult, left, curP, evalOpts);
+        const tRight = buildExactSubTicket(routeResult, curP, right, evalOpts);
+        if (!tLeft || !tRight || !tLeft.routeResult || !tRight.routeResult) continue;
+
+        const leftFr = tLeft.routeResult.fareRules;
+        const rightFr = tRight.routeResult.fareRules;
+        if (!leftFr || !rightFr || leftFr.isAvailable === false || rightFr.isAvailable === false) continue;
+        if (!Number.isFinite(tLeft.fare) || !Number.isFinite(tRight.fare)) continue;
+
+        const curPairFare = tLeft.fare + tRight.fare;
+        const candidates = [];
+
+        // 1. 前切符の着側ゾーン適用: curP から前方へゾーン内連続区間の最遠駅へ進める
+        if (leftFr.destZoneApplied && leftFr.destZone) {
+          const destZone = leftFr.destZone;
+          let farthestInZone = curP;
+          for (let idx = curP + 1; idx < right; idx++) {
+            const stId = nodeIds[idx];
+            const stName = (stations[stId] && stations[stId].name) || stId;
+            if (FareEngine.isStationInZone(stId, stName, destZone, stations)) {
+              farthestInZone = idx;
+            } else {
+              break;
+            }
+          }
+          if (farthestInZone > curP) {
+            candidates.push({ candP: farthestInZone, side: 'dest', zone: destZone });
+          }
+        }
+
+        // 2. 後切符の発側ゾーン適用: curP から後方へゾーン内連続区間の最遠（最初）駅へ戻す
+        if (rightFr.deptZoneApplied && rightFr.deptZone) {
+          const deptZone = rightFr.deptZone;
+          let earliestInZone = curP;
+          for (let idx = curP - 1; idx > left; idx--) {
+            const stId = nodeIds[idx];
+            const stName = (stations[stId] && stations[stId].name) || stId;
+            if (FareEngine.isStationInZone(stId, stName, deptZone, stations)) {
+              earliestInZone = idx;
+            } else {
+              break;
+            }
+          }
+          if (earliestInZone < curP) {
+            candidates.push({ candP: earliestInZone, side: 'dept', zone: deptZone });
+          }
+        }
+
+        if (candidates.length === 0) continue;
+
+        let bestCand = null;
+        let bestPairFare = curPairFare;
+
+        for (const cand of candidates) {
+          const candP = cand.candP;
+          if (maxValidEnd && (candP > maxValidEnd[left] || right > maxValidEnd[candP])) continue;
+          if (constraintState && constraintState.active && constraintState.forbiddenSplitNode[candP]) continue;
+
+          const newLeft = buildExactSubTicket(routeResult, left, candP, evalOpts);
+          const newRight = buildExactSubTicket(routeResult, candP, right, evalOpts);
+          if (!newLeft || !newRight || !Number.isFinite(newLeft.fare) || !Number.isFinite(newRight.fare)) continue;
+          if (newLeft.routeResult && newLeft.routeResult.fareRules && newLeft.routeResult.fareRules.isAvailable === false) continue;
+          if (newRight.routeResult && newRight.routeResult.fareRules && newRight.routeResult.fareRules.isAvailable === false) continue;
+
+          if (constraintState && constraintState.active) {
+            if (!isTicketValidForStopover(newLeft, left, candP, constraintState, nodeIds, stations)) continue;
+            if (!isTicketValidForStopover(newRight, candP, right, constraintState, nodeIds, stations)) continue;
+          }
+
+          const newPairFare = newLeft.fare + newRight.fare;
+          if (newPairFare < bestPairFare) {
+            bestPairFare = newPairFare;
+            bestCand = cand;
+          }
+        }
+
+        if (bestCand) {
+          const fromStationId = nodeIds[curP];
+          const toStationId = nodeIds[bestCand.candP];
+          const fromStationName = (stations[fromStationId] && stations[fromStationId].name) || fromStationId;
+          const toStationName = (stations[toStationId] && stations[toStationId].name) || toStationId;
+          out[m] = bestCand.candP;
+          adjustments.push({
+            splitPosition: m,
+            fromIdx: curP,
+            toIdx: bestCand.candP,
+            fromStationId,
+            toStationId,
+            fromStationName,
+            toStationName,
+            zoneId: bestCand.zone.id || '',
+            zoneDisplayName: bestCand.zone.displayName || bestCand.zone.id || '',
+            side: bestCand.side,
+            savedFare: curPairFare - bestPairFare
+          });
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+
+    return { boundaries: out, adjustments };
+  }
+
+  /**
    * 境界配列 [0, p_1, ..., p_{k-1}, N] に対して境界前後 ±2駅・keySplitIndices で局所最適化を行う
    */
-  function refineSplitBoundariesLocally(boundaries, k, N, keySplitIndices, nodeJunctionScore, getExactSubFare) {
+  function refineSplitBoundariesLocally(boundaries, k, N, keySplitIndices, nodeJunctionScore, getExactSubFare, zoneSnapCtx = null) {
     const out = boundaries.slice();
     if (k === 2 && keySplitIndices.length > 0) {
       let best2Fare = getExactSubFare(0, out[1]) + getExactSubFare(out[1], N);
@@ -1970,6 +2123,9 @@
         }
       }
       if (!changed) break;
+    }
+    if (zoneSnapCtx && zoneSnapCtx.routeResult) {
+      return snapSplitBoundariesToZones(zoneSnapCtx.routeResult, out, zoneSnapCtx.options).boundaries;
     }
     return out;
   }
@@ -2163,8 +2319,21 @@
     const {
       md, stations, N, maxSplits, nodeIds, keySplitIndices, nodeJunctionScore,
       stride, subFareTable, INF, dp, tie, prevIdx, exactCache, directShortestCache, getExactSubFare,
-      constraintState, throughSatisfiesStopover
+      constraintState, maxValidEnd, throughSatisfiesStopover
     } = ctx;
+
+    const zoneSnapCtx = {
+      routeResult,
+      options: {
+        fareType,
+        cache: exactCache,
+        directShortestCache,
+        _masterData: md,
+        constraintState,
+        maxValidEnd,
+        skipMarsString: true
+      }
+    };
 
     const hasStopoverConstraint = !!(constraintState && constraintState.active);
 
@@ -2193,7 +2362,7 @@
 
       const tryEvaluatePath = (rawPath) => {
         if (!Array.isArray(rawPath) || rawPath.length !== k + 1 || rawPath[0] !== 0 || rawPath[k] !== N) return null;
-        const refined = refineSplitBoundariesLocally(rawPath, k, N, keySplitIndices, nodeJunctionScore, getExactSubFare);
+        const refined = refineSplitBoundariesLocally(rawPath, k, N, keySplitIndices, nodeJunctionScore, getExactSubFare, zoneSnapCtx);
         let total = 0;
         for (let m = 0; m < k; m++) {
           const subF = getExactSubFare(refined[m], refined[m + 1]);
@@ -2237,6 +2406,15 @@
           if (!evaluated || f2 < evaluated.exactTotalFare ||
               (f2 === evaluated.exactTotalFare && nodeJunctionScore[p] > nodeJunctionScore[evaluated.boundaries[1]])) {
             evaluated = { boundaries: [0, p, N], exactTotalFare: f2 };
+          }
+        }
+        if (evaluated) {
+          const snapped2 = snapSplitBoundariesToZones(routeResult, evaluated.boundaries, zoneSnapCtx.options);
+          if (snapped2.adjustments.length > 0) {
+            const sTotal = getExactSubFare(0, snapped2.boundaries[1]) + getExactSubFare(snapped2.boundaries[1], N);
+            if (Number.isFinite(sTotal) && sTotal < evaluated.exactTotalFare) {
+              evaluated = { boundaries: snapped2.boundaries, exactTotalFare: sTotal };
+            }
           }
         }
       } else if (!evaluated && hasStopoverConstraint) {
@@ -2629,8 +2807,21 @@
     const {
       md, stations, N, maxSplits, nodeIds, keySplitIndices, nodeJunctionScore,
       stride, subFareTable, INF, dp, tie, prevIdx, exactCache, directShortestCache, getExactSubFare,
-      constraintState, throughSatisfiesStopover
+      constraintState, maxValidEnd, throughSatisfiesStopover
     } = ctx;
+
+    const zoneSnapCtx = {
+      routeResult,
+      options: {
+        fareType,
+        cache: exactCache,
+        directShortestCache,
+        _masterData: md,
+        constraintState,
+        maxValidEnd,
+        skipMarsString: true
+      }
+    };
 
     const hasStopoverConstraint = !!(constraintState && constraintState.active);
     if (hasStopoverConstraint && !constraintState.valid) {
@@ -2714,17 +2905,22 @@
       if (prevIdx[k][N] === -1) continue;
 
       const candidateMap = new Map();
+      const seenRawKeys = new Set();
       const registerCandidate = (boundaries) => {
         if (!Array.isArray(boundaries) || boundaries.length !== k + 1) return;
-        const key = boundaries.join(',');
+        const rawKey = boundaries.join(',');
+        if (seenRawKeys.has(rawKey)) return;
+        seenRawKeys.add(rawKey);
+        const snapped = snapSplitBoundariesToZones(routeResult, boundaries, zoneSnapCtx.options).boundaries;
+        const key = snapped.join(',');
         if (candidateMap.has(key)) return;
         let exactTotalFare = 0;
         for (let m = 0; m < k; m++) {
-          const subF = getExactSubFare(boundaries[m], boundaries[m + 1]);
+          const subF = getExactSubFare(snapped[m], snapped[m + 1]);
           if (!Number.isFinite(subF)) return;
           exactTotalFare += subF;
         }
-        candidateMap.set(key, { boundaries: boundaries.slice(), key, exactTotalFare });
+        candidateMap.set(key, { boundaries: snapped.slice(), key, exactTotalFare });
       };
 
       // 1. DP同額経路をタイブレーカー順に列挙
@@ -2735,7 +2931,7 @@
 
       // 2. 先頭DPパスに対する座標降下局所最適化
       if (dpPaths.length > 0) {
-        const refined = refineSplitBoundariesLocally(dpPaths[0], k, N, keySplitIndices, nodeJunctionScore, getExactSubFare);
+        const refined = refineSplitBoundariesLocally(dpPaths[0], k, N, keySplitIndices, nodeJunctionScore, getExactSubFare, zoneSnapCtx);
         registerCandidate(refined);
       }
 
@@ -2930,23 +3126,47 @@
     const md = options._masterData || resolveMasterData(options);
     const { stations } = md;
     const nodeIds = [segs[0].from, ...segs.map(s => s.to)];
-    const splitStationIds = sortedIndices.map(idx => nodeIds[idx]);
-    const splitStationNames = splitStationIds.map(id => (stations[id] && stations[id].name) || id);
+    const requestedSplitIndices = sortedIndices.slice();
+    const requestedSplitStationIds = requestedSplitIndices.map(idx => nodeIds[idx]);
+    const requestedSplitStationNames = requestedSplitStationIds.map(id => (stations[id] && stations[id].name) || id);
 
     const throughFareRaw = getTicketPrice(routeResult.fareRules, fareType);
     if (!Number.isFinite(throughFareRaw)) {
       return { success: false, error: '通し運賃を取得できませんでした。' };
     }
 
+    const localCache = options.cache || new Map();
+    const localDirectCache = options.directShortestCache || new Map();
+    const adjustForCityZones = options.adjustForCityZones !== false;
+
+    const rawBoundaries = [0, ...sortedIndices, N];
+    let boundaries = rawBoundaries;
+    let zoneAdjustments = [];
+    if (adjustForCityZones) {
+      const snapped = snapSplitBoundariesToZones(routeResult, rawBoundaries, {
+        fareType,
+        cache: localCache,
+        directShortestCache: localDirectCache,
+        _masterData: md,
+        skipMarsString: true
+      });
+      boundaries = snapped.boundaries;
+      zoneAdjustments = snapped.adjustments;
+    }
+
+    const adjustedSplitIndices = boundaries.slice(1, -1);
+    const splitStationIds = adjustedSplitIndices.map(idx => nodeIds[idx]);
+    const splitStationNames = splitStationIds.map(id => (stations[id] && stations[id].name) || id);
+    const hasZoneAdjustment = zoneAdjustments.length > 0;
+
     const evalOpts = {
       fareType,
       buildGeometry: !skipGeometry,
-      cache: options.cache || null,
-      directShortestCache: options.directShortestCache || null,
+      cache: localCache,
+      directShortestCache: localDirectCache,
       _masterData: md
     };
 
-    const boundaries = [0, ...sortedIndices, N];
     const tickets = [];
     let totalFare = 0;
 
@@ -2957,12 +3177,17 @@
         return {
           success: false,
           isUnavailable: true,
-          splitIdx: sortedIndices[0],
+          requestedSplitIndices,
+          requestedSplitStationIds,
+          requestedSplitStationNames,
+          splitIdx: adjustedSplitIndices[0],
           splitStationId: splitStationIds[0],
           splitStationName: splitStationNames[0],
-          splitIndices: sortedIndices,
+          splitIndices: adjustedSplitIndices,
           splitStationIds,
           splitStationNames,
+          zoneAdjustments,
+          hasZoneAdjustment,
           throughFare: throughFareRaw,
           error: '選択した駅で区切ると発売不可区間を含むため計算できません。'
         };
@@ -2973,13 +3198,18 @@
 
     return {
       success: true,
-      splitIdx: sortedIndices[0],
+      requestedSplitIndices,
+      requestedSplitStationIds,
+      requestedSplitStationNames,
+      splitIdx: adjustedSplitIndices[0],
       splitStationId: splitStationIds[0],
       splitStationName: splitStationNames[0],
-      splitIndices: sortedIndices,
+      splitIndices: adjustedSplitIndices,
       splitStationIds,
       splitStationNames,
       boundaries,
+      zoneAdjustments,
+      hasZoneAdjustment,
       fareType,
       throughFare: throughFareRaw,
       totalFare,
@@ -5025,6 +5255,7 @@
     findAllSplitPatterns,
     evaluateManualSplitAtStation,
     evaluateManualSplitAtStations,
+    snapSplitBoundariesToZones,
     buildExactSubTicket,
     resolveStopoverRanges,
     findSuburbanBypassesWithShinkansen,
