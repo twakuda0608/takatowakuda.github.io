@@ -5195,6 +5195,50 @@
         "totalFare": 10100
       },
       "note": "F-01：東京都区内再進入（東京→新木場→舞浜→西船橋→市川→錦糸町→新宿）で特例除外時は新宿からシフトしない"
+    },
+    {
+      "id": "same-fare-area-tokyo-kichijoji",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "same-fare-area",
+      "input": { "dept": "東京", "dest": "吉祥寺", "useShinkansen": false, "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "supported": true,
+        "baseFare": 440,
+        "forwardMinCount": 1,
+        "forwardIncludes": ["三鷹"]
+      },
+      "note": "同額エリア：東京→吉祥寺（440円）の着駅の先として三鷹まで同額到達可能"
+    },
+    {
+      "id": "same-fare-area-nakano-kichijoji-both-sides",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "same-fare-area",
+      "input": { "dept": "中野（東京）", "dest": "吉祥寺", "useShinkansen": false, "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "supported": true,
+        "baseFare": 210,
+        "forwardMinCount": 1,
+        "backwardMinCount": 1,
+        "forwardIncludes": ["三鷹"],
+        "backwardIncludes": ["東中野"]
+      },
+      "note": "同額エリア：中野→吉祥寺（210円）はforward（三鷹）・backward（東中野）双方に同額駅を検出"
+    },
+    {
+      "id": "same-fare-area-loop-unsupported",
+      "ruleId": "F-01",
+      "status": "active",
+      "command": "same-fare-area",
+      "input": { "dept": "岡山", "via": ["倉敷", "総社"], "dest": "岡山", "useShinkansen": false, "fareType": "adult" },
+      "expected": {
+        "success": true,
+        "supported": false
+      },
+      "note": "同額エリア：一周ルート（発着同一駅）は対象外として supported: false を返す"
     }
   ]
 }

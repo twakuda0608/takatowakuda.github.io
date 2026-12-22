@@ -5248,6 +5248,382 @@
     };
   }
 
+  /**
+   * 決定済み経路と同一運賃で到達可能な前後区間（着駅の先・発駅の手前）を厳密運賃で探索する
+   */
+  function findSameFareReachableEndpoints(routeResult, options = {}) {
+    const emptySide = () => ({ frontierStations: [], edges: [], reachableCount: 0 });
+    const unsupported = () => ({
+      success: true,
+      supported: false,
+      baseFare: 0,
+      forward: emptySide(),
+      backward: emptySide()
+    });
+
+    if (!routeResult || !routeResult.success ||
+        routeResult.isOneWayTrip === false ||
+        routeResult.isLoopRoute ||
+        !routeResult.fareRules ||
+        routeResult.fareRules.isAvailable === false) {
+      return unsupported();
+    }
+
+    const baseSegs = Array.isArray(routeResult.fullSegments) ? routeResult.fullSegments : [];
+    if (baseSegs.length === 0) return unsupported();
+
+    const fareType = options.fareType || 'adult';
+    const baseFare = getTicketPrice(routeResult.fareRules, fareType);
+    if (!Number.isFinite(baseFare)) return unsupported();
+
+    const maxExtraKm = (typeof options.maxExtraKm === 'number' && options.maxExtraKm > 0) ? options.maxExtraKm : 50;
+    const maxHops = (typeof options.maxHops === 'number' && options.maxHops > 0) ? options.maxHops : 25;
+    const maxEvaluations = (typeof options.maxEvaluations === 'number' && options.maxEvaluations > 0) ? options.maxEvaluations : 120;
+
+    const md = options._masterData || resolveMasterData(options);
+    const { stations, lines, graph } = md;
+    if (!graph || !FareEngine || !FareEngine.evaluateRouteFareAndRules) {
+      return unsupported();
+    }
+
+    const baseNodeIds = (Array.isArray(routeResult.allStationIds) && routeResult.allStationIds.length > 0)
+      ? routeResult.allStationIds
+      : [baseSegs[0].from, ...baseSegs.map(s => s.to)];
+    const basePassedSet = new Set(baseNodeIds);
+    const baseDeptId = baseNodeIds[0];
+    const baseDestId = baseNodeIds[baseNodeIds.length - 1];
+    const parentBranchExemptions = Array.isArray(routeResult.branchExemptions) ? routeResult.branchExemptions : [];
+    const directShortestCache = new Map();
+
+    function getAdjEdges(stId) {
+      if (!graph) return [];
+      if (typeof graph.get === 'function') return graph.get(stId) || [];
+      return graph[stId] || [];
+    }
+
+    function reverseExtSegments(extSegs) {
+      const out = new Array(extSegs.length);
+      for (let i = 0; i < extSegs.length; i++) {
+        const s = extSegs[extSegs.length - 1 - i];
+        out[i] = {
+          from: s.to,
+          to: s.from,
+          lineId: s.lineId,
+          lineName: s.lineName,
+          marsName: s.marsName,
+          color: s.color,
+          isShinkansen: !!s.isShinkansen,
+          dist: s.dist,
+          isDuplicate: false,
+          isEstimated: !!s.isEstimated,
+          coords: []
+        };
+      }
+      return out;
+    }
+
+    function evaluateExtendedRoute(combinedSegs, branchOffset) {
+      const allStationIds = [combinedSegs[0].from, ...combinedSegs.map(s => s.to)];
+      const deptId = allStationIds[0];
+      const destId = allStationIds[allStationIds.length - 1];
+      const deptName = (stations[deptId] && stations[deptId].name) || deptId;
+      const destName = (stations[destId] && stations[destId].name) || destId;
+
+      const lineRuns = [];
+      let totalTenths = 0;
+      let hasShinkansen = false;
+      let hasEstimated = false;
+      const unregisteredSet = new Set();
+
+      for (let i = 0; i < combinedSegs.length; i++) {
+        const seg = combinedSegs[i];
+        const segTenths = Math.round((seg.dist || 0) * 10);
+        totalTenths += segTenths;
+        const isSegRuleShink = (FareRulesData && FareRulesData.isRuleShinkansenSegment)
+          ? FareRulesData.isRuleShinkansenSegment(seg)
+          : !!(seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-')));
+        if (isSegRuleShink) hasShinkansen = true;
+        if (seg.isEstimated) {
+          hasEstimated = true;
+          if (seg.lineName) unregisteredSet.add(seg.lineName);
+        }
+        if (lineRuns.length === 0 || lineRuns[lineRuns.length - 1].lineId !== seg.lineId) {
+          lineRuns.push({
+            lineId: seg.lineId,
+            lineName: seg.lineName,
+            marsName: seg.marsName,
+            color: seg.color,
+            isShinkansen: !!seg.isShinkansen,
+            from: seg.from,
+            to: seg.to,
+            stationIds: [seg.from, seg.to],
+            segments: [seg],
+            distTenths: segTenths,
+            dist: segTenths / 10,
+            hasDuplicate: false,
+            isEstimated: !!seg.isEstimated
+          });
+        } else {
+          const last = lineRuns[lineRuns.length - 1];
+          last.to = seg.to;
+          last.stationIds.push(seg.to);
+          last.segments.push(seg);
+          last.distTenths += segTenths;
+          last.dist = last.distTenths / 10;
+          if (seg.isEstimated) last.isEstimated = true;
+        }
+      }
+
+      const branchExemptions = [];
+      let branchShortenTenths = 0;
+      if (parentBranchExemptions.length > 0) {
+        for (const ex of parentBranchExemptions) {
+          const forbiddenSet = new Set(ex.forbiddenEndpointIds || []);
+          if (!forbiddenSet.has(deptId) && !forbiddenSet.has(destId)) {
+            branchExemptions.push({
+              ...ex,
+              startSegIdx: typeof ex.startSegIdx === 'number' ? ex.startSegIdx + branchOffset : ex.startSegIdx,
+              endSegIdx: typeof ex.endSegIdx === 'number' ? ex.endSegIdx + branchOffset : ex.endSegIdx
+            });
+            branchShortenTenths += Math.round((ex.shortenKm || 0) * 10);
+          }
+        }
+      }
+
+      const rawKm = totalTenths / 10;
+      const branchShortenKm = branchShortenTenths / 10;
+      const totalKm = Math.max(0, Math.round((rawKm - branchShortenKm) * 10) / 10);
+      const sections = lineRuns.map(r => ({
+        lineId: r.lineId,
+        lineName: r.lineName,
+        marsName: r.marsName,
+        lineColor: r.color,
+        isShinkansen: r.isShinkansen,
+        from: r.from,
+        to: r.to,
+        deptName: (stations[r.from] && stations[r.from].name) || r.from,
+        destName: (stations[r.to] && stations[r.to].name) || r.to,
+        km: Math.round(r.dist * 10) / 10,
+        stationCount: r.stationIds.length,
+        stations: r.stationIds,
+        coords: [],
+        isDuplicate: false,
+        isEstimated: !!r.isEstimated
+      }));
+
+      let directShortestKm = totalKm;
+      let directShortestSegments = null;
+      if (deptId === destId) {
+        directShortestKm = 0.0;
+        directShortestSegments = [];
+      } else if (RouteEngine && RouteEngine.findLeg) {
+        const mayIncludeOsakaShink = sections.some(s => s.lineId === 'shinkansen-tokaido' || s.lineId === 'shinkansen-sanyo');
+        if (!hasShinkansen || mayIncludeOsakaShink) {
+          const subInfo = FareEngine.evaluateSuburbanArea
+            ? FareEngine.evaluateSuburbanArea(sections, allStationIds, stations, lines, combinedSegs)
+            : null;
+          if (!subInfo || subInfo.isSuburbanOnly) {
+            const dKey = `${deptId}::${destId}`;
+            if (directShortestCache.has(dKey)) {
+              const cached = directShortestCache.get(dKey);
+              directShortestKm = cached.km;
+              directShortestSegments = cached.segments;
+            } else {
+              try {
+                const directLeg = RouteEngine.findLeg(graph, deptId, destId, {
+                  allowShinkansen: false,
+                  useShinkansen: false
+                });
+                if (directLeg && directLeg.length > 0) {
+                  const directTenths = directLeg.reduce((sum, s) => sum + Math.round((s.dist || 0) * 10), 0);
+                  directShortestKm = directTenths / 10;
+                  directShortestSegments = directLeg;
+                }
+              } catch (e) {}
+              directShortestCache.set(dKey, { km: directShortestKm, segments: directShortestSegments });
+            }
+          }
+        }
+      }
+
+      const extRouteResult = {
+        success: true,
+        deptId,
+        destId,
+        deptName,
+        destName,
+        viaIds: [],
+        marsString: '',
+        totalKm,
+        directShortestKm,
+        directShortestSegments,
+        actualKm: rawKm,
+        hasEstimatedDistance: hasEstimated,
+        unregisteredLines: Array.from(unregisteredSet),
+        isOneWayTrip: true,
+        isLoopRoute: (deptId === destId),
+        article70Applied: false,
+        article70ShortenKm: 0,
+        hasBranchShortening: branchExemptions.length > 0,
+        branchShortenKm,
+        branchExemptions,
+        fareRules: null,
+        parallelRuleBadges: [],
+        sections,
+        fullSegments: combinedSegs,
+        geometryLatlngs: [],
+        normalPolylines: [],
+        shinkansenPolylines: [],
+        duplicatePolylines: [],
+        passedLineIds: Array.from(new Set(combinedSegs.map(s => s.lineId))),
+        isOneWay: true,
+        stops: [deptId, destId],
+        marsFormat: '',
+        marsNamesList: [],
+        totalDist: totalKm,
+        lineRuns,
+        allStationIds,
+        duplicateStationIds: [],
+        graph
+      };
+
+      const fareRules = FareEngine.evaluateRouteFareAndRules(extRouteResult, stations, lines, {
+        fareType,
+        skipMarsString: true,
+        skipGeometry: true
+      });
+      return { totalKm, fareRules, fare: fareRules ? getTicketPrice(fareRules, fareType) : Infinity };
+    }
+
+    function searchDirection(direction) {
+      const startId = direction === 'forward' ? baseDestId : baseDeptId;
+      const queue = [];
+      const visitedEvaluated = new Set();
+      const reachableMap = new Map();
+      const edgeMap = new Map();
+      let evaluations = 0;
+
+      function enqueueNeighbors(currId, currExtraKm, currHops, currExtSegs, currPathSet) {
+        if (currHops >= maxHops) return;
+        const adj = getAdjEdges(currId);
+        for (let i = 0; i < adj.length; i++) {
+          const edge = adj[i];
+          if (!edge || edge.isShinkansen) continue;
+          const nextId = edge.to;
+          if (!nextId || basePassedSet.has(nextId) || currPathSet.has(nextId) || visitedEvaluated.has(nextId)) continue;
+          const segDist = Number(edge.dist) || 0;
+          const nextExtraKm = Math.round((currExtraKm + segDist) * 10) / 10;
+          if (nextExtraKm > maxExtraKm) continue;
+          const seg = {
+            from: currId,
+            to: nextId,
+            lineId: edge.lineId,
+            lineName: edge.lineName,
+            marsName: edge.marsName,
+            color: edge.color,
+            isShinkansen: false,
+            dist: segDist,
+            isDuplicate: false,
+            isEstimated: !!edge.isEstimated,
+            coords: []
+          };
+          const nextPathSet = new Set(currPathSet);
+          nextPathSet.add(nextId);
+          queue.push({
+            id: nextId,
+            parentId: currId,
+            extraKm: nextExtraKm,
+            hops: currHops + 1,
+            extSegs: currExtSegs.concat([seg]),
+            lastSeg: seg,
+            pathSet: nextPathSet
+          });
+        }
+      }
+
+      enqueueNeighbors(startId, 0, 0, [], new Set([startId]));
+
+      while (queue.length > 0 && evaluations < maxEvaluations) {
+        let minIdx = 0;
+        for (let i = 1; i < queue.length; i++) {
+          if (queue[i].extraKm < queue[minIdx].extraKm ||
+              (queue[i].extraKm === queue[minIdx].extraKm && queue[i].hops < queue[minIdx].hops)) {
+            minIdx = i;
+          }
+        }
+        const curr = queue.splice(minIdx, 1)[0];
+        if (visitedEvaluated.has(curr.id)) continue;
+        visitedEvaluated.add(curr.id);
+        evaluations++;
+
+        const combinedSegs = direction === 'forward'
+          ? baseSegs.concat(curr.extSegs)
+          : reverseExtSegments(curr.extSegs).concat(baseSegs);
+        const branchOffset = direction === 'forward' ? 0 : curr.extSegs.length;
+
+        const evalRes = evaluateExtendedRoute(combinedSegs, branchOffset);
+        if (!evalRes || !evalRes.fareRules || evalRes.fareRules.isAvailable === false || evalRes.fare !== baseFare) {
+          continue;
+        }
+
+        const st = stations[curr.id];
+        reachableMap.set(curr.id, {
+          stationId: curr.id,
+          stationName: (st && st.name) || curr.id,
+          extraKm: curr.extraKm,
+          totalKm: evalRes.totalKm,
+          lineId: curr.lastSeg.lineId || '',
+          lineName: curr.lastSeg.lineName || '',
+          isFrontier: true
+        });
+
+        if (curr.parentId !== startId && reachableMap.has(curr.parentId)) {
+          reachableMap.get(curr.parentId).isFrontier = false;
+        }
+
+        const eFrom = direction === 'forward' ? curr.lastSeg.from : curr.lastSeg.to;
+        const eTo = direction === 'forward' ? curr.lastSeg.to : curr.lastSeg.from;
+        const a = eFrom < eTo ? eFrom : eTo;
+        const b = eFrom < eTo ? eTo : eFrom;
+        const eKey = `${curr.lastSeg.lineId}::${a}::${b}`;
+        if (!edgeMap.has(eKey)) {
+          edgeMap.set(eKey, {
+            from: eFrom,
+            to: eTo,
+            lineId: curr.lastSeg.lineId,
+            dist: curr.lastSeg.dist
+          });
+        }
+
+        enqueueNeighbors(curr.id, curr.extraKm, curr.hops, curr.extSegs, curr.pathSet);
+      }
+
+      const frontierStations = Array.from(reachableMap.values())
+        .filter(item => item.isFrontier)
+        .map(({ stationId, stationName, extraKm, totalKm, lineId, lineName }) => ({
+          stationId, stationName, extraKm, totalKm, lineId, lineName
+        }))
+        .sort((x, y) => {
+          if (y.extraKm !== x.extraKm) return y.extraKm - x.extraKm;
+          return x.stationName.localeCompare(y.stationName, 'ja');
+        });
+
+      return {
+        frontierStations,
+        edges: Array.from(edgeMap.values()),
+        reachableCount: reachableMap.size
+      };
+    }
+
+    return {
+      success: true,
+      supported: true,
+      baseFare,
+      forward: searchDirection('forward'),
+      backward: searchDirection('backward')
+    };
+  }
+
   // エクスポート
   const OptimizerEngine = {
     findCheapestTicketPlan,
@@ -5256,6 +5632,7 @@
     evaluateManualSplitAtStation,
     evaluateManualSplitAtStations,
     snapSplitBoundariesToZones,
+    findSameFareReachableEndpoints,
     buildExactSubTicket,
     resolveStopoverRanges,
     findSuburbanBypassesWithShinkansen,

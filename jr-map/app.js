@@ -7970,6 +7970,8 @@
     sectionFocusMarkers: [], // 強調表示中の始終点マーカー配列
     currentFareType: 'adult',    // 'adult' | 'child' | 'student'
     dimBackground: true,         // 経路ハイライト時に背景路線を薄く・通常駅を非表示
+    sameFareAreaVisible: false,
+    sameFareAreaResult: null,
     ticketDate: getLocalISODate()
   };
 
@@ -9551,6 +9553,14 @@
       });
     }
 
+    // 同額エリア表示トグルボタン
+    const sameFareBtn = document.getElementById('btn-toggle-same-fare-area');
+    if (sameFareBtn) {
+      sameFareBtn.addEventListener('click', () => {
+        toggleSameFareAreaOverlay();
+      });
+    }
+
     // 経路探索ボタン
     const searchBtn = document.getElementById('btn-search-route');
     if (searchBtn) {
@@ -9574,6 +9584,7 @@
         fareBtns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         ROUTE_STATE.currentFareType = btn.getAttribute('data-type') || 'adult';
+        resetSameFareAreaOverlay();
         if (ROUTE_STATE.searchMode === 'cheapest' && ROUTE_STATE.cheapestPlanResult) {
           executeRouteSearch();
         } else if (ROUTE_STATE.searchMode === 'route' && (ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult)) {
@@ -12926,6 +12937,7 @@
     if (REACH_STATE.isOpen || isReachMapActive()) {
       toggleReachPanel(false);
     }
+    resetSameFareAreaOverlay();
     clearRouteResultStale();
     const errorMsg = document.getElementById('route-error-msg');
     const resultContainer = document.getElementById('route-result-container');
@@ -13349,9 +13361,281 @@
     return { eligible: true, reason: '' };
   }
 
+  function isRouteEligibleForSameFareArea(baseResult) {
+    if (!baseResult || !baseResult.success) return false;
+    if (baseResult.isOneWayTrip === false || baseResult.isLoopRoute) return false;
+    if (!baseResult.fareRules || baseResult.fareRules.isAvailable === false) return false;
+    return true;
+  }
+
+  function ensureSameFareAreaLayers() {
+    if (!map || !map.getSource || !map.addSource || !map.addLayer) return false;
+    if (!map.getSource('same-fare-area-edges-source')) {
+      map.addSource('same-fare-area-edges-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+      const beforeId = map.getLayer('route-pins-circle') ? 'route-pins-circle' : undefined;
+      map.addLayer({
+        id: 'same-fare-area-edges-forward',
+        type: 'line',
+        source: 'same-fare-area-edges-source',
+        filter: ['==', ['get', 'side'], 'forward'],
+        layout: { 'line-cap': 'butt', 'line-join': 'round' },
+        paint: {
+          'line-color': '#10b981',
+          'line-width': 4.5,
+          'line-dasharray': [2, 2],
+          'line-opacity': 0.95
+        }
+      }, beforeId);
+      map.addLayer({
+        id: 'same-fare-area-edges-backward',
+        type: 'line',
+        source: 'same-fare-area-edges-source',
+        filter: ['==', ['get', 'side'], 'backward'],
+        layout: { 'line-cap': 'butt', 'line-join': 'round' },
+        paint: {
+          'line-color': '#0ea5e9',
+          'line-width': 4.5,
+          'line-dasharray': [2, 2],
+          'line-opacity': 0.95
+        }
+      }, beforeId);
+    }
+    if (!map.getSource('same-fare-area-points-source')) {
+      map.addSource('same-fare-area-points-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+      map.addLayer({
+        id: 'same-fare-area-points-circle',
+        type: 'circle',
+        source: 'same-fare-area-points-source',
+        paint: {
+          'circle-radius': 6,
+          'circle-color': '#ffffff',
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': ['match', ['get', 'side'], 'forward', '#10b981', '#0ea5e9']
+        }
+      });
+      map.addLayer({
+        id: 'same-fare-area-points-label',
+        type: 'symbol',
+        source: 'same-fare-area-points-source',
+        layout: {
+          'text-field': ['get', 'label'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 12,
+          'text-offset': [0, -1.2],
+          'text-anchor': 'bottom',
+          'text-allow-overlap': true
+        },
+        paint: {
+          'text-color': ['match', ['get', 'side'], 'forward', '#047857', '#0369a1'],
+          'text-halo-color': '#ffffff',
+          'text-halo-width': 2
+        }
+      });
+    }
+    return true;
+  }
+
+  function clearSameFareAreaMapLayers() {
+    if (!map) return;
+    const edgeSrc = map.getSource('same-fare-area-edges-source');
+    if (edgeSrc) edgeSrc.setData({ type: 'FeatureCollection', features: [] });
+    const ptSrc = map.getSource('same-fare-area-points-source');
+    if (ptSrc) ptSrc.setData({ type: 'FeatureCollection', features: [] });
+  }
+
+  function resetSameFareAreaOverlay() {
+    ROUTE_STATE.sameFareAreaVisible = false;
+    ROUTE_STATE.sameFareAreaResult = null;
+    clearSameFareAreaMapLayers();
+    const btn = document.getElementById('btn-toggle-same-fare-area');
+    if (btn) {
+      btn.classList.remove('is-active');
+      btn.setAttribute('aria-pressed', 'false');
+      btn.textContent = '同額エリアを地図に表示';
+    }
+    const panel = document.getElementById('same-fare-area-panel');
+    if (panel) {
+      panel.innerHTML = '';
+      panel.style.display = 'none';
+    }
+  }
+
+  function renderSameFareAreaOnMap(areaRes, baseRes) {
+    if (!areaRes || !areaRes.supported || !ensureSameFareAreaLayers()) return;
+    const routeEngine = window.JR_ROUTE_ENGINE;
+    const tracks = (typeof window !== 'undefined' && window.JR_TRACKS) ? window.JR_TRACKS : {};
+    const edgeFeatures = [];
+    let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+    const expandBounds = (lng, lat) => {
+      if (typeof lng !== 'number' || typeof lat !== 'number') return;
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    };
+    if (baseRes && Array.isArray(baseRes.geometryLatlngs)) {
+      baseRes.geometryLatlngs.forEach(pt => expandBounds(pt[1], pt[0]));
+    }
+    const buildEdgeFeatures = (edges, side) => {
+      (edges || []).forEach(e => {
+        let coords = null;
+        if (routeEngine && routeEngine.getSegmentCoords) {
+          const raw = routeEngine.getSegmentCoords(tracks, STATIONS, e.lineId, e.from, e.to, LINES);
+          if (Array.isArray(raw) && raw.length >= 2) {
+            coords = raw.map(pt => (pt[0] > 90 ? [pt[0], pt[1]] : [pt[1], pt[0]]));
+          }
+        }
+        if (!coords) {
+          const s1 = STATIONS[e.from];
+          const s2 = STATIONS[e.to];
+          if (s1 && s2) coords = [[s1.lng, s1.lat], [s2.lng, s2.lat]];
+        }
+        if (coords && coords.length >= 2) {
+          coords.forEach(c => expandBounds(c[0], c[1]));
+          edgeFeatures.push({
+            type: 'Feature',
+            properties: { side },
+            geometry: { type: 'LineString', coordinates: coords }
+          });
+        }
+      });
+    };
+    buildEdgeFeatures(areaRes.forward && areaRes.forward.edges, 'forward');
+    buildEdgeFeatures(areaRes.backward && areaRes.backward.edges, 'backward');
+
+    const pointFeatures = [];
+    const buildPointFeatures = (list, side, prefix) => {
+      (list || []).forEach(item => {
+        const st = STATIONS[item.stationId];
+        if (!st || typeof st.lng !== 'number' || typeof st.lat !== 'number') return;
+        expandBounds(st.lng, st.lat);
+        pointFeatures.push({
+          type: 'Feature',
+          properties: {
+            side,
+            stationId: item.stationId,
+            stationName: item.stationName,
+            label: `${prefix}：${item.stationName}`
+          },
+          geometry: { type: 'Point', coordinates: [st.lng, st.lat] }
+        });
+      });
+    };
+    buildPointFeatures(areaRes.forward && areaRes.forward.frontierStations, 'forward', 'ここまで同額');
+    buildPointFeatures(areaRes.backward && areaRes.backward.frontierStations, 'backward', 'ここから同額');
+
+    map.getSource('same-fare-area-edges-source').setData({ type: 'FeatureCollection', features: edgeFeatures });
+    map.getSource('same-fare-area-points-source').setData({ type: 'FeatureCollection', features: pointFeatures });
+
+    if (minLng !== Infinity && (edgeFeatures.length > 0 || pointFeatures.length > 0) && map.fitBounds) {
+      map.fitBounds([[minLng, minLat], [maxLng, maxLat]], {
+        padding: getVisibleMapPadding(70),
+        maxZoom: 13,
+        duration: 600
+      });
+    }
+  }
+
+  function renderSameFareAreaPanel(areaRes) {
+    const panel = document.getElementById('same-fare-area-panel');
+    if (!panel) return;
+    if (!areaRes || !areaRes.supported) {
+      panel.innerHTML = '';
+      panel.style.display = 'none';
+      return;
+    }
+
+    const fareLabel = `¥${(areaRes.baseFare || 0).toLocaleString()}`;
+    const buildRowHtml = (label, list, side) => {
+      const safeList = Array.isArray(list) ? list : [];
+      const dotClass = side === 'forward' ? 'is-forward' : 'is-backward';
+      let content = '';
+      if (safeList.length === 0) {
+        content = '<span class="same-fare-area-empty">この駅が同額の端です</span>';
+      } else {
+        const maxShow = 6;
+        const shown = safeList.slice(0, maxShow);
+        const rest = safeList.length - shown.length;
+        const chipClass = side === 'backward' ? 'same-fare-area-chip is-backward' : 'same-fare-area-chip';
+        content = shown.map(item =>
+          `<button type="button" class="${chipClass}" data-side="${side}" data-station-id="${escapeHtml(item.stationId)}">${escapeHtml(item.stationName)}</button>`
+        ).join('');
+        if (rest > 0) {
+          content += `<span class="same-fare-area-more">ほか${rest}駅</span>`;
+        }
+      }
+      return `
+        <div class="same-fare-area-row">
+          <div class="same-fare-area-row-label">
+            <span class="same-fare-area-dot ${dotClass}"></span>
+            <span>${escapeHtml(label)}（同額 ${escapeHtml(fareLabel)}）</span>
+          </div>
+          <div class="same-fare-area-chips">${content}</div>
+        </div>
+      `;
+    };
+
+    panel.innerHTML =
+      buildRowHtml('着駅の先', areaRes.forward && areaRes.forward.frontierStations, 'forward') +
+      buildRowHtml('発駅の手前', areaRes.backward && areaRes.backward.frontierStations, 'backward');
+    panel.style.display = 'flex';
+
+    panel.querySelectorAll('.same-fare-area-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const side = chip.getAttribute('data-side');
+        const stId = chip.getAttribute('data-station-id');
+        const st = STATIONS[stId];
+        if (!st) return;
+        const inputEl = document.getElementById(side === 'forward' ? 'route-dest-input' : 'route-dept-input');
+        if (!inputEl) return;
+        setStationInputValue(inputEl, st);
+        executeRouteSearch();
+      });
+    });
+  }
+
+  function toggleSameFareAreaOverlay() {
+    const baseRes = ROUTE_STATE.baseRouteResult || ROUTE_STATE.lastResult;
+    if (!isRouteEligibleForSameFareArea(baseRes) || !window.JR_OPTIMIZER_ENGINE || !window.JR_OPTIMIZER_ENGINE.findSameFareReachableEndpoints) {
+      resetSameFareAreaOverlay();
+      return;
+    }
+    if (ROUTE_STATE.sameFareAreaVisible) {
+      resetSameFareAreaOverlay();
+      return;
+    }
+
+    const fareType = ROUTE_STATE.currentFareType || 'adult';
+    const areaRes = window.JR_OPTIMIZER_ENGINE.findSameFareReachableEndpoints(baseRes, { fareType });
+    if (!areaRes || !areaRes.supported) {
+      resetSameFareAreaOverlay();
+      return;
+    }
+
+    ROUTE_STATE.sameFareAreaVisible = true;
+    ROUTE_STATE.sameFareAreaResult = areaRes;
+
+    const btn = document.getElementById('btn-toggle-same-fare-area');
+    if (btn) {
+      btn.classList.add('is-active');
+      btn.setAttribute('aria-pressed', 'true');
+      btn.textContent = '同額エリアを非表示';
+    }
+
+    renderSameFareAreaPanel(areaRes);
+    renderSameFareAreaOnMap(areaRes, baseRes);
+  }
+
   function updateRouteSplitActionBar(baseResult) {
     const actionBar = document.getElementById('route-split-action-bar');
     const openBtn = document.getElementById('btn-open-split-modal');
+    const sameFareBtn = document.getElementById('btn-toggle-same-fare-area');
     const statusWrap = document.getElementById('route-split-action-status-wrap');
     const statusEl = document.getElementById('route-split-action-status');
     const clearActionBtn = document.getElementById('btn-clear-stopover-action');
@@ -13359,6 +13643,8 @@
 
     if (ROUTE_STATE.searchMode !== 'route' || !baseResult || !baseResult.success) {
       actionBar.style.display = 'none';
+      if (sameFareBtn) sameFareBtn.style.display = 'none';
+      resetSameFareAreaOverlay();
       return;
     }
 
@@ -13366,6 +13652,14 @@
     const check = isRouteEligibleForSplit(baseResult);
     openBtn.disabled = !check.eligible;
     openBtn.title = check.eligible ? '自動分割一覧・途中駅区切りを比較' : check.reason;
+
+    if (sameFareBtn) {
+      const sameFareEligible = isRouteEligibleForSameFareArea(baseResult);
+      sameFareBtn.style.display = sameFareEligible ? 'inline-flex' : 'none';
+      if (!sameFareEligible && ROUTE_STATE.sameFareAreaVisible) {
+        resetSameFareAreaOverlay();
+      }
+    }
 
     if (statusWrap && statusEl) {
       const hasStopover = Array.isArray(ROUTE_STATE.stopoverRanges) && ROUTE_STATE.stopoverRanges.length > 0;
@@ -14617,6 +14911,9 @@
       const stopoverHtml = t.stopoverAllowed
         ? '<span class="split-stopover-pill is-ok">途中下車可</span>'
         : '<span class="split-stopover-pill is-ng">下車前途無効</span>';
+      const fr = t.routeResult && t.routeResult.fareRules;
+      const dispDept = (fr && fr.displayDeptName) ? fr.displayDeptName : (t.deptName || '');
+      const dispDest = (fr && fr.displayDestName) ? fr.displayDestName : (t.destName || '');
       const marsStr = (t.routeResult && t.routeResult.marsString) ? t.routeResult.marsString : '';
 
       const item = document.createElement('div');
@@ -14626,7 +14923,7 @@
         <div class="split-preview-ticket-top">
           <div class="split-preview-ticket-route">
             <span class="cheapest-ticket-num" style="background:${color};">${idx + 1}</span>
-            <span>${escapeHtml(t.deptName || '')} → ${escapeHtml(t.destName || '')}</span>
+            <span>${escapeHtml(dispDept)} → ${escapeHtml(dispDest)}</span>
             ${stopoverUnlimitedHtml}
           </div>
           <span class="split-preview-ticket-fare">￥${(t.fare || 0).toLocaleString()}</span>
@@ -14850,6 +15147,9 @@
       const stopoverHtml = ticket.stopoverAllowed
         ? '<span class="split-stopover-pill is-ok">途中下車可</span>'
         : '<span class="split-stopover-pill is-ng">下車前途無効</span>';
+      const fr = ticket.routeResult && ticket.routeResult.fareRules;
+      const dispDept = (fr && fr.displayDeptName) ? fr.displayDeptName : (ticket.deptName || '');
+      const dispDest = (fr && fr.displayDestName) ? fr.displayDestName : (ticket.destName || '');
       const marsStr = (ticket.routeResult && ticket.routeResult.marsString) ? ticket.routeResult.marsString : '';
       return `
         <div class="split-manual-ticket-card" style="border-top: 3px solid ${color};">
@@ -14857,7 +15157,7 @@
             <span class="split-manual-ticket-role" style="background:${color};">${escapeHtml(title)}</span>
             <span class="split-manual-ticket-fare">￥${(ticket.fare || 0).toLocaleString()}</span>
           </div>
-          <div class="split-manual-ticket-stations">${escapeHtml(ticket.deptName || '')} → ${escapeHtml(ticket.destName || '')}</div>
+          <div class="split-manual-ticket-stations">${escapeHtml(dispDept)} → ${escapeHtml(dispDest)}</div>
           <div class="split-manual-ticket-specs">
             <span>営業キロ: ${ticket.totalKm ? ticket.totalKm.toFixed(1) : '0.0'} km</span>
             <span>有効日数: ${validText}</span>
@@ -14929,6 +15229,7 @@
     if (splitActionBar) splitActionBar.style.display = 'none';
     if (splitPanel) splitPanel.style.display = 'none';
     if (overlapGuide) overlapGuide.style.display = 'none';
+    resetSameFareAreaOverlay();
     if (!container) return;
     container.style.display = 'block';
     if (resultContainer) resultContainer.style.display = 'block';
@@ -15508,6 +15809,7 @@
 
     // 結果内分割パネル＆アクションバー＆重複ガイドの非表示＆初期化
     closeSplitCompareModal();
+    resetSameFareAreaOverlay();
     const splitActionBar = document.getElementById('route-split-action-bar');
     if (splitActionBar) splitActionBar.style.display = 'none';
     const stopoverRangeBar = document.getElementById('stopover-range-bar');
@@ -15714,6 +16016,7 @@
 
   function clearRouteMapLayers() {
     clearSectionHighlight();
+    clearSameFareAreaMapLayers();
     ROUTE_STATE.lastResult = null;
     updateRouteBgButtonUI();
 

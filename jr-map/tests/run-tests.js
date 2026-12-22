@@ -359,6 +359,55 @@ function executeCase(tc) {
     return { type: 'stopover-check', result: { success: true, allowed } };
   }
 
+  if (cmd === 'same-fare-area') {
+    const viaInputs = Array.isArray(inp.via) ? inp.via : [];
+    const deptRef = pickRefStation([inp.dest, ...viaInputs]);
+    const deptSt = resolveStationId(inp.dept, deptRef);
+    const destSt = resolveStationId(inp.dest, deptSt);
+
+    const viaSts = [];
+    let prev = deptSt;
+    for (const v of viaInputs) {
+      const vSt = resolveStationId(v, prev);
+      viaSts.push(vSt);
+      prev = vSt;
+    }
+
+    const shinkansenSegments = [];
+    if (Array.isArray(inp.shinkansenSegments)) {
+      for (const seg of inp.shinkansenSegments) {
+        const fSt = resolveStationId(seg.from, deptSt);
+        const tSt = resolveStationId(seg.to, fSt);
+        shinkansenSegments.push({ fromId: fSt.id, toId: tSt.id });
+      }
+    }
+
+    const routeRes = RouteEngine.searchMarsRoute(deptSt.id, viaSts.map(s => s.id), destSt.id, {
+      useShinkansen: !!inp.useShinkansen,
+      searchMode: inp.searchMode || 'shortest',
+      shinkansenSegments,
+      forceShinkansenOnlyInSegments: shinkansenSegments.length > 0,
+      fareType: inp.fareType || 'adult',
+      skipGeometry: true,
+      tracks: {}
+    });
+
+    if (!routeRes || !routeRes.success) {
+      return { type: 'same-fare-area', result: { success: false, error: routeRes ? routeRes.error : 'route failed' } };
+    }
+    if (typeof OptimizerEngine.findSameFareReachableEndpoints !== 'function') {
+      return { type: 'same-fare-area', result: { success: false, missingFn: true } };
+    }
+
+    const areaRes = OptimizerEngine.findSameFareReachableEndpoints(routeRes, {
+      fareType: inp.fareType || 'adult',
+      maxExtraKm: inp.maxExtraKm,
+      maxHops: inp.maxHops,
+      maxEvaluations: inp.maxEvaluations
+    });
+    return { type: 'same-fare-area', result: areaRes };
+  }
+
   throw new Error(`未対応コマンド: ${cmd}`);
 }
 
@@ -769,6 +818,35 @@ function assertCase(tc, execOut) {
       mismatches.push('OptimizerEngine.canStopoverAndDrop is not defined');
     } else if (exp.allowed !== undefined) {
       compareValue('allowed', res.allowed, exp.allowed, mismatches);
+    }
+  } else if (execOut.type === 'same-fare-area') {
+    if (res.missingFn) {
+      mismatches.push('OptimizerEngine.findSameFareReachableEndpoints is not defined');
+      return mismatches;
+    }
+    const fields = ['supported', 'baseFare'];
+    for (const k of fields) {
+      if (exp[k] !== undefined) compareValue(k, res[k], exp[k], mismatches);
+    }
+    if (exp.forwardMinCount !== undefined) {
+      const cnt = res.forward && Array.isArray(res.forward.frontierStations) ? res.forward.frontierStations.length : 0;
+      if (cnt < exp.forwardMinCount) mismatches.push(`forwardMinCount: expected >= ${exp.forwardMinCount}, got ${cnt}`);
+    }
+    if (exp.backwardMinCount !== undefined) {
+      const cnt = res.backward && Array.isArray(res.backward.frontierStations) ? res.backward.frontierStations.length : 0;
+      if (cnt < exp.backwardMinCount) mismatches.push(`backwardMinCount: expected >= ${exp.backwardMinCount}, got ${cnt}`);
+    }
+    if (Array.isArray(exp.forwardIncludes)) {
+      const names = (res.forward && Array.isArray(res.forward.frontierStations)) ? res.forward.frontierStations.map(s => s.stationName) : [];
+      for (const n of exp.forwardIncludes) {
+        if (!names.includes(n)) mismatches.push(`forwardIncludes: missing "${n}" in [${names.join(', ')}]`);
+      }
+    }
+    if (Array.isArray(exp.backwardIncludes)) {
+      const names = (res.backward && Array.isArray(res.backward.frontierStations)) ? res.backward.frontierStations.map(s => s.stationName) : [];
+      for (const n of exp.backwardIncludes) {
+        if (!names.includes(n)) mismatches.push(`backwardIncludes: missing "${n}" in [${names.join(', ')}]`);
+      }
     }
   } else if (execOut.type === 'cheapest') {
     const fields = ['baselineFare', 'cheapestFare', 'cheapestEffectiveFare'];

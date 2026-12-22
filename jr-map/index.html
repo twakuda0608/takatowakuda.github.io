@@ -457,17 +457,23 @@
 
           <!-- 経路検索モード：分割・区切り比較アクションバー -->
           <div id="route-split-action-bar" class="route-split-action-bar" style="display: none;">
-            <button type="button" id="btn-open-split-modal" class="btn-open-split-modal">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/>
-              </svg>
-              <span>分割・区切り比較</span>
-            </button>
+            <div class="route-split-action-buttons">
+              <button type="button" id="btn-open-split-modal" class="btn-open-split-modal">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/>
+                </svg>
+                <span>分割・区切り比較</span>
+              </button>
+              <button type="button" id="btn-toggle-same-fare-area" class="btn-toggle-same-fare-area" style="display: none;" aria-pressed="false">同額エリアを地図に表示</button>
+            </div>
             <div id="route-split-action-status-wrap" class="route-split-action-status-wrap" style="display: none;">
               <span id="route-split-action-status" class="route-split-action-status"></span>
               <button type="button" id="btn-clear-stopover-action" class="btn-clear-stopover-quick" style="display: none;">解除</button>
             </div>
           </div>
+
+          <!-- 同額エリア表示パネル（トグルON時のみ展開） -->
+          <div id="same-fare-area-panel" class="same-fare-area-panel" style="display: none;"></div>
 
           <!-- 適用中分割チケット切替パネル（モーダルで適用した時のみ表示） -->
           <div id="route-split-panel" class="route-split-panel" style="display: none;">

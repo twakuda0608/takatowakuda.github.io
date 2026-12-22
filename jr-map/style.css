@@ -4396,6 +4396,123 @@ label {
   margin-bottom: 8px;
 }
 
+.route-split-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-toggle-same-fare-area {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 11px;
+  background: #ffffff;
+  color: #059669;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-toggle-same-fare-area:hover {
+  background: #ecfdf5;
+  border-color: #10b981;
+}
+
+.btn-toggle-same-fare-area.is-active {
+  background: #059669;
+  color: #ffffff;
+  border-color: #059669;
+}
+
+.same-fare-area-panel {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.same-fare-area-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.same-fare-area-row-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.same-fare-area-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.same-fare-area-dot.is-forward {
+  background: #10b981;
+}
+
+.same-fare-area-dot.is-backward {
+  background: #0ea5e9;
+}
+
+.same-fare-area-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.same-fare-area-chip {
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.same-fare-area-chip:hover {
+  background: #d1fae5;
+  border-color: #10b981;
+}
+
+.same-fare-area-chip.is-backward {
+  border-color: #bae6fd;
+  background: #f0f9ff;
+  color: #0369a1;
+}
+
+.same-fare-area-chip.is-backward:hover {
+  background: #e0f2fe;
+  border-color: #0ea5e9;
+}
+
+.same-fare-area-empty,
+.same-fare-area-more {
+  font-size: 11px;
+  color: #64748b;
+}
+
 .btn-open-split-modal {
   display: inline-flex;
   align-items: center;
