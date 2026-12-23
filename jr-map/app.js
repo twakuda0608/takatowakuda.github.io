@@ -977,6 +977,7 @@
     const initialView = PRESETS.kanto;
     map = new maplibregl.Map({
       container: 'map',
+      fadeDuration: 0,
       style: {
         version: 8,
         name: 'JR Map Pure Vector',
@@ -4143,11 +4144,7 @@
             "text-halo-color": "#ffffff",
             "text-halo-width": 2.5,
             "text-halo-blur": 0.5,
-            "text-opacity": [
-              "interpolate", ["linear"], ["zoom"],
-              cfg.minZoom, 0,
-              cfg.fadeEnd, 1.0
-            ]
+            "text-opacity": 1.0
           }
         });
       });
@@ -4212,11 +4209,7 @@
           "text-halo-color": "#ffffff",
           "text-halo-width": 2.5,
           "text-halo-blur": 0.5,
-          "text-opacity": [
-            "interpolate", ["linear"], ["zoom"],
-            7.0, 0,
-            7.3, 1.0
-          ]
+          "text-opacity": 1.0
         }
       });
 
@@ -4697,7 +4690,6 @@
 
     // 3. 主要拠点駅 (Tier2)
     const tier2Min = isMobile ? 5.5 : 7.0;
-    const tier2FadeEnd = isMobile ? 5.9 : 7.3;
     ['major-tier2-dots', 'major-tier2-dot-colliders', 'major-tier2-labels'].forEach(id => {
       if (map.getLayer(id)) map.setLayerZoomRange(id, tier2Min, 24);
     });
@@ -4716,11 +4708,7 @@
         11, 13.0,
         15, 14.5
       ]);
-      map.setPaintProperty('major-tier2-labels', 'text-opacity', [
-        'interpolate', ['linear'], ['zoom'],
-        tier2Min, 0,
-        tier2FadeEnd, 1.0
-      ]);
+      map.setPaintProperty('major-tier2-labels', 'text-opacity', 1.0);
     }
 
     // 4. 一般駅の◯・駅名ラベル・コライダー (t1〜t4)
@@ -4753,11 +4741,7 @@
           14, 12.5,
           16, 13.5
         ]);
-        map.setPaintProperty(cfg.labelLayerId, 'text-opacity', [
-          'interpolate', ['linear'], ['zoom'],
-          cfg.minZoom, 0,
-          cfg.fadeEnd, 1.0
-        ]);
+        map.setPaintProperty(cfg.labelLayerId, 'text-opacity', 1.0);
       }
     });
   }
