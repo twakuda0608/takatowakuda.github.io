@@ -28,7 +28,6 @@
     "textColor": "#ffffff",
     "category": "tokyo-core",
     "isLoop": false,
-    "trackOffset": 8,
     "description": "東京の都心を一周する大動脈環状線。",
     "stations": [
       "shinagawa",
@@ -59,7 +58,6 @@
     "textColor": "#ffffff",
     "category": "kanagawa",
     "isLoop": false,
-    "trackOffset": -10,
     "description": "横浜〜磯子〜大船を結ぶ正式路線",
     "stations": [
       "yokohama",
@@ -85,7 +83,6 @@
     "textColor": "#ffffff",
     "category": "tokyo-core",
     "isLoop": false,
-    "trackOffset": 14,
     "description": "池袋〜板橋〜十条〜赤羽を結ぶ正式路線",
     "stations": [
       "ikebukuro",
@@ -136,7 +133,6 @@
     "textColor": "#ffffff",
     "category": "kanagawa",
     "isLoop": false,
-    "trackOffset": 16,
     "description": "東京〜熱海を結ぶ主要幹線",
     "stations": [
       "tokyo",
@@ -231,7 +227,6 @@
     "textColor": "#ffffff",
     "category": "kanagawa",
     "isLoop": false,
-    "trackOffset": -12,
     "description": "大船〜逗子〜横須賀〜久里浜を結ぶ正式路線",
     "stations": [
       "ofuna",
@@ -537,7 +532,6 @@
     "textColor": "#ffffff",
     "category": "saitama",
     "isLoop": false,
-    "trackOffset": 12,
     "description": "大宮から中山道に沿って熊谷・深谷を経て高崎に至る幹線。",
     "stations": [
       "takasaki",

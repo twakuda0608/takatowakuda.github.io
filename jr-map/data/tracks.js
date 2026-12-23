@@ -131,7 +131,7 @@
         [
           ...yosan0.slice(2496),
           ...uchikoToNiiya,
-          ...yosan1.slice(731, 824).reverse()
+          ...yosan1.slice(731, 823).reverse()
         ]
       ];
       tracks['shikoku-yosan'] = [
@@ -141,12 +141,15 @@
       ];
     }
 
-    // 2. 函館本線（砂原支線）
+    // 2. 函館本線（砂原支線: 大沼〜鹿部〜森）
     if (tracks['hokkaido-hakodate'] && tracks['hokkaido-hakodate'][0]) {
+      const hh0 = tracks['hokkaido-hakodate'][0];
+      const onumaIdx = hh0.findIndex(p => Math.abs(p[0] - 41.97612) < 0.0001 && Math.abs(p[1] - 140.67128) < 0.0001);
+      const sawaraEnd = onumaIdx >= 0 ? onumaIdx + 1 : 473;
       tracks['hokkaido-hakodate-sawara'] = [
         [
           [42.10888, 140.57403], // 森
-          ...tracks['hokkaido-hakodate'][0].slice(0, 481),
+          ...hh0.slice(0, sawaraEnd),
           [41.97202, 140.66937]  // 大沼
         ]
       ];
@@ -185,12 +188,14 @@
       ];
     }
 
-    // 6. 長崎本線（長与支線）
+    // 6. 長崎本線（長与支線: 浦上駅南側の折り返しトゲを除外）
     if (tracks['kyushu-nagasaki'] && tracks['kyushu-nagasaki'][1] && tracks['kyushu-nagasaki'][2]) {
+      const nk2 = tracks['kyushu-nagasaki'][2].slice(14, 31);
+      const urakamiNorthIdx = nk2.findIndex(p => p[0] > 32.76545);
       tracks['kyushu-nagasaki-nagayo'] = [
         [
           [32.76545, 129.86328], // 浦上
-          ...tracks['kyushu-nagasaki'][2].slice(14, 31),
+          ...(urakamiNorthIdx >= 0 ? nk2.slice(urakamiNorthIdx) : nk2),
           ...tracks['kyushu-nagasaki'][1],
           [32.8327, 129.98649]   // 喜々津
         ]
@@ -212,14 +217,15 @@
     if (tracks['tohoku-main'] && tracks['saikyo'] && tracks['saikyo'][0]) {
       const saikyoBranch = tracks['saikyo'][0].slice(67, 154);
       const rifuBranch = [
-        [38.30058, 140.95475], // 岩切
-        [38.30500, 140.95850],
-        [38.31000, 140.96350],
-        [38.31500, 140.96900],
-        [38.32000, 140.97450],
-        [38.32422, 140.97893], // 新利府
-        [38.32680, 140.98180],
-        [38.32935, 140.9848]   // 利府
+        [38.30058, 140.95475], // 岩切（本線接続）
+        [38.30094, 140.95533], // 岩切駅
+        [38.30480, 140.95950],
+        [38.30900, 140.96420],
+        [38.31320, 140.96880],
+        [38.31724, 140.97310], // 新利府駅
+        [38.32120, 140.97710],
+        [38.32530, 140.98110],
+        [38.32935, 140.98480]  // 利府駅
       ];
       // 尾久支線 (日暮里〜尾久〜赤羽 7.6km 実線形ポリライン)
       const okuBranch = [
@@ -347,11 +353,8 @@
       );
     }
 
-    prependPoint('keiyo', 0, [35.68093, 139.76667]); // 東京
-    ['shinkansen-tohoku', 'shinkansen-joetsu', 'shinkansen-hokuriku', 'shinkansen-yamagata', 'shinkansen-akita'].forEach(id => {
-      prependPoint(id, 0, [35.68093, 139.76667]);
-    });
-    prependPoint('sobu-main', 0, [35.68093, 139.76667]);
+    // 東京駅: 京葉線・総武本線・東北/上越/北陸/山形/秋田新幹線の在来線ホームへの無理な1点集約を除去
+    // （各路線は実ホーム座標から始まり、高ズーム時は乗換コネクタで結ばれる）
 
     // 総武本線（御茶ノ水〜秋葉原〜浅草橋〜両国〜錦糸町 緩行線）の線形補正
     if (tracks['sobu-main'] && tracks['sobu-main'][1]) {
@@ -432,10 +435,10 @@
       tracks['suigun-line'] = [ mainChain, branchChain ];
     }
 
+    // 強制的な1点集約を解除：東海道新幹線・山陽新幹線と元々0m一致する各新幹線の実ホーム接続を復元
+    // （東京の京葉線・総武本線・新幹線5路線、新大阪の東海道新幹線、博多の山陽新幹線）
     prependPoint('shinetsu-takasaki', 0, [36.32245, 139.01232]); // 高崎
     prependPoint('joetsu-line', 0, [36.32245, 139.01232]); // 高崎
-    appendPoint('shinkansen-tokaido', 0, [34.73348, 135.5001]); // 新大阪
-    appendPoint('shinkansen-sanyo', 0, [33.59006, 130.42065]); // 博多
     appendPoint('shinkansen-joetsu', 0, [37.91219, 139.06173]); // 新潟
     appendPoint('shinkansen-kyushu', 0, [31.58392, 130.54139]); // 鹿児島中央
     prependPoint('yonesaka-line', 0, [37.91206, 140.12878]); // 米沢
@@ -447,13 +450,99 @@
     prependPoint('uetsu-main', 0, [37.8003, 139.12121]); // 新津
     appendPoint('yahiko-line', 0, [37.62854, 138.97475]); // 東三条
 
-    if (tracks['tokaido'] && tracks['tokaido'][0]) {
-      tracks['tokaido'][0].splice(26, 0, [35.64575, 139.7476]); // 田町
-      prependPoint('tokaido', 0, [35.68093, 139.76667]); // 東京
+    // 東海道本線（東京〜品川間: 浜松町・田町・高輪ゲートウェイを正確に通過する軌道へ差し替え）
+    if (tracks['tokaido'] && tracks['tokaido'][0] && tracks['keihin-tohoku'] && tracks['keihin-tohoku'][0]) {
+      const tok0 = tracks['tokaido'][0];
+      const kt0 = tracks['keihin-tohoku'][0];
+      const ktYurakuchoStart = kt0.findIndex(p => Math.abs(p[0] - 35.67780) < 0.0001 && Math.abs(p[1] - 139.76552) < 0.0001);
+      const ktShinagawaEnd = kt0.findIndex(p => Math.abs(p[0] - 35.62927) < 0.0001 && Math.abs(p[1] - 139.73844) < 0.0001);
+      const tokShinagawaIdx = tok0.findIndex(p => Math.abs(p[0] - 35.62927) < 0.0001 && Math.abs(p[1] - 139.73844) < 0.0001);
+      if (ktYurakuchoStart >= 0 && ktShinagawaEnd > ktYurakuchoStart && tokShinagawaIdx >= 0) {
+        tracks['tokaido'][0] = [
+          [35.68093, 139.76667], // 東京
+          ...kt0.slice(ktYurakuchoStart, ktShinagawaEnd + 1), // 有楽町・新橋・浜松町・田町・高輪ゲートウェイ・品川
+          ...tok0.slice(tokShinagawaIdx + 1)
+        ];
+      } else {
+        prependPoint('tokaido', 0, [35.68093, 139.76667]); // 東京
+      }
     }
     prependPoint('yamanote', 0, [35.62863, 139.73849]); // 品川
-    if (tracks['tokai-tokaido'] && tracks['tokai-tokaido'][4]) {
-      tracks['tokai-tokaido'][4].splice(98, 0, [34.96935, 137.05999]); // 三河安城
+
+    // 重複折り返し・別線飛び出しゴミの除去
+    // 1) 東北本線: 松島付近から仙石線・高城町へ往復していた不要ループ除去
+    if (tracks['tohoku-main'] && tracks['tohoku-main'][0]) {
+      const th0 = tracks['tohoku-main'][0];
+      const loopStart = th0.findIndex((p, i) => i > 1300 && Math.abs(p[0] - 38.37869) < 0.00005 && Math.abs(p[1] - 141.06469) < 0.00005);
+      if (loopStart >= 0) {
+        const loopEnd = th0.findIndex((p, i) => i > loopStart && i - loopStart <= 20 && Math.abs(p[0] - 38.37869) < 0.00005 && Math.abs(p[1] - 141.06469) < 0.00005);
+        if (loopEnd > loopStart) {
+          th0.splice(loopStart + 1, loopEnd - loopStart);
+        }
+      }
+    }
+    // 2) 東海道本線（JR西日本）: 大阪駅ホーム西端以降の重複往復除去
+    if (tracks['tokaido-west'] && tracks['tokaido-west'][0]) {
+      const tw0 = tracks['tokaido-west'][0];
+      const osakaEnd = tw0.findIndex((p, i) => i > 1300 && Math.abs(p[0] - 34.70169) < 0.00005 && Math.abs(p[1] - 135.49322) < 0.00005);
+      if (osakaEnd >= 0) tracks['tokaido-west'][0] = tw0.slice(0, osakaEnd + 1);
+    }
+    if (tracks['tokaido-west'] && tracks['tokaido-west'][1]) {
+      const tw1 = tracks['tokaido-west'][1];
+      const osakaJoin = tw1.findIndex((p, i) => i > 300 && Math.abs(p[0] - 34.70169) < 0.00005 && Math.abs(p[1] - 135.49322) < 0.00005);
+      if (osakaJoin >= 0) tracks['tokaido-west'][1] = tw1.slice(0, osakaJoin + 1);
+    }
+    // 3) 山陽本線: 倉敷駅ホーム西端以降の重複往復除去
+    if (tracks['sanyo-main'] && tracks['sanyo-main'][18]) {
+      const sm18 = tracks['sanyo-main'][18];
+      const kuraEnd = sm18.findIndex(p => Math.abs(p[0] - 34.60097) < 0.00005 && Math.abs(p[1] - 133.76449) < 0.00005);
+      if (kuraEnd >= 0) tracks['sanyo-main'][18] = sm18.slice(0, kuraEnd + 1);
+    }
+    // 4) 御殿場線: 沼津駅東側〜西端の重複往復除去（沼津駅座標から東へ滑らかに開始）
+    if (tracks['tokai-gotemba'] && tracks['tokai-gotemba'][0]) {
+      const tg0 = tracks['tokai-gotemba'][0];
+      const numazuEast = tg0.findIndex((p, i) => i < 10 && Math.abs(p[0] - 35.10334) < 0.00005 && Math.abs(p[1] - 138.86085) < 0.00005);
+      if (numazuEast > 0) {
+        tracks['tokai-gotemba'][0] = [
+          [35.10304, 138.86019], // 沼津駅
+          ...tg0.slice(numazuEast)
+        ];
+      }
+    }
+    // 5) 鹿児島本線: 博多駅付近の引き上げ線往復除去
+    if (tracks['kyushu-kagoshima'] && tracks['kyushu-kagoshima'][9]) {
+      const kk9 = tracks['kyushu-kagoshima'][9];
+      if (kk9.length >= 15 && Math.abs(kk9[0][0] - kk9[14][0]) < 0.00005 && Math.abs(kk9[0][1] - kk9[14][1]) < 0.00005) {
+        tracks['kyushu-kagoshima'][9] = kk9.slice(14);
+      }
+    }
+    // 6) 東北本線: 岩切付近の不要往復ループ除去（2箇所）
+    if (tracks['tohoku-main'] && tracks['tohoku-main'][0]) {
+      const th0 = tracks['tohoku-main'][0];
+      for (let pass = 0; pass < 2; pass++) {
+        const s = th0.findIndex((p, i) => i > 1200 && i < 1350 && Math.abs(p[0] - 38.30138) < 0.00005 && Math.abs(p[1] - 140.95709) < 0.00005);
+        if (s < 0) break;
+        const e = th0.findIndex((p, i) => i > s && i - s <= 15 && Math.abs(p[0] - 38.30138) < 0.00005 && Math.abs(p[1] - 140.95709) < 0.00005);
+        if (e > s) th0.splice(s + 1, e - s);
+        else break;
+      }
+    }
+    // 7) 大船渡線・磐越西線: 同一座標に戻る不要往復ループ除去
+    if (tracks['ofunato-line'] && tracks['ofunato-line'][0]) {
+      const of0 = tracks['ofunato-line'][0];
+      const s = of0.findIndex((p, i) => i > 190 && i < 220 && Math.abs(p[0] - 38.97475) < 0.00005 && Math.abs(p[1] - 141.23725) < 0.00005);
+      if (s >= 0) {
+        const e = of0.findIndex((p, i) => i > s && i - s <= 10 && Math.abs(p[0] - 38.97475) < 0.00005 && Math.abs(p[1] - 141.23725) < 0.00005);
+        if (e > s) of0.splice(s + 1, e - s);
+      }
+    }
+    if (tracks['banetsu-west'] && tracks['banetsu-west'][0]) {
+      const bw0 = tracks['banetsu-west'][0];
+      const s = bw0.findIndex((p, i) => i > 350 && i < 380 && Math.abs(p[0] - 37.56659) < 0.00005 && Math.abs(p[1] - 139.94448) < 0.00005);
+      if (s >= 0) {
+        const e = bw0.findIndex((p, i) => i > s && i - s <= 10 && Math.abs(p[0] - 37.56659) < 0.00005 && Math.abs(p[1] - 139.94448) < 0.00005);
+        if (e > s) bw0.splice(s + 1, e - s);
+      }
     }
 
     // 東海道本線支線（品鶴線：品川〜西大井〜武蔵小杉〜新川崎〜鶴見 ＆ 相鉄・JR直通：武蔵小杉〜羽沢横浜国大）
@@ -474,9 +563,13 @@
 
     // 南武線（浜川崎支線：尻手〜八丁畷〜川崎新町〜小田栄〜浜川崎）
     if (tracks['nambu']) {
+      if (tracks['nambu'][0]) {
+        const nb0 = tracks['nambu'][0];
+        const idx = nb0.findIndex(p => Math.abs(p[0] - 35.53037) < 0.00005 && Math.abs(p[1] - 139.68459) < 0.00005);
+        if (idx >= 0) nb0.splice(idx + 1, 0, [35.53098, 139.68430]); // 尻手（本線上）
+      }
       tracks['nambu'].push([
-        [35.53037, 139.68459], // 尻手（本線接続）
-        [35.53098, 139.68430], // 尻手
+        [35.53098, 139.68430], // 尻手（本線接続）
         [35.52890, 139.68520],
         [35.52640, 139.68740],
         [35.52307, 139.69138], // 八丁畷
@@ -548,8 +641,7 @@
         [33.44592, 129.96870], // 唐津
         [33.43100, 129.97450],
         [33.41300, 129.97900],
-        [33.39326, 129.98127], // 山本
-        ch1[0]
+        ch1[0]                 // 山本北端接続（直後に山本駅を通過）
       ]);
     }
   }

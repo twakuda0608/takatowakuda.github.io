@@ -1056,7 +1056,12 @@
     'local-station-labels-t2',
     'local-station-labels-t1'
   ];
+  const TRANSFER_CONNECTOR_LAYERS = [
+    'transfer-connector-casing',
+    'transfer-connector-fill'
+  ];
   const STATION_DOT_LAYERS = [
+    'transfer-platform-dots',
     ...LOCAL_DOT_LAYER_IDS,
     'major-tier2-dots',
     'major-mega-dots'
@@ -3584,6 +3589,40 @@
     }
 
     // --- B. 駅データの準備 ---
+    // 新幹線と在来線など、物理的にホームが離れた複数路線駅（25m〜400m）の乗換コネクタ・ホーム丸を生成
+    function projectPointToLineChains(lat, lng, chains) {
+      let best = { d: Infinity, lat, lng };
+      if (!chains || chains.length === 0) return best;
+      const kx = 111320 * Math.cos(lat * Math.PI / 180);
+      const ky = 111320;
+      for (let ci = 0; ci < chains.length; ci++) {
+        const ch = chains[ci];
+        for (let i = 0; i < ch.length - 1; i++) {
+          let aLat = ch[i][0], aLng = ch[i][1];
+          let bLat = ch[i + 1][0], bLng = ch[i + 1][1];
+          if (aLat > 90) { const tmp = aLat; aLat = aLng; aLng = tmp; }
+          if (bLat > 90) { const tmp = bLat; bLat = bLng; bLng = tmp; }
+          const ax = (aLng - lng) * kx, ay = (aLat - lat) * ky;
+          const bx = (bLng - lng) * kx, by = (bLat - lat) * ky;
+          const dx = bx - ax, dy = by - ay;
+          const l2 = dx * dx + dy * dy;
+          const t = l2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+          const px = ax + t * dx, py = ay + t * dy;
+          const d = Math.hypot(px, py);
+          if (d < best.d) {
+            best = { d, lat: lat + py / ky, lng: lng + px / kx };
+          }
+        }
+      }
+      return best;
+    }
+
+    const transferConnectorFeatures = [];
+    const transferPlatformFeatures = [];
+    const TRANSFER_MIN_DIST_M = 25;
+    const TRANSFER_MAX_DIST_M = 450;
+    const TRANSFER_CLUSTER_M = 22;
+
     const stationFeatures = [];
     for (const stId in STATIONS) {
       const st = STATIONS[stId];
@@ -3611,9 +3650,193 @@
           coordinates: [st.lng, st.lat]
         }
       });
+
+      if (st.lines && st.lines.length >= 2) {
+        const kx = 111320 * Math.cos(st.lat * Math.PI / 180);
+        const ky = 111320;
+        const clusters = [];
+        // 新幹線は複数路線が同一ホームで直結して端点が駅中心から離れることがあるため、
+        // 最も駅中心に近い1路線のみを代表として評価する（近接済みなら重複コネクタを出さない）
+        let bestShink = null;
+        let hasCloseShink = false;
+        const convProjs = [];
+        for (let li = 0; li < st.lines.length; li++) {
+          const lid = st.lines[li];
+          const chains = TRACKS[lid];
+          if (!chains) continue;
+          const proj = projectPointToLineChains(st.lat, st.lng, chains);
+          if (lid.startsWith('shinkansen-')) {
+            if (proj.d <= TRANSFER_MIN_DIST_M) {
+              hasCloseShink = true;
+            } else if (proj.d <= TRANSFER_MAX_DIST_M && (!bestShink || proj.d < bestShink.d)) {
+              bestShink = { lid, d: proj.d, lat: proj.lat, lng: proj.lng, isShinkansen: true };
+            }
+          } else if (proj.d > TRANSFER_MIN_DIST_M && proj.d <= TRANSFER_MAX_DIST_M) {
+            convProjs.push({ lid, d: proj.d, lat: proj.lat, lng: proj.lng, isShinkansen: false });
+          }
+        }
+        const candidates = convProjs;
+        if (!hasCloseShink && bestShink) candidates.push(bestShink);
+
+        for (let li = 0; li < candidates.length; li++) {
+          const proj = candidates[li];
+          let matched = null;
+          for (let ci = 0; ci < clusters.length; ci++) {
+            const c = clusters[ci];
+            if (Math.hypot((proj.lng - c.lng) * kx, (proj.lat - c.lat) * ky) <= TRANSFER_CLUSTER_M) {
+              matched = c;
+              break;
+            }
+          }
+          if (matched) {
+            matched.sumLat += proj.lat;
+            matched.sumLng += proj.lng;
+            matched.count += 1;
+            matched.lat = matched.sumLat / matched.count;
+            matched.lng = matched.sumLng / matched.count;
+            if (proj.isShinkansen) matched.isShinkansen = true;
+          } else {
+            clusters.push({
+              lat: proj.lat,
+              lng: proj.lng,
+              sumLat: proj.lat,
+              sumLng: proj.lng,
+              count: 1,
+              isShinkansen: proj.isShinkansen
+            });
+          }
+        }
+        for (let ci = 0; ci < clusters.length; ci++) {
+          const c = clusters[ci];
+          transferConnectorFeatures.push({
+            type: "Feature",
+            properties: { id: st.id, isMega: isMega, isMajor: isMajor },
+            geometry: {
+              type: "LineString",
+              coordinates: [[st.lng, st.lat], [c.lng, c.lat]]
+            }
+          });
+          transferPlatformFeatures.push({
+            type: "Feature",
+            id: stId + "-plat-" + ci,
+            properties: {
+              id: st.id,
+              name: st.name,
+              pref: st.pref || "",
+              isMega: isMega,
+              isMajor: isMajor,
+              isShinkansen: c.isShinkansen
+            },
+            geometry: {
+              type: "Point",
+              coordinates: [c.lng, c.lat]
+            }
+          });
+        }
+      }
     }
 
     if (!map.getSource("stations-source")) {
+      map.addSource("transfer-connectors-source", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: transferConnectorFeatures
+        }
+      });
+
+      map.addSource("transfer-platforms-source", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: transferPlatformFeatures
+        }
+      });
+
+      // 0. 乗換駅のホーム連絡線（高ズーム時のみフェードイン表示）
+      map.addLayer({
+        id: "transfer-connector-casing",
+        type: "line",
+        source: "transfer-connectors-source",
+        minzoom: 12.6,
+        layout: {
+          "line-cap": "round",
+          "line-join": "round"
+        },
+        paint: {
+          "line-color": ["case", ["get", "isMega"], "#0f172a", "#334155"],
+          "line-width": [
+            "interpolate", ["linear"], ["zoom"],
+            12.6, 4.6,
+            14, 6.4,
+            16, 8.0
+          ],
+          "line-opacity": [
+            "interpolate", ["linear"], ["zoom"],
+            12.6, 0,
+            13.4, 1
+          ]
+        }
+      });
+
+      map.addLayer({
+        id: "transfer-connector-fill",
+        type: "line",
+        source: "transfer-connectors-source",
+        minzoom: 12.6,
+        layout: {
+          "line-cap": "round",
+          "line-join": "round"
+        },
+        paint: {
+          "line-color": "#ffffff",
+          "line-width": [
+            "interpolate", ["linear"], ["zoom"],
+            12.6, 2.2,
+            14, 3.2,
+            16, 4.2
+          ],
+          "line-opacity": [
+            "interpolate", ["linear"], ["zoom"],
+            12.6, 0,
+            13.4, 1
+          ]
+        }
+      });
+
+      // 0.5 乗換駅のサブホーム丸（離れた路線の上に配置）
+      map.addLayer({
+        id: "transfer-platform-dots",
+        type: "circle",
+        source: "transfer-platforms-source",
+        minzoom: 12.6,
+        paint: {
+          "circle-color": "#ffffff",
+          "circle-stroke-color": ["case", ["get", "isMega"], "#0f172a", "#334155"],
+          "circle-stroke-width": [
+            "interpolate", ["linear"], ["zoom"],
+            12.6, 1.8,
+            14, ["case", ["get", "isMega"], 2.6, ["get", "isMajor"], 2.3, 1.8]
+          ],
+          "circle-radius": [
+            "interpolate", ["linear"], ["zoom"],
+            12.6, ["case", ["get", "isMega"], 4.8, ["get", "isMajor"], 4.2, 3.8],
+            14, ["case", ["get", "isMega"], 5.6, ["get", "isMajor"], 4.8, 4.4],
+            16, ["case", ["get", "isMega"], 6.0, ["get", "isMajor"], 5.2, 4.8]
+          ],
+          "circle-opacity": [
+            "interpolate", ["linear"], ["zoom"],
+            12.6, 0,
+            13.4, 1
+          ],
+          "circle-stroke-opacity": [
+            "interpolate", ["linear"], ["zoom"],
+            12.6, 0,
+            13.4, 1
+          ]
+        }
+      });
+
       map.addSource("stations-source", {
         type: "geojson",
         data: {
@@ -4034,6 +4257,18 @@
         type: "FeatureCollection",
         features: stationFeatures
       });
+      if (map.getSource("transfer-connectors-source")) {
+        map.getSource("transfer-connectors-source").setData({
+          type: "FeatureCollection",
+          features: transferConnectorFeatures
+        });
+      }
+      if (map.getSource("transfer-platforms-source")) {
+        map.getSource("transfer-platforms-source").setData({
+          type: "FeatureCollection",
+          features: transferPlatformFeatures
+        });
+      }
     }
 
     // --- D. 経路探索ハイライトレイヤーの準備 ---
@@ -4045,6 +4280,9 @@
           features: []
         }
       });
+
+      // 駅名ラベルより下層にハイライト線を配置し、駅名が線の下に隠れるのを防ぐ
+      const labelBeforeId = LOCAL_LABEL_LAYER_IDS.find(id => map.getLayer(id)) || (map.getLayer("major-tier2-labels") ? "major-tier2-labels" : undefined);
 
       // --- 最安きっぷ サブ切符ハイライトレイヤー (アクティブ切符の下層・切符カラー対応) ---
       map.addLayer({
@@ -4059,7 +4297,7 @@
           "line-blur": 4,
           "line-opacity": 0.45
         }
-      });
+      }, labelBeforeId);
 
       map.addLayer({
         id: "route-sub-core",
@@ -4072,7 +4310,7 @@
           "line-width": 5.5,
           "line-opacity": 0.72
         }
-      });
+      }, labelBeforeId);
 
       map.addLayer({
         id: "route-glow",
@@ -4086,7 +4324,7 @@
           "line-blur": 6,
           "line-opacity": 0.7
         }
-      });
+      }, labelBeforeId);
 
       map.addLayer({
         id: "route-core",
@@ -4099,7 +4337,7 @@
           "line-width": 8,
           "line-opacity": 1.0
         }
-      });
+      }, labelBeforeId);
 
       map.addLayer({
         id: "route-shine",
@@ -4112,7 +4350,7 @@
           "line-width": 2.5,
           "line-opacity": 0.95
         }
-      });
+      }, labelBeforeId);
 
       map.addLayer({
         id: "route-shinkansen-glow",
@@ -4126,7 +4364,7 @@
           "line-blur": 6,
           "line-opacity": 0.75
         }
-      });
+      }, labelBeforeId);
 
       map.addLayer({
         id: "route-shinkansen-core",
@@ -4139,7 +4377,7 @@
           "line-width": 9,
           "line-opacity": 1.0
         }
-      });
+      }, labelBeforeId);
 
       map.addLayer({
         id: "route-shinkansen-stripe",
@@ -4153,7 +4391,7 @@
           "line-dasharray": [3, 2],
           "line-opacity": 0.95
         }
-      });
+      }, labelBeforeId);
 
       map.addLayer({
         id: "route-duplicate-glow",
@@ -4167,7 +4405,7 @@
           "line-blur": 6,
           "line-opacity": 0.8
         }
-      });
+      }, labelBeforeId);
 
       map.addLayer({
         id: "route-duplicate-core",
@@ -4180,7 +4418,7 @@
           "line-width": 9,
           "line-opacity": 1.0
         }
-      });
+      }, labelBeforeId);
 
       map.addLayer({
         id: "route-duplicate-stripe",
@@ -4194,7 +4432,7 @@
           "line-dasharray": [2, 2],
           "line-opacity": 0.95
         }
-      });
+      }, labelBeforeId);
 
       // --- D-2. 選択路線区間専用ハイライトレイヤーの準備 ---
       if (!map.getSource("route-section-focus-source")) {
@@ -4217,7 +4455,7 @@
             "line-blur": 6,
             "line-opacity": 0.75
           }
-        });
+        }, labelBeforeId);
 
         map.addLayer({
           id: "route-section-focus-casing",
@@ -4229,7 +4467,7 @@
             "line-width": 13,
             "line-opacity": 0.95
           }
-        });
+        }, labelBeforeId);
 
         map.addLayer({
           id: "route-section-focus-core",
@@ -4241,7 +4479,7 @@
             "line-width": 8,
             "line-opacity": 1.0
           }
-        });
+        }, labelBeforeId);
 
         map.addLayer({
           id: "route-section-focus-shine",
@@ -4253,7 +4491,7 @@
             "line-width": 2.5,
             "line-opacity": 0.9
           }
-        });
+        }, labelBeforeId);
       }
 
       // --- D-2. 通過路線強調表示の始点・終点駅 (WebGL ネイティブ GeoJSON レイヤー) ---
@@ -4838,7 +5076,7 @@
       if (map.getLayer('line-labels')) {
         map.setPaintProperty('line-labels', 'text-opacity', labelsOpacity);
       }
-      STATION_DOT_LAYERS.forEach(id => {
+      [...TRANSFER_CONNECTOR_LAYERS, ...STATION_DOT_LAYERS].forEach(id => {
         if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', stationVisibility);
       });
       STATION_COLLIDER_LAYERS.forEach(id => {
@@ -6644,7 +6882,7 @@
       if (map.getLayer('line-labels')) {
         map.setPaintProperty('line-labels', 'text-opacity', 0.48);
       }
-      STATION_DOT_LAYERS.forEach(id => {
+      [...TRANSFER_CONNECTOR_LAYERS, ...STATION_DOT_LAYERS].forEach(id => {
         if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
       });
       STATION_COLLIDER_LAYERS.forEach(id => {
@@ -15628,6 +15866,7 @@
         features: routeFeatures
       });
     }
+    applyRouteHighlightLabelAvoidance(routeFeatures);
 
     // 3. ピンの配置 (WebGL レイヤー route-pins-source)
     const pinFeatures = [];
@@ -16002,7 +16241,7 @@
     if (map.getLayer('line-labels')) {
       map.setPaintProperty('line-labels', 'text-opacity', getLineLabelsOpacityExpression());
     }
-    [...STATION_DOT_LAYERS, ...STATION_COLLIDER_LAYERS].forEach(id => {
+    [...TRANSFER_CONNECTOR_LAYERS, ...STATION_DOT_LAYERS, ...STATION_COLLIDER_LAYERS].forEach(id => {
       if (map.getLayer(id)) {
         map.setLayoutProperty(id, 'visibility', 'visible');
       }
@@ -16011,6 +16250,109 @@
       if (map.getLayer(id)) {
         map.setLayoutProperty(id, 'icon-ignore-placement', false);
       }
+    });
+  }
+
+  // 経路ハイライト表示時、駅名ラベルが太いハイライト線と重ならないよう退避・縁取り強化
+  function applyRouteHighlightLabelAvoidance(routeFeatures) {
+    if (!map) return;
+    const isMobile = (typeof window !== 'undefined' && window.innerWidth <= 768);
+    const localDefaultPadding = {};
+    getLocalDotTierConfigs(isMobile).forEach(cfg => {
+      localDefaultPadding[cfg.labelLayerId] = cfg.textPadding;
+    });
+    const baseOffsets = {
+      'major-mega-labels': 0.65,
+      'major-tier2-labels': 0.70
+    };
+    LOCAL_LABEL_LAYER_IDS.forEach(id => { baseOffsets[id] = 0.85; });
+
+    const hasHighlight = Array.isArray(routeFeatures) && routeFeatures.length > 0;
+    if (!hasHighlight) {
+      STATION_LABEL_LAYERS.forEach(id => {
+        if (!map.getLayer(id)) return;
+        try {
+          map.setLayoutProperty(id, 'text-anchor', 'left');
+          map.setLayoutProperty(id, 'text-offset', [baseOffsets[id] || 0.75, 0]);
+          const origPad = (id in localDefaultPadding) ? localDefaultPadding[id] : 8;
+          map.setLayoutProperty(id, 'text-padding', origPad);
+          map.setPaintProperty(id, 'text-halo-width', 2.5);
+          map.setPaintProperty(id, 'text-halo-blur', 0.5);
+        } catch (e) {}
+      });
+      return;
+    }
+
+    // ハイライト線を収集して各駅の直近進行方向（東西寄りか南北寄りか）を算出
+    const segs = [];
+    for (let fi = 0; fi < routeFeatures.length; fi++) {
+      const f = routeFeatures[fi];
+      if (!f || !f.geometry || f.geometry.type !== 'LineString') continue;
+      const coords = f.geometry.coordinates;
+      for (let i = 0; i < coords.length - 1; i++) {
+        const a = coords[i], b = coords[i + 1];
+        segs.push([a[0], a[1], b[0], b[1]]);
+      }
+    }
+
+    // 東西寄りのハイライト線近傍（0.8km以内）にある駅はラベルを上（anchor: "bottom"）へ退避
+    const horizontalStIds = [];
+    if (segs.length > 0) {
+      let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (s[0] < minLng) minLng = s[0]; if (s[0] > maxLng) maxLng = s[0];
+        if (s[2] < minLng) minLng = s[2]; if (s[2] > maxLng) maxLng = s[2];
+        if (s[1] < minLat) minLat = s[1]; if (s[1] > maxLat) maxLat = s[1];
+        if (s[3] < minLat) minLat = s[3]; if (s[3] > maxLat) maxLat = s[3];
+      }
+      const padLng = 0.012, padLat = 0.010;
+      const THRESH_M = 800;
+      for (const stId in STATIONS) {
+        const st = STATIONS[stId];
+        if (st.lng < minLng - padLng || st.lng > maxLng + padLng || st.lat < minLat - padLat || st.lat > maxLat + padLat) continue;
+        const kx = 111320 * Math.cos(st.lat * Math.PI / 180);
+        const ky = 111320;
+        let bestD = Infinity, bestDx = 0, bestDy = 0;
+        for (let i = 0; i < segs.length; i++) {
+          const s = segs[i];
+          if (st.lng < Math.min(s[0], s[2]) - padLng || st.lng > Math.max(s[0], s[2]) + padLng) continue;
+          if (st.lat < Math.min(s[1], s[3]) - padLat || st.lat > Math.max(s[1], s[3]) + padLat) continue;
+          const ax = (s[0] - st.lng) * kx, ay = (s[1] - st.lat) * ky;
+          const bx = (s[2] - st.lng) * kx, by = (s[3] - st.lat) * ky;
+          const dx = bx - ax, dy = by - ay;
+          const l2 = dx * dx + dy * dy;
+          const t = l2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+          const d = Math.hypot(ax + t * dx, ay + t * dy);
+          if (d < bestD) { bestD = d; bestDx = Math.abs(dx); bestDy = Math.abs(dy); }
+        }
+        if (bestD <= THRESH_M && bestDx > bestDy * 1.15) {
+          horizontalStIds.push(st.id);
+        }
+      }
+    }
+
+    const useMatch = horizontalStIds.length > 0;
+    STATION_LABEL_LAYERS.forEach(id => {
+      if (!map.getLayer(id)) return;
+      try {
+        const rightOff = (baseOffsets[id] || 0.75) + 0.35;
+        if (useMatch) {
+          map.setLayoutProperty(id, 'text-anchor', [
+            'match', ['get', 'id'], horizontalStIds, 'bottom', 'left'
+          ]);
+          map.setLayoutProperty(id, 'text-offset', [
+            'match', ['get', 'id'], horizontalStIds, ['literal', [0, -1.15]], ['literal', [rightOff, 0]]
+          ]);
+        } else {
+          map.setLayoutProperty(id, 'text-anchor', 'left');
+          map.setLayoutProperty(id, 'text-offset', [rightOff, 0]);
+        }
+        const origPad = (id in localDefaultPadding) ? localDefaultPadding[id] : 8;
+        map.setLayoutProperty(id, 'text-padding', Math.max(3, origPad - 3));
+        map.setPaintProperty(id, 'text-halo-width', 3.4);
+        map.setPaintProperty(id, 'text-halo-blur', 0.25);
+      } catch (e) {}
     });
   }
 
@@ -16028,6 +16370,7 @@
         features: []
       });
     }
+    applyRouteHighlightLabelAvoidance([]);
 
     // 発・経由・着ピン WebGL レイヤーをクリア
     const pinsSource = map && map.getSource('route-pins-source');
@@ -16318,6 +16661,7 @@
         features: routeFeatures
       });
     }
+    applyRouteHighlightLabelAvoidance(routeFeatures);
 
     // 3. 発・経由・着ピン (WebGL レイヤー route-pins-source へ登録)
     const pinFeatures = [];
