@@ -213,6 +213,7 @@
           <button type="button" class="btn-secondary btn-route-action" id="btn-add-via">経由追加</button>
           <button type="button" class="btn-secondary btn-route-action" id="btn-set-dest">着駅設定</button>
           <button type="button" class="btn-secondary btn-reach-action" id="btn-open-reach-from-sheet">距離・運賃マップ</button>
+          <button type="button" class="btn-favorite-save btn-favorite-station" id="btn-toggle-favorite-station" aria-label="お気に入り駅登録" title="自宅・最寄り駅として登録">☆ お気に入り駅</button>
         </div>
       </div>
     </div>
@@ -393,10 +394,11 @@
           <button type="button" id="btn-clear-route" class="btn-clear-route">クリア</button>
         </div>
 
-        <!-- お気に入り保存済みルート -->
+        <!-- お気に入り保存済みルート・お気に入り駅 -->
         <details id="route-favorites-details" class="route-history-details route-favorites-details" style="display: none;">
           <summary id="route-favorites-summary" class="route-history-summary">★ お気に入り (0件)</summary>
           <div class="route-history-body">
+            <div id="favorite-station-row" class="favorite-station-section" style="display: none;"></div>
             <div id="route-favorites-list" class="route-history-list"></div>
           </div>
         </details>

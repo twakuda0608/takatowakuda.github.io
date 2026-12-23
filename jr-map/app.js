@@ -5618,6 +5618,7 @@
     updateStationMarkerSizes();
     updateLabelsVisibility();
     updateSheetRouteActionButtons();
+    updateFavoriteStationButtonUI();
     updateStationSheetReachInfo(stId);
 
     // 5. カメラを可視領域中央へ移動 (シート位置・可視領域が確定した後に実行)
@@ -9300,7 +9301,7 @@
       setStationInputValue(deptInput, st);
       updateShinkansenCandidateChips();
       markInputChanged();
-    });
+    }, null, { showFavoriteWhenEmpty: true });
 
     // 着駅入力サジェスト (同名駅は発駅からの直線距離を優先)
     const destInput = document.getElementById('route-dest-input');
@@ -9315,7 +9316,7 @@
       setStationInputValue(destInput, st);
       updateShinkansenCandidateChips();
       markInputChanged();
-    }, () => getDeptStation());
+    }, () => getDeptStation(), { showFavoriteWhenEmpty: true });
 
     syncAllInputClearButtons();
 
@@ -10014,6 +10015,21 @@
         closeStationSheet({ skipRouteResume: true });
         toggleReachPanel(true);
         setReachOriginStation(st, { pan: false });
+      });
+    }
+
+    const toggleFavStationBtn = document.getElementById('btn-toggle-favorite-station');
+    if (toggleFavStationBtn) {
+      toggleFavStationBtn.addEventListener('click', () => {
+        if (!STATE.selectedStationId) return;
+        const st = STATIONS[STATE.selectedStationId];
+        if (!st) return;
+        const curFav = loadFavoriteStation();
+        if (curFav && curFav.id === st.id) {
+          clearFavoriteStation();
+        } else {
+          saveFavoriteStation(st);
+        }
       });
     }
   }
@@ -12143,6 +12159,134 @@
     updateFavoriteSaveButtonsUI();
   }
 
+  // お気に入り駅（自宅・最寄り駅1件）管理 (localStorage: jr_map_favorite_station_v1)
+  const FAVORITE_STATION_STORAGE_KEY = 'jr_map_favorite_station_v1';
+
+  function loadFavoriteStation() {
+    try {
+      const json = localStorage.getItem(FAVORITE_STATION_STORAGE_KEY);
+      if (!json) return null;
+      const parsed = JSON.parse(json);
+      if (!parsed || typeof parsed !== 'object' || typeof parsed.id !== 'string' || !parsed.id) {
+        return null;
+      }
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getFavoriteStationObj() {
+    const fav = loadFavoriteStation();
+    if (!fav || !fav.id) return null;
+    return (typeof STATIONS !== 'undefined' && STATIONS[fav.id]) ? STATIONS[fav.id] : null;
+  }
+
+  function saveFavoriteStation(stationOrId) {
+    const st = typeof stationOrId === 'string'
+      ? ((typeof STATIONS !== 'undefined' && STATIONS[stationOrId]) ? STATIONS[stationOrId] : null)
+      : stationOrId;
+    if (!st || !st.id) return null;
+    const item = {
+      id: st.id,
+      name: getStationUiName(st),
+      pref: st.pref || '',
+      kana: st.kana || '',
+      savedAt: Date.now()
+    };
+    try {
+      localStorage.setItem(FAVORITE_STATION_STORAGE_KEY, JSON.stringify(item));
+    } catch (e) {
+      console.warn('Failed to save favorite station:', e);
+    }
+    updateFavoriteStationButtonUI();
+    renderRouteFavorites();
+    return item;
+  }
+
+  function clearFavoriteStation() {
+    try {
+      localStorage.removeItem(FAVORITE_STATION_STORAGE_KEY);
+    } catch (e) {
+      console.warn('Failed to clear favorite station:', e);
+    }
+    updateFavoriteStationButtonUI();
+    renderRouteFavorites();
+  }
+
+  function updateFavoriteStationButtonUI() {
+    const btn = document.getElementById('btn-toggle-favorite-station');
+    if (!btn) return;
+    const fav = loadFavoriteStation();
+    const isSaved = !!(STATE.selectedStationId && fav && fav.id === STATE.selectedStationId);
+    btn.classList.toggle('is-saved', isSaved);
+    btn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+    if (isSaved) {
+      btn.textContent = '★ お気に入り済';
+      btn.setAttribute('aria-label', 'お気に入り駅解除');
+      btn.title = 'お気に入り駅を解除';
+    } else {
+      btn.textContent = '☆ お気に入り駅';
+      btn.setAttribute('aria-label', 'お気に入り駅登録');
+      btn.title = fav && fav.name
+        ? `お気に入り駅を変更（現在: ${fav.name}）`
+        : '自宅・最寄り駅として登録';
+    }
+  }
+
+  function renderFavoriteStationRow(favStation) {
+    const container = document.getElementById('favorite-station-row');
+    if (!container) return;
+    container.innerHTML = '';
+    if (!favStation) {
+      container.style.display = 'none';
+      return;
+    }
+
+    container.style.display = 'block';
+    const itemEl = document.createElement('div');
+    itemEl.className = 'route-history-item route-favorite-item favorite-station-item';
+
+    const mainEl = document.createElement('div');
+    mainEl.className = 'route-history-main';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'route-history-title favorite-station-title';
+    titleEl.textContent = `★ お気に入り駅: ${favStation.name || ''}`;
+
+    const subParts = [favStation.pref, favStation.kana].filter(Boolean);
+    if (subParts.length > 0) {
+      const subEl = document.createElement('div');
+      subEl.className = 'route-history-sub';
+      subEl.textContent = subParts.join('・');
+      mainEl.appendChild(titleEl);
+      mainEl.appendChild(subEl);
+    } else {
+      mainEl.appendChild(titleEl);
+    }
+
+    mainEl.addEventListener('click', () => {
+      if (favStation.id && STATIONS[favStation.id]) {
+        selectStation(favStation.id, true);
+      }
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-history-del';
+    delBtn.textContent = '✕';
+    delBtn.title = '解除';
+    delBtn.setAttribute('aria-label', 'お気に入り駅解除');
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      clearFavoriteStation();
+    });
+
+    itemEl.appendChild(mainEl);
+    itemEl.appendChild(delBtn);
+    container.appendChild(itemEl);
+  }
+
   function renderRouteFavorites() {
     const details = document.getElementById('route-favorites-details');
     const summary = document.getElementById('route-favorites-summary');
@@ -12150,17 +12294,36 @@
     if (!details || !summary || !list) return;
 
     const favs = loadRouteFavorites();
-    if (!favs || favs.length === 0) {
+    const favStationObj = getFavoriteStationObj();
+    const favStation = favStationObj
+      ? {
+          id: favStationObj.id,
+          name: getStationUiName(favStationObj),
+          pref: favStationObj.pref || '',
+          kana: favStationObj.kana || ''
+        }
+      : null;
+
+    renderFavoriteStationRow(favStation);
+
+    const hasRoutes = Array.isArray(favs) && favs.length > 0;
+    if (!hasRoutes && !favStation) {
       details.style.display = 'none';
       list.innerHTML = '';
       return;
     }
 
     details.style.display = 'block';
-    summary.textContent = `★ お気に入り (${favs.length}件)`;
+    if (favStation && hasRoutes) {
+      summary.textContent = `★ お気に入り (${favs.length}件・駅: ${favStation.name})`;
+    } else if (favStation) {
+      summary.textContent = `★ お気に入り (駅: ${favStation.name})`;
+    } else {
+      summary.textContent = `★ お気に入り (${favs.length}件)`;
+    }
     list.innerHTML = '';
 
-    favs.forEach(fav => {
+    (hasRoutes ? favs : []).forEach(fav => {
       const itemEl = document.createElement('div');
       itemEl.className = 'route-history-item route-favorite-item';
 
@@ -12599,11 +12762,63 @@
 
     let selectedIndex = -1;
     let currentMatches = [];
+    let isFavoriteCandidate = false;
 
     dropdownEl.addEventListener('mousedown', (e) => {
       // ドロップダウン項目クリック時に input の blur が先行して click を阻害するのを防ぐ
       e.preventDefault();
     });
+
+    function showFavoriteCandidateIfEmpty() {
+      if (!options.showFavoriteWhenEmpty) return false;
+      if (inputEl.value.trim()) return false;
+      const favSt = getFavoriteStationObj();
+      if (!favSt) {
+        isFavoriteCandidate = false;
+        currentMatches = [];
+        selectedIndex = -1;
+        dropdownEl.style.display = 'none';
+        return false;
+      }
+
+      isFavoriteCandidate = true;
+      currentMatches = [favSt];
+      selectedIndex = -1;
+      dropdownEl.innerHTML = '';
+
+      const item = document.createElement('div');
+      item.className = 'suggest-item suggest-item-favorite';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'suggest-st-name';
+      const starEl = document.createElement('span');
+      starEl.className = 'suggest-fav-star';
+      starEl.textContent = '★';
+      nameEl.appendChild(starEl);
+      nameEl.appendChild(document.createTextNode(getStationUiName(favSt)));
+
+      const metaEl = document.createElement('span');
+      metaEl.className = 'suggest-st-meta';
+      const badgeEl = document.createElement('span');
+      badgeEl.className = 'suggest-fav-badge';
+      badgeEl.textContent = 'お気に入り';
+      metaEl.appendChild(badgeEl);
+      metaEl.appendChild(document.createTextNode(`${favSt.pref}・${favSt.kana}`));
+
+      item.appendChild(nameEl);
+      item.appendChild(metaEl);
+
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onSelectCallback(favSt);
+        isFavoriteCandidate = false;
+        dropdownEl.style.display = 'none';
+      });
+
+      dropdownEl.appendChild(item);
+      dropdownEl.style.display = 'block';
+      return true;
+    }
 
     function updateHighlight() {
       const items = dropdownEl.querySelectorAll('.suggest-item');
@@ -12617,14 +12832,25 @@
       });
     }
 
+    inputEl.addEventListener('focus', () => {
+      showFavoriteCandidateIfEmpty();
+    });
+
+    inputEl.addEventListener('click', () => {
+      showFavoriteCandidateIfEmpty();
+    });
+
     inputEl.addEventListener('input', () => {
       inputEl.removeAttribute('data-id');
       const q = inputEl.value.trim();
       selectedIndex = -1;
       currentMatches = [];
+      isFavoriteCandidate = false;
 
       if (!q) {
-        dropdownEl.style.display = 'none';
+        if (!showFavoriteCandidateIfEmpty()) {
+          dropdownEl.style.display = 'none';
+        }
         return;
       }
 
@@ -12666,6 +12892,7 @@
           onSelectCallback(uniqueMatch);
         }
       }
+      isFavoriteCandidate = false;
       dropdownEl.style.display = 'none';
     });
 
@@ -12771,12 +12998,13 @@
         }
       } else if (e.key === 'Tab') {
         if (!e.shiftKey) {
-          if (isDropdownOpen && currentMatches.length > 0) {
+          if (isDropdownOpen && currentMatches.length > 0 && (!isFavoriteCandidate || selectedIndex >= 0)) {
             const targetSt = (selectedIndex >= 0 && selectedIndex < currentMatches.length)
               ? currentMatches[selectedIndex]
               : currentMatches[0];
             onSelectCallback(targetSt);
           }
+          isFavoriteCandidate = false;
           dropdownEl.style.display = 'none';
 
           const deptInput = document.getElementById('route-dept-input');
@@ -12854,7 +13082,8 @@
     });
 
     document.addEventListener('click', (e) => {
-      if (!inputEl.contains(e.target) && !dropdownEl.contains(e.target)) {
+      const clearBtn = inputEl.parentElement ? inputEl.parentElement.querySelector('.btn-input-clear') : null;
+      if (!inputEl.contains(e.target) && !dropdownEl.contains(e.target) && !(clearBtn && clearBtn.contains(e.target))) {
         dropdownEl.style.display = 'none';
       }
     });
@@ -16768,6 +16997,10 @@
       loadRouteFavorites,
       saveRouteFavorite,
       deleteRouteFavorite,
+      loadFavoriteStation,
+      saveFavoriteStation,
+      clearFavoriteStation,
+      getFavoriteStationObj,
       formatStationHtml,
       formatStationText,
       calcDirectShinkansenDistance,
@@ -16840,6 +17073,10 @@
       loadRouteFavorites,
       saveRouteFavorite,
       deleteRouteFavorite,
+      loadFavoriteStation,
+      saveFavoriteStation,
+      clearFavoriteStation,
+      getFavoriteStationObj,
       formatStationHtml,
       formatStationText,
       getRouteState: () => ROUTE_STATE,

@@ -5495,6 +5495,59 @@ label {
   color: #92400e;
 }
 
+.btn-favorite-station {
+  font-size: 12px;
+  padding: 7px 12px;
+  border-radius: 8px;
+}
+
+.favorite-station-section {
+  margin-bottom: 0;
+}
+
+.favorite-station-section + .route-history-list:not(:empty) {
+  margin-top: 6px;
+}
+
+.favorite-station-item {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+}
+
+.favorite-station-item:hover {
+  background: #fef3c7;
+}
+
+.favorite-station-title {
+  color: #92400e;
+}
+
+.suggest-item-favorite {
+  background: #fffdf5;
+}
+
+.suggest-item-favorite:hover {
+  background: #fef3c7;
+}
+
+.suggest-fav-star {
+  color: #d97706;
+  margin-right: 4px;
+}
+
+.suggest-fav-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #b45309;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 .route-favorites-details {
   border-color: #fde68a;
   background: #fffdf5;
