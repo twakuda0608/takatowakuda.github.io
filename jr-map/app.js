@@ -13023,6 +13023,14 @@
             } else if (searchBtn) {
               searchBtn.focus();
             }
+          } else if (inputEl === destInput) {
+            e.preventDefault();
+            const newRow = addViaStationRow();
+            markInputChanged();
+            if (newRow) {
+              const nextInput = newRow.querySelector('.route-via-input');
+              if (nextInput) nextInput.focus();
+            }
           } else if (inputEl.classList.contains('route-via-input')) {
             e.preventDefault();
             const isFilled = !!(inputEl.getAttribute('data-id') || inputEl.value.trim());
