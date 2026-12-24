@@ -1931,6 +1931,7 @@ body.theme-dark .sheet-header.jr-station-sign {
 
 .fare-type-group {
   display: inline-flex;
+  flex-shrink: 0;
   background: #f1f5f9;
   border-radius: 6px;
   padding: 2px;
@@ -1947,6 +1948,7 @@ body.theme-dark .sheet-header.jr-station-sign {
   border-radius: 4px;
   color: #64748b;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 .fare-type-btn:hover {
@@ -1965,9 +1967,12 @@ body.theme-dark .sheet-header.jr-station-sign {
   font-size: 12px;
   font-weight: 700;
   color: #475569;
+  min-width: 0;
 }
 .ticket-date-label {
   font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .ticket-date-input {
   border: 1px solid #cbd5e1;
@@ -1979,6 +1984,21 @@ body.theme-dark .sheet-header.jr-station-sign {
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .ticket-control-bar {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .fare-type-btn {
+    padding: 5px 9px;
+  }
+  .ticket-date-wrapper {
+    margin-left: auto;
+  }
 }
 
 /* =======================================================
@@ -2850,17 +2870,16 @@ body.theme-dark .sheet-header.jr-station-sign {
     display: flex !important;
   }
 
-  /* スマホ時の ✕ ボタン非表示 (下スワイプ閉鎖へ完全統一) */
-  #btn-sheet-close,
-  .sheet-top-spacer,
-  #btn-close-route,
-  #btn-route-summary-clear {
-    display: none !important;
-  }
+  /* スマホでも操作・アクセシビリティ用に閉じるボタンを維持し、ハンドルは中央揃えにする */
   .sheet-top-bar {
     display: flex !important;
-    justify-content: center !important;
-    padding: 8px 0 4px !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 6px 8px 2px !important;
+  }
+  .sheet-top-spacer {
+    width: 28px;
+    flex-shrink: 0;
   }
   .sheet-handle {
     margin: 0 auto !important;

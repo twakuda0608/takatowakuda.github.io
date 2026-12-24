@@ -72,7 +72,7 @@
     <!-- 右側マップ操作コントロール -->
     <div class="map-controls">
       <!-- 経路背景路線・駅の表示/薄く切替ボタン (経路ハイライト時のみ表示) -->
-      <button type="button" id="btn-toggle-route-bg" class="ctrl-btn ctrl-btn-standalone active" title="他路線・駅を表示する" aria-label="他路線・駅を表示する" style="display: none;">
+      <button type="button" id="btn-toggle-route-bg" class="ctrl-btn ctrl-btn-standalone active" title="他路線・駅表示" aria-label="他路線・駅表示" style="display: none;">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
       </button>
 
@@ -167,7 +167,7 @@
       <div class="sheet-top-bar" id="sheet-top-bar">
         <div class="sheet-top-spacer"></div>
         <div class="sheet-handle" id="sheet-handle"></div>
-        <button type="button" class="btn-sheet-close" id="btn-sheet-close" aria-label="閉">✕</button>
+        <button type="button" class="btn-sheet-close" id="btn-sheet-close" aria-label="閉じる">✕</button>
       </div>
       
       <div class="sheet-header jr-station-sign">
@@ -244,7 +244,7 @@
           </svg>
           <span>マルス経路探索</span>
         </div>
-        <button type="button" class="btn-panel-close" id="btn-close-route" aria-label="閉">✕</button>
+        <button type="button" class="btn-panel-close" id="btn-close-route" aria-label="閉じる">✕</button>
       </div>
 
       <div class="route-panel-body">
@@ -371,7 +371,7 @@
             </div>
             <!-- 手動追加用アコーディオン -->
             <details class="shinkansen-custom-details">
-              <summary class="shinkansen-custom-summary">その他の区間を手動指定</summary>
+              <summary class="shinkansen-custom-summary">その他区間手動指定</summary>
               <div class="shinkansen-add-row">
                 <div class="shinkansen-input-wrapper">
                   <input type="text" id="shinkansen-from-input" class="route-station-input" placeholder="乗車駅" autocomplete="off">
@@ -417,7 +417,7 @@
         <!-- 探索結果表示エリア -->
         <div id="route-result-container" class="route-result-container" style="display: none;">
           <!-- 条件変更後の再計算案内バー -->
-          <div id="route-stale-banner" class="route-stale-banner" style="display: none;" role="button" tabindex="0" title="クリックして再計算">
+          <div id="route-stale-banner" class="route-stale-banner" style="display: none;">
             <span class="route-stale-text">条件が変更されました — 「経路探索」で再計算できます</span>
             <button type="button" id="btn-recalc-stale" class="route-stale-recalc-btn">再計算</button>
           </div>
@@ -454,7 +454,7 @@
           <!-- 重複時ガイドバー（経路検索モードで重複区間発生時） -->
           <div id="route-overlap-guide" class="route-overlap-guide" style="display: none;">
             <div class="overlap-guide-text">重複あり（1枚発券不可）</div>
-            <button type="button" id="btn-overlap-to-cheapest" class="btn-overlap-to-cheapest">周遊・お得プランで計算 →</button>
+            <button type="button" id="btn-overlap-to-cheapest" class="btn-overlap-to-cheapest">周遊・お得プラン計算 →</button>
           </div>
 
           <!-- 経路検索モード：分割・区切り比較アクションバー -->
@@ -466,7 +466,7 @@
                 </svg>
                 <span>分割・区切り比較</span>
               </button>
-              <button type="button" id="btn-toggle-same-fare-area" class="btn-toggle-same-fare-area" style="display: none;" aria-pressed="false">同額エリアを地図に表示</button>
+              <button type="button" id="btn-toggle-same-fare-area" class="btn-toggle-same-fare-area" style="display: none;" aria-pressed="false">同額エリア表示</button>
             </div>
             <div id="route-split-action-status-wrap" class="route-split-action-status-wrap" style="display: none;">
               <span id="route-split-action-status" class="route-split-action-status"></span>
@@ -647,8 +647,8 @@
           <span>距離・運賃マップ</span>
         </div>
         <div class="reach-header-actions">
-          <button type="button" id="btn-reach-collapse" class="reach-compact-toggle-btn reach-collapse-btn" style="display: none;">地図を見る ▼</button>
-          <button type="button" class="btn-panel-close" id="btn-close-reach" aria-label="閉">✕</button>
+          <button type="button" id="btn-reach-collapse" class="reach-compact-toggle-btn reach-collapse-btn" style="display: none;">地図表示 ▼</button>
+          <button type="button" class="btn-panel-close" id="btn-close-reach" aria-label="閉じる">✕</button>
         </div>
       </div>
 
@@ -665,7 +665,7 @@
         </div>
         <div class="reach-compact-actions">
           <button type="button" id="btn-reach-expand" class="reach-compact-toggle-btn">詳細 ▲</button>
-          <button type="button" id="btn-close-reach-compact" class="btn-panel-close reach-compact-close" aria-label="閉">✕</button>
+          <button type="button" id="btn-close-reach-compact" class="btn-panel-close reach-compact-close" aria-label="閉じる">✕</button>
         </div>
       </div>
 
@@ -763,7 +763,7 @@
         </div>
         <p class="line-desc" id="banner-desc"></p>
       </div>
-      <button type="button" class="btn-banner-close" id="btn-banner-close" aria-label="閉">✕</button>
+      <button type="button" class="btn-banner-close" id="btn-banner-close" aria-label="閉じる">✕</button>
     </div>
 
     <!-- 凡例 (左下) -->
@@ -840,7 +840,7 @@
               </div>
               <div id="split-auto-preview-tickets" class="split-preview-tickets"></div>
               <div class="split-preview-actions">
-                <button type="button" id="btn-apply-auto-split" class="btn-split-apply">この分割を券面・地図に適用</button>
+                <button type="button" id="btn-apply-auto-split" class="btn-split-apply">券面・地図へ適用</button>
               </div>
             </div>
           </div>

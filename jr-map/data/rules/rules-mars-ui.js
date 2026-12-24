@@ -673,6 +673,102 @@
     };
   }
 
+  // =======================================================
+  // 12桁幹在識別記号 (東京〜熱海、米原〜新大阪、新下関〜博多)
+  // =======================================================
+  function segmentOverlapsRange(line, fromId, toId, targetStartId, targetEndId) {
+    if (!line || !line.stations) return false;
+    const stations = line.stations;
+    const fIdx = stations.indexOf(fromId);
+    const tIdx = stations.indexOf(toId);
+    if (fIdx === -1 || tIdx === -1 || fIdx === tIdx) return false;
+    const sIdx = stations.indexOf(targetStartId);
+    const eIdx = stations.indexOf(targetEndId);
+    if (sIdx === -1 || eIdx === -1) return false;
+
+    const segMin = Math.min(fIdx, tIdx);
+    const segMax = Math.max(fIdx, tIdx);
+    const targetMin = Math.min(sIdx, eIdx);
+    const targetMax = Math.max(sIdx, eIdx);
+
+    return Math.max(segMin, targetMin) < Math.min(segMax, targetMax);
+  }
+
+  function buildKanZaiMark(result, linesData) {
+    if (!result || !result.fullSegments || result.fullSegments.length === 0) {
+      return '';
+    }
+
+    const lines = Array.isArray(linesData) && linesData.length > 0
+      ? linesData
+      : (typeof window !== 'undefined' && Array.isArray(window.JR_LINES) ? window.JR_LINES : []);
+
+    const tokaidoShLine = lines.find(l => l.id === 'shinkansen-tokaido');
+    const sanyoSLine = lines.find(l => l.id === 'shinkansen-sanyo');
+    const tokaidoWestLine = lines.find(l => l.id === 'tokaido-west');
+    const kagoshimaLine = lines.find(l => l.id === 'kyushu-kagoshima');
+
+    let b1Sh = false, b1Z = false;
+    let b2Sh = false, b2Z = false;
+    let b3Sh = false, b3Z = false;
+
+    const shTokaidoTokyoAtami = new Set(['tokyo', 'shinagawa', 'shin-yokohama', 'odawara', 'atami']);
+    const shTokaidoMaibaraOsaka = new Set(['maibara', 'kyoto', 'shin-osaka']);
+    const shSanyoShimonosekiHakata = new Set(['shin-shimonoseki', 'kokura', 'hakata']);
+
+    result.fullSegments.forEach(seg => {
+      // 1. 東京〜熱海
+      if (seg.lineId === 'shinkansen-tokaido') {
+        if (segmentOverlapsRange(tokaidoShLine, seg.from, seg.to, 'tokyo', 'atami') ||
+            (shTokaidoTokyoAtami.has(seg.from) && shTokaidoTokyoAtami.has(seg.to))) {
+          b1Sh = true;
+        }
+      } else if (seg.lineId === 'tokaido') {
+        b1Z = true;
+      }
+
+      // 2. 米原〜新大阪
+      if (seg.lineId === 'shinkansen-tokaido') {
+        if (segmentOverlapsRange(tokaidoShLine, seg.from, seg.to, 'maibara', 'shin-osaka') ||
+            (shTokaidoMaibaraOsaka.has(seg.from) && shTokaidoMaibaraOsaka.has(seg.to))) {
+          b2Sh = true;
+        }
+      } else if (seg.lineId === 'tokaido-west') {
+        let osakaId = 'st-fzkz';
+        if (tokaidoWestLine && tokaidoWestLine.stations.indexOf(osakaId) === -1) osakaId = 'osaka';
+        if (segmentOverlapsRange(tokaidoWestLine, seg.from, seg.to, 'maibara', osakaId)) {
+          b2Z = true;
+        }
+      }
+
+      // 3. 新下関〜博多
+      if (seg.lineId === 'shinkansen-sanyo') {
+        if (segmentOverlapsRange(sanyoSLine, seg.from, seg.to, 'shin-shimonoseki', 'hakata') ||
+            (shSanyoShimonosekiHakata.has(seg.from) && shSanyoShimonosekiHakata.has(seg.to))) {
+          b3Sh = true;
+        }
+      } else if (seg.lineId === 'kyushu-sanyo') {
+        b3Z = true;
+      } else if (seg.lineId === 'kyushu-kagoshima') {
+        let mojiId = 'st-pw1k';
+        if (kagoshimaLine && kagoshimaLine.stations.indexOf(mojiId) === -1) mojiId = 'moji';
+        if (segmentOverlapsRange(kagoshimaLine, seg.from, seg.to, mojiId, 'hakata')) {
+          b3Z = true;
+        }
+      }
+    });
+
+    if (!b1Sh && !b1Z && !b2Sh && !b2Z && !b3Sh && !b3Z) {
+      return '';
+    }
+
+    const part1 = b1Sh ? '■■■■' : (b1Z ? '□□□□' : '・・・・');
+    const part2 = b2Sh ? '■■■■' : (b2Z ? '□□□□' : '・・・・');
+    const part3 = b3Sh ? '■■■■' : (b3Z ? '□□□□' : '・・・・');
+
+    return part1 + part2 + part3;
+  }
+
   const RulesMarsUi = {
     MARS_LINE_NAMES,
     MARS_DUPLICATE_STATION_MAP,
@@ -686,7 +782,9 @@
     MARS_SHINKANSEN_CONV_JUNCTIONS,
     calcMarsViaBytes,
     applyMarsShortNames,
-    splitMarsViaByBytes
+    splitMarsViaByBytes,
+    segmentOverlapsRange,
+    buildKanZaiMark
   };
 
   if (typeof window !== 'undefined') window.JR_RULES_MARS_UI = RulesMarsUi;

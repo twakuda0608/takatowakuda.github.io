@@ -6,6 +6,15 @@
 (function () {
   'use strict';
 
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   // --- 定数 & 状態管理 ---
   const STATIONS = (typeof window !== 'undefined' && window.JR_STATIONS) ? window.JR_STATIONS : ((typeof require !== 'undefined') ? (require('./data/build-data.js').JR_STATIONS || {}) : {});
   const LINES = (typeof window !== 'undefined' && window.JR_LINES) ? window.JR_LINES : ((typeof require !== 'undefined') ? (require('./data/build-data.js').JR_LINES || []) : []);
@@ -1043,6 +1052,17 @@
         }
       }, 100);
     });
+
+    // オフライン・CDN障害等でフォント・スタイル読込が失敗した際に1回だけ控えめに通知
+    let mapErrorNotified = false;
+    map.on('error', (err) => {
+      if (mapErrorNotified) return;
+      const msg = (err && err.error && err.error.message) ? String(err.error.message) : '';
+      if (/font|glyph|style|network|failed to fetch/i.test(msg)) {
+        mapErrorNotified = true;
+        showToast('一部の地図データの読み込みに失敗しました', 3000);
+      }
+    });
   }
 
   const LOCAL_DOT_LAYER_IDS = [
@@ -1172,7 +1192,7 @@
             const pinHits = map.queryRenderedFeatures(e.point, { layers: pinLayers });
             if (pinHits && pinHits.length > 0 && pinHits[0].properties && pinHits[0].properties.title) {
               const pinCoords = pinHits[0].geometry.coordinates.slice();
-              hoverPopup.setLngLat(pinCoords).setHTML(`<div class="station-hover-tooltip">${pinHits[0].properties.title}</div>`).addTo(map);
+              hoverPopup.setLngLat(pinCoords).setHTML(`<div class="station-hover-tooltip">${escapeHtml(pinHits[0].properties.title)}</div>`).addTo(map);
               return;
             }
           }
@@ -1180,7 +1200,7 @@
           const coords = f.geometry.coordinates.slice();
           const overlayTip = getZoneOverlayTooltipAtPoint(e.point);
           const reachTip = (!overlayTip && isReachMapActive()) ? getReachTooltipText(f.properties.id) : '';
-          const labelHtml = overlayTip || reachTip || f.properties.name;
+          const labelHtml = overlayTip || escapeHtml(reachTip || f.properties.name);
           hoverPopup.setLngLat(coords).setHTML(`<div class="station-hover-tooltip">${labelHtml}</div>`).addTo(map);
         }
       });
@@ -5087,13 +5107,13 @@
       if (isDim) {
         btn.innerHTML = svgEyeOff;
         btn.classList.add('active');
-        btn.title = '他路線・駅を表示する';
-        btn.setAttribute('aria-label', '他路線・駅を表示する');
+        btn.title = '他路線・駅表示';
+        btn.setAttribute('aria-label', '他路線・駅表示');
       } else {
         btn.innerHTML = svgEye;
         btn.classList.remove('active');
-        btn.title = '他路線・駅を薄くする';
-        btn.setAttribute('aria-label', '他路線・駅を薄くする');
+        btn.title = '他路線・駅淡色表示';
+        btn.setAttribute('aria-label', '他路線・駅淡色表示');
       }
     } else {
       btn.style.display = 'none';
@@ -5492,7 +5512,7 @@
         badge.className = 'line-badge-item';
         badge.style.background = line.color;
         badge.style.color = line.textColor || '#fff';
-        badge.innerHTML = `${line.code ? `<span class="line-badge-code">${line.code}</span>` : ''} <span>${line.name}</span>`;
+        badge.innerHTML = `${line.code ? `<span class="line-badge-code">${escapeHtml(line.code)}</span>` : ''} <span>${escapeHtml(line.name)}</span>`;
         linesContainer.appendChild(badge);
       });
     }
@@ -5522,12 +5542,12 @@
             linkContent = '<span class="adj-none">単独区間</span>';
           } else {
             const prevHtml = prevList
-              .map(id => STATIONS[id] ? `<span class="adj-link" data-id="${id}">${getStationUiName(STATIONS[id])}</span>` : '')
+              .map(id => STATIONS[id] ? `<span class="adj-link" data-id="${escapeHtml(id)}">${escapeHtml(getStationUiName(STATIONS[id]))}</span>` : '')
               .filter(Boolean)
               .join('・');
 
             const nextHtml = nextList
-              .map(id => STATIONS[id] ? `<span class="adj-link" data-id="${id}">${getStationUiName(STATIONS[id])}</span>` : '')
+              .map(id => STATIONS[id] ? `<span class="adj-link" data-id="${escapeHtml(id)}">${escapeHtml(getStationUiName(STATIONS[id]))}</span>` : '')
               .filter(Boolean)
               .join('・');
 
@@ -5553,8 +5573,8 @@
           const row = document.createElement('div');
           row.className = 'adj-row';
           row.innerHTML = `
-            <span class="line-badge-item adj-line-badge" style="background:${line.color};color:${line.textColor || '#fff'};">
-              ${line.code ? `<span class="line-badge-code">${line.code}</span>` : ''}<span>${line.name}</span>
+            <span class="line-badge-item adj-line-badge" style="background:${escapeHtml(line.color)};color:${escapeHtml(line.textColor || '#fff')};">
+              ${line.code ? `<span class="line-badge-code">${escapeHtml(line.code)}</span>` : ''}<span>${escapeHtml(line.name)}</span>
             </span>
             <div class="adj-stations">
               ${linkContent}
@@ -5795,10 +5815,10 @@
         item.className = `search-item ${idx === 0 ? 'active' : ''}`;
         item.innerHTML = `
           <div class="search-item-info">
-            <span class="search-item-name">${getStationUiName(st)}</span>
-            <span class="search-item-kana">${st.kana || ''}</span>
+            <span class="search-item-name">${escapeHtml(getStationUiName(st))}</span>
+            <span class="search-item-kana">${escapeHtml(st.kana || '')}</span>
           </div>
-          <span class="search-item-pref">${st.pref}</span>
+          <span class="search-item-pref">${escapeHtml(st.pref || '')}</span>
         `;
         item.addEventListener('mouseenter', () => {
           selectedIndex = idx;
@@ -6595,6 +6615,11 @@
 
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
+        const imgModal = document.getElementById('ticket-image-save-modal');
+        if (imgModal) return;
+        const favModal = document.getElementById('favorite-save-modal');
+        if (favModal && favModal.style.display !== 'none') return;
+        if (ROUTE_STATE.splitModalOpen) return;
         const openDropdowns = Array.from(document.querySelectorAll('.route-suggest-dropdown, #search-results'))
           .filter(el => el.style.display !== 'none');
         if (openDropdowns.length > 0) {
@@ -7249,11 +7274,11 @@
           const rightVal = `${item.km.toFixed(1)} km`;
           btn.innerHTML = `
             <span class="reach-matched-main">
-              <span class="reach-matched-line-dot" style="background:${item.lineColor};"></span>
-              <span class="reach-matched-name">${stName}</span>
-              <span class="reach-matched-sub">${lineLabel}</span>
+              <span class="reach-matched-line-dot" style="background:${escapeHtml(item.lineColor)};"></span>
+              <span class="reach-matched-name">${escapeHtml(stName)}</span>
+              <span class="reach-matched-sub">${escapeHtml(lineLabel)}</span>
             </span>
-            <span class="reach-matched-val">${rightVal}</span>
+            <span class="reach-matched-val">${escapeHtml(rightVal)}</span>
           `;
           frag.appendChild(btn);
         }
@@ -9242,7 +9267,7 @@
       const tag = document.createElement('span');
       tag.className = 'shinkansen-seg-tag';
       tag.innerHTML = `
-        <span>🚄 ${seg.fromName} → ${seg.toName}</span>
+        <span>🚄 ${escapeHtml(seg.fromName)} → ${escapeHtml(seg.toName)}</span>
         <button type="button" class="btn-swap-seg" aria-label="向き反転" title="乗車駅と降車駅の向きを反転">⇄</button>
         <button type="button" class="btn-del-seg" aria-label="削除" title="削除">✕</button>
       `;
@@ -9642,14 +9667,9 @@
     }
     const staleBanner = document.getElementById('route-stale-banner');
     if (staleBanner) {
-      staleBanner.addEventListener('click', () => {
+      staleBanner.addEventListener('click', (e) => {
+        if (e.target && e.target.closest && e.target.closest('#btn-recalc-stale')) return;
         executeRouteSearch();
-      });
-      staleBanner.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          executeRouteSearch();
-        }
       });
     }
 
@@ -10071,16 +10091,18 @@
   };
 
   function formatStationHtml(name, isZone) {
+    const safeName = escapeHtml(name);
     if (isZone && ZONE_SYMBOL_MAP[name]) {
       const zm = ZONE_SYMBOL_MAP[name];
-      return `<span class="zone-symbol-badge ${zm.type}">${zm.char}</span>${name}`;
+      return `<span class="zone-symbol-badge ${escapeHtml(zm.type)}">${escapeHtml(zm.char)}</span>${safeName}`;
     }
-    const hasBrackets = name.includes('(') || name.includes(')') || name.includes('（') || name.includes('）');
-    if (!hasBrackets && name.length >= 2 && name.length <= 4) {
-      const chars = Array.from(name).map(c => `<span class="st-char">${c}</span>`).join('');
-      return `<span class="station-chars-spread len-${name.length}">${chars}</span>`;
+    const raw = String(name == null ? '' : name);
+    const hasBrackets = raw.includes('(') || raw.includes(')') || raw.includes('（') || raw.includes('）');
+    if (!hasBrackets && raw.length >= 2 && raw.length <= 4) {
+      const chars = Array.from(raw).map(c => `<span class="st-char">${escapeHtml(c)}</span>`).join('');
+      return `<span class="station-chars-spread len-${raw.length}">${chars}</span>`;
     }
-    return name;
+    return safeName;
   }
 
   function formatStationText(name, isZone) {
@@ -10092,100 +10114,16 @@
   }
 
   // =======================================================
-  // 12桁幹在識別記号 (東京〜熱海、米原〜新大阪、新下関〜博多)
+  // 12桁幹在識別記号 (rules-mars-ui.js 単一真実源へ委譲)
   // =======================================================
-  function segmentOverlapsRange(line, fromId, toId, targetStartId, targetEndId) {
-    if (!line || !line.stations) return false;
-    const stations = line.stations;
-    const fIdx = stations.indexOf(fromId);
-    const tIdx = stations.indexOf(toId);
-    if (fIdx === -1 || tIdx === -1 || fIdx === tIdx) return false;
-    const sIdx = stations.indexOf(targetStartId);
-    const eIdx = stations.indexOf(targetEndId);
-    if (sIdx === -1 || eIdx === -1) return false;
-
-    const segMin = Math.min(fIdx, tIdx);
-    const segMax = Math.max(fIdx, tIdx);
-    const targetMin = Math.min(sIdx, eIdx);
-    const targetMax = Math.max(sIdx, eIdx);
-
-    return Math.max(segMin, targetMin) < Math.min(segMax, targetMax);
-  }
-
   function buildKanZaiMark(result) {
-    if (!result || !result.fullSegments || result.fullSegments.length === 0) {
-      return '';
-    }
-
     const linesData = (typeof LINES !== 'undefined' && Array.isArray(LINES) && LINES.length > 0)
       ? LINES
       : (typeof window !== 'undefined' && window.JR_LINES ? window.JR_LINES : []);
-
-    const tokaidoShLine = linesData.find(l => l.id === 'shinkansen-tokaido');
-    const sanyoSLine = linesData.find(l => l.id === 'shinkansen-sanyo');
-    const tokaidoEastLine = linesData.find(l => l.id === 'tokaido');
-    const tokaidoWestLine = linesData.find(l => l.id === 'tokaido-west');
-    const kagoshimaLine = linesData.find(l => l.id === 'kyushu-kagoshima');
-
-    let b1Sh = false, b1Z = false;
-    let b2Sh = false, b2Z = false;
-    let b3Sh = false, b3Z = false;
-
-    const shTokaidoTokyoAtami = new Set(['tokyo', 'shinagawa', 'shin-yokohama', 'odawara', 'atami']);
-    const shTokaidoMaibaraOsaka = new Set(['maibara', 'kyoto', 'shin-osaka']);
-    const shSanyoShimonosekiHakata = new Set(['shin-shimonoseki', 'kokura', 'hakata']);
-
-    result.fullSegments.forEach(seg => {
-      // 1. 東京〜熱海
-      if (seg.lineId === 'shinkansen-tokaido') {
-        if (segmentOverlapsRange(tokaidoShLine, seg.from, seg.to, 'tokyo', 'atami') ||
-            (shTokaidoTokyoAtami.has(seg.from) && shTokaidoTokyoAtami.has(seg.to))) {
-          b1Sh = true;
-        }
-      } else if (seg.lineId === 'tokaido') {
-        b1Z = true;
-      }
-
-      // 2. 米原〜新大阪
-      if (seg.lineId === 'shinkansen-tokaido') {
-        if (segmentOverlapsRange(tokaidoShLine, seg.from, seg.to, 'maibara', 'shin-osaka') ||
-            (shTokaidoMaibaraOsaka.has(seg.from) && shTokaidoMaibaraOsaka.has(seg.to))) {
-          b2Sh = true;
-        }
-      } else if (seg.lineId === 'tokaido-west') {
-        let osakaId = 'st-fzkz';
-        if (tokaidoWestLine && tokaidoWestLine.stations.indexOf(osakaId) === -1) osakaId = 'osaka';
-        if (segmentOverlapsRange(tokaidoWestLine, seg.from, seg.to, 'maibara', osakaId)) {
-          b2Z = true;
-        }
-      }
-
-      // 3. 新下関〜博多
-      if (seg.lineId === 'shinkansen-sanyo') {
-        if (segmentOverlapsRange(sanyoSLine, seg.from, seg.to, 'shin-shimonoseki', 'hakata') ||
-            (shSanyoShimonosekiHakata.has(seg.from) && shSanyoShimonosekiHakata.has(seg.to))) {
-          b3Sh = true;
-        }
-      } else if (seg.lineId === 'kyushu-sanyo') {
-        b3Z = true;
-      } else if (seg.lineId === 'kyushu-kagoshima') {
-        let mojiId = 'st-pw1k';
-        if (kagoshimaLine && kagoshimaLine.stations.indexOf(mojiId) === -1) mojiId = 'moji';
-        if (segmentOverlapsRange(kagoshimaLine, seg.from, seg.to, mojiId, 'hakata')) {
-          b3Z = true;
-        }
-      }
-    });
-
-    if (!b1Sh && !b1Z && !b2Sh && !b2Z && !b3Sh && !b3Z) {
-      return '';
-    }
-
-    const part1 = b1Sh ? '■■■■' : (b1Z ? '□□□□' : '・・・・');
-    const part2 = b2Sh ? '■■■■' : (b2Z ? '□□□□' : '・・・・');
-    const part3 = b3Sh ? '■■■■' : (b3Z ? '□□□□' : '・・・・');
-
-    return part1 + part2 + part3;
+    const fn = (typeof window !== 'undefined' && window.JR_FARE_RULES_DATA && typeof window.JR_FARE_RULES_DATA.buildKanZaiMark === 'function')
+      ? window.JR_FARE_RULES_DATA.buildKanZaiMark
+      : null;
+    return fn ? fn(result, linesData) : '';
   }
 
   // JR 6社別地紋記号
@@ -11618,7 +11556,7 @@
       <div class="ticket-save-modal-card" role="dialog" aria-modal="true" aria-label="きっぷ画像保存">
         <div class="ticket-save-modal-header">
           <span class="ticket-save-modal-title">アルバム保存</span>
-          <button type="button" class="ticket-save-modal-close" aria-label="閉">✕</button>
+          <button type="button" class="ticket-save-modal-close" aria-label="閉じる">✕</button>
         </div>
         <p class="ticket-save-modal-hint">画像を長押しして「写真に保存」を選択してください</p>
         <div class="ticket-save-modal-img-wrap">
@@ -11626,7 +11564,7 @@
         </div>
         <div class="ticket-save-modal-actions">
           <button type="button" class="btn-secondary btn-sm ticket-save-copy-link">URLコピー</button>
-          <button type="button" class="btn-secondary btn-sm ticket-save-done-btn">閉</button>
+          <button type="button" class="btn-secondary btn-sm ticket-save-done-btn">閉じる</button>
         </div>
       </div>
     `;
@@ -11635,12 +11573,20 @@
     imgEl.src = imgUrl;
     imgEl.dataset.blobUrl = imgUrl;
 
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeModal();
+      }
+    };
     const closeModal = () => {
+      document.removeEventListener('keydown', onKeyDown);
       if (imgUrl && imgUrl.startsWith('blob:')) {
         setTimeout(() => URL.revokeObjectURL(imgUrl), 500);
       }
       modal.remove();
     };
+    document.addEventListener('keydown', onKeyDown);
 
     modal.querySelector('.ticket-save-modal-backdrop').addEventListener('click', closeModal);
     modal.querySelector('.ticket-save-modal-close').addEventListener('click', closeModal);
@@ -11988,8 +11934,11 @@
   function saveRouteFavoritesList(list) {
     try {
       localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(list));
+      return true;
     } catch (e) {
       console.warn('Failed to save route favorites:', e);
+      showToast('保存容量不足などのためお気に入りを保存できませんでした', 2800);
+      return false;
     }
   }
 
@@ -12134,7 +12083,8 @@
 
     favs.unshift(item);
     if (favs.length > MAX_FAVORITES_COUNT) favs.length = MAX_FAVORITES_COUNT;
-    saveRouteFavoritesList(favs);
+    const ok = saveRouteFavoritesList(favs);
+    if (!ok) return null;
     renderRouteFavorites();
     updateFavoriteSaveButtonsUI();
     return item;
@@ -12198,6 +12148,8 @@
       localStorage.setItem(FAVORITE_STATION_STORAGE_KEY, JSON.stringify(item));
     } catch (e) {
       console.warn('Failed to save favorite station:', e);
+      showToast('保存容量不足などのためお気に入り駅を保存できませんでした', 2800);
+      return null;
     }
     updateFavoriteStationButtonUI();
     renderRouteFavorites();
@@ -12868,8 +12820,8 @@
         const item = document.createElement('div');
         item.className = 'suggest-item' + (idx === 0 ? ' selected' : '');
         item.innerHTML = `
-          <span class="suggest-st-name">${getStationUiName(st)}</span>
-          <span class="suggest-st-meta">${st.pref}・${st.kana}</span>
+          <span class="suggest-st-name">${escapeHtml(getStationUiName(st))}</span>
+          <span class="suggest-st-meta">${escapeHtml(st.pref || '')}・${escapeHtml(st.kana || '')}</span>
         `;
         item.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -13702,13 +13654,13 @@
       item.title = 'クリックでこの区間を地図上で強調表示';
 
       item.innerHTML = `
-        <div class="route-section-bar" style="background:${isDup ? '#dc2626' : (sec.lineColor || '#0284c7')};"></div>
+        <div class="route-section-bar" style="background:${isDup ? '#dc2626' : escapeHtml(sec.lineColor || '#0284c7')};"></div>
         <div class="route-section-info">
           <div class="route-section-line-name">
-            <span>${sec.lineName}</span>
-            <span class="mars-pill ${isDup ? 'pill-duplicate' : ''}">${isDup ? '重複' : sec.marsName}</span>
+            <span>${escapeHtml(sec.lineName)}</span>
+            <span class="mars-pill ${isDup ? 'pill-duplicate' : ''}">${isDup ? '重複' : escapeHtml(sec.marsName)}</span>
           </div>
-          <div class="route-section-stations">${getStationUiName(sec.from || sec.deptName)} → ${getStationUiName(sec.to || sec.destName)} (${sec.stationCount}駅)</div>
+          <div class="route-section-stations">${escapeHtml(getStationUiName(sec.from || sec.deptName))} → ${escapeHtml(getStationUiName(sec.to || sec.destName))} (${sec.stationCount}駅)</div>
         </div>
         <div class="route-section-kilo" style="${isDup ? 'color:#dc2626;font-weight:800;' : ''}">${sec.km.toFixed(1)} km</div>
       `;
@@ -13718,15 +13670,6 @@
       });
       sectionsList.appendChild(item);
     });
-  }
-
-  function escapeHtml(str) {
-    return String(str == null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
   }
 
   function getFareTypeLabel(fareType) {
@@ -13916,7 +13859,7 @@
     if (btn) {
       btn.classList.remove('is-active');
       btn.setAttribute('aria-pressed', 'false');
-      btn.textContent = '同額エリアを地図に表示';
+      btn.textContent = '同額エリア表示';
     }
     const panel = document.getElementById('same-fare-area-panel');
     if (panel) {
@@ -14084,7 +14027,7 @@
     if (btn) {
       btn.classList.add('is-active');
       btn.setAttribute('aria-pressed', 'true');
-      btn.textContent = '同額エリアを非表示';
+      btn.textContent = '同額エリア非表示';
     }
 
     renderSameFareAreaPanel(areaRes);
@@ -14966,10 +14909,12 @@
       if (e.key === 'Escape') {
         const favModal = document.getElementById('favorite-save-modal');
         if (favModal && favModal.style.display !== 'none') {
+          e.preventDefault();
           closeFavoriteSaveModal();
           return;
         }
         if (ROUTE_STATE.splitModalOpen) {
+          e.preventDefault();
           closeSplitCompareModal();
         }
       }
@@ -15398,7 +15343,7 @@
     });
 
     if (applyBtn) {
-      applyBtn.textContent = (lvl.splitCount <= 1) ? '通し（1枚）を券面・地図に適用' : 'この分割を券面・地図に適用';
+      applyBtn.textContent = (lvl.splitCount <= 1) ? '通し（1枚）適用' : '券面・地図へ適用';
     }
     previewEl.style.display = 'flex';
   }
@@ -15651,7 +15596,7 @@
         ${cardsHtml}
       </div>
       <div class="split-preview-actions">
-        <button type="button" id="btn-apply-manual-split" class="btn-split-apply">この${ticketCount}枚を地図・券面に表示</button>
+        <button type="button" id="btn-apply-manual-split" class="btn-split-apply">${ticketCount}枚を券面・地図へ適用</button>
       </div>
     `;
 
@@ -15715,7 +15660,7 @@
         baselineBar.style.display = 'none';
       } else {
         const legsText = bLegs.length >= 2
-          ? bLegs.map(l => `${l.fromName}→${l.toName} ￥${l.fare.toLocaleString()}`).join(' ＋ ')
+          ? bLegs.map(l => `${escapeHtml(l.fromName)}→${escapeHtml(l.toName)} ￥${l.fare.toLocaleString()}`).join(' ＋ ')
           : '';
         baselineBar.innerHTML = `
           <div class="baseline-row-main">
@@ -15861,33 +15806,33 @@
 
         let stopoverListHtml = '';
         if (t.stopoverStations && t.stopoverStations.length > 0) {
-          stopoverListHtml = `<div class="cheapest-ticket-stopover-list">途中下車: ${t.stopoverStations.join('・')}</div>`;
+          stopoverListHtml = `<div class="cheapest-ticket-stopover-list">途中下車: ${t.stopoverStations.map(escapeHtml).join('・')}</div>`;
         }
 
         let extNoticeHtml = '';
         if (t.extensionDropStation) {
-          extNoticeHtml = `<div class="cheapest-ticket-extension-notice">※${t.extensionDropStation}駅で下車・前途放棄</div>`;
+          extNoticeHtml = `<div class="cheapest-ticket-extension-notice">※${escapeHtml(t.extensionDropStation)}駅で下車・前途放棄</div>`;
         }
 
         card.innerHTML = `
           <div class="cheapest-ticket-card-header">
             <div class="cheapest-ticket-title-row">
-              <span class="cheapest-ticket-num" style="background:${ticketColor};">${tIdx + 1}</span>
-              <span class="cheapest-ticket-stations">${t.deptName || ''} → ${t.destName || ''}</span>
+              <span class="cheapest-ticket-num" style="background:${escapeHtml(ticketColor)};">${tIdx + 1}</span>
+              <span class="cheapest-ticket-stations">${escapeHtml(t.deptName || '')} → ${escapeHtml(t.destName || '')}</span>
               ${typeBadgeHtml}
               ${stopoverBadge}
             </div>
             <div class="cheapest-ticket-fare">￥${t.fare.toLocaleString()}</div>
           </div>
           <div class="cheapest-ticket-meta">
-            <span>${t.totalKm ? t.totalKm.toFixed(1) : 0} km · ${validText}</span>
-            ${t.routeResult && t.routeResult.marsString ? `<span><em>${t.routeResult.marsString}</em></span>` : ''}
+            <span>${t.totalKm ? t.totalKm.toFixed(1) : 0} km · ${escapeHtml(validText)}</span>
+            ${t.routeResult && t.routeResult.marsString ? `<span><em>${escapeHtml(t.routeResult.marsString)}</em></span>` : ''}
           </div>
           ${(stopoverListHtml || extNoticeHtml || t.description) ? `
           <div class="cheapest-ticket-subinfo">
             ${stopoverListHtml}
             ${extNoticeHtml}
-            ${t.description ? `<div class="cheapest-ticket-desc">${t.description}</div>` : ''}
+            ${t.description ? `<div class="cheapest-ticket-desc">${escapeHtml(t.description)}</div>` : ''}
           </div>` : ''}
         `;
 
@@ -15942,13 +15887,13 @@
         item.title = 'クリックでこの区間を地図上で強調表示';
 
         item.innerHTML = `
-          <div class="route-section-bar" style="background:${isDup ? '#dc2626' : (sec.lineColor || '#0284c7')};"></div>
+          <div class="route-section-bar" style="background:${isDup ? '#dc2626' : escapeHtml(sec.lineColor || '#0284c7')};"></div>
           <div class="route-section-info">
             <div class="route-section-line-name">
-              <span>${sec.lineName}</span>
-              <span class="mars-pill ${isDup ? 'pill-duplicate' : ''}">${isDup ? '重複' : sec.marsName}</span>
+              <span>${escapeHtml(sec.lineName)}</span>
+              <span class="mars-pill ${isDup ? 'pill-duplicate' : ''}">${isDup ? '重複' : escapeHtml(sec.marsName)}</span>
             </div>
-            <div class="route-section-stations">${getStationUiName(sec.from || sec.deptName)} → ${getStationUiName(sec.to || sec.destName)} (${sec.stationCount}駅)</div>
+            <div class="route-section-stations">${escapeHtml(getStationUiName(sec.from || sec.deptName))} → ${escapeHtml(getStationUiName(sec.to || sec.destName))} (${sec.stationCount}駅)</div>
           </div>
           <div class="route-section-kilo" style="${isDup ? 'color:#dc2626;font-weight:800;' : ''}">${sec.km.toFixed(1)} km</div>
         `;
