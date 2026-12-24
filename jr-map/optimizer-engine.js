@@ -56,6 +56,36 @@
   let COMPANY_BORDER_STATION_NAMES = (FareRulesData && FareRulesData.COMPANY_BORDER_STATION_NAMES) || new Set();
   let SUBURBAN_BYPASS_SHINKANSEN_PAIRS = (FareRulesData && FareRulesData.SUBURBAN_BYPASS_SHINKANSEN_PAIRS) || [];
 
+  // 完全別線新幹線バイパス比較用の自由席特急料金参考加算額（G-02: 固定参考値）
+  const SEPARATE_SHINKANSEN_EXPRESS_FEE = 870;
+
+  // 規則上の新幹線判定（山形・秋田ミニ新幹線は在来線扱い）
+  function isRuleShinkansenSeg(seg) {
+    if (!seg) return false;
+    if (FareRulesData && FareRulesData.isRuleShinkansenSegment) {
+      return FareRulesData.isRuleShinkansenSegment(seg);
+    }
+    const isShink = !!(seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-')));
+    return isShink && seg.lineId !== 'shinkansen-yamagata' && seg.lineId !== 'shinkansen-akita';
+  }
+
+  // 加算運賃セクション定義（rules-fare-tables.js 単一真実源）をID別に引く
+  function getAddonSectionMap() {
+    const map = {};
+    const list = (FareRulesData && Array.isArray(FareRulesData.ADDON_FARE_SECTIONS))
+      ? FareRulesData.ADDON_FARE_SECTIONS
+      : [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id) map[list[i].id] = list[i];
+    }
+    return map;
+  }
+
+  function isSegBetween(sFrom, sTo, def) {
+    if (!def) return false;
+    return (sFrom === def.fromId && sTo === def.toId) || (sFrom === def.toId && sTo === def.fromId);
+  }
+
   // 2駅間の直線距離（km）計算
   function calcDistKm(st1, st2) {
     if (!st1 || !st2 || typeof st1.lat !== 'number' || typeof st2.lat !== 'number') return 9999;
@@ -489,9 +519,7 @@
     for (const seg of subSegments) {
       const segTenths = Math.round((seg.dist || 0) * 10);
       subTotalTenths += segTenths;
-      const isSegRuleShink = (FareRulesData && FareRulesData.isRuleShinkansenSegment)
-        ? FareRulesData.isRuleShinkansenSegment(seg)
-        : !!(seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-')));
+      const isSegRuleShink = isRuleShinkansenSeg(seg);
       if (isSegRuleShink) {
         subHasShinkansen = true;
       }
@@ -778,9 +806,7 @@
         const seg = segs[s];
         let ok = false;
         if (seg && seg.lineId) {
-          const isRuleShink = (FareRulesData && FareRulesData.isRuleShinkansenSegment)
-            ? FareRulesData.isRuleShinkansenSegment(seg)
-            : (!!(seg.isShinkansen || seg.lineId.startsWith('shinkansen-')) && seg.lineId !== 'shinkansen-yamagata' && seg.lineId !== 'shinkansen-akita');
+          const isRuleShink = isRuleShinkansenSeg(seg);
           if (isRuleShink) {
             if (areaKey === 'osaka' && FareEngine.evaluateSuburbanArea) {
               ok = !!FareEngine.evaluateSuburbanArea([seg], [seg.from, seg.to], stations, lines, [seg]).isSuburbanOnly;
@@ -1354,6 +1380,14 @@
     const cumAddonMiyazaki = new Int32Array(N + 1);
     const cumRuleShinkansen = new Int32Array(N + 1);
     const cumBrtHitahikosan = new Int32Array(N + 1);
+    const cumJobanCount = new Int32Array(N + 1);
+    const addonMap = getAddonSectionMap();
+    const addonChitoseDef = addonMap['addon::chitose-airport'] || null;
+    const addonHinenoRinkuDef = addonMap['addon::hineno-rinku'] || null;
+    const addonHinenoKankuDef = addonMap['addon::hineno-kanku'] || null;
+    const addonRinkuKankuDef = addonMap['addon::rinku-kanku'] || null;
+    const addonSetoDef = addonMap['addon::kojima-utazu'] || null;
+    const addonMiyazakiDef = addonMap['addon::tayoshi-miyazaki-airport'] || null;
     const shinkIwakuniTokuyamaSegs = [];
     const normNodeNames = new Array(N + 1);
 
@@ -1380,9 +1414,7 @@
       const isLocal = (FareRulesData && FareRulesData.isLocalLineSegment)
         ? FareRulesData.isLocalLineSegment(seg.lineId, seg.from, seg.to, stations)
         : false;
-      const isSegRuleShink = (FareRulesData && FareRulesData.isRuleShinkansenSegment)
-        ? FareRulesData.isRuleShinkansenSegment(seg)
-        : !!(seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-')));
+      const isSegRuleShink = isRuleShinkansenSeg(seg);
       const inWestConv = (FareRulesData && FareRulesData.isWestDenshaConvSegment)
         ? FareRulesData.isWestDenshaConvSegment(seg, stations)
         : false;
@@ -1416,12 +1448,13 @@
       cumCentralBF[s + 1] = cumCentralBF[s] + (inCentralBF ? 1 : 0);
       cumWestDenshaConv[s + 1] = cumWestDenshaConv[s] + (inWestConv ? 1 : 0);
       cumWestArt80Shink[s + 1] = cumWestArt80Shink[s] + (inWestArt80Shink ? 1 : 0);
-      cumAddonChitose[s + 1] = cumAddonChitose[s] + (((sFrom === 'st-cm78n' && sTo === 'st-1hea2id') || (sFrom === 'st-1hea2id' && sTo === 'st-cm78n')) ? 1 : 0);
-      cumAddonHinenoRinku[s + 1] = cumAddonHinenoRinku[s] + (((sFrom === 'st-fftcq' && sTo === 'st-ms9ics') || (sFrom === 'st-ms9ics' && sTo === 'st-fftcq')) ? 1 : 0);
-      cumAddonRinkuKanku[s + 1] = cumAddonRinkuKanku[s] + (((sFrom === 'st-ms9ics' && sTo === 'st-jg5rrm') || (sFrom === 'st-jg5rrm' && sTo === 'st-ms9ics')) ? 1 : 0);
-      cumAddonSeto[s + 1] = cumAddonSeto[s] + (((sFrom === 'st-ec9y' && sTo === 'st-dudjm') || (sFrom === 'st-dudjm' && sTo === 'st-ec9y')) ? 1 : 0);
-      cumAddonMiyazaki[s + 1] = cumAddonMiyazaki[s] + (((sFrom === 'st-ke6x' && sTo === 'st-byia6t') || (sFrom === 'st-byia6t' && sTo === 'st-ke6x')) ? 1 : 0);
+      cumAddonChitose[s + 1] = cumAddonChitose[s] + (isSegBetween(sFrom, sTo, addonChitoseDef) ? 1 : 0);
+      cumAddonHinenoRinku[s + 1] = cumAddonHinenoRinku[s] + (isSegBetween(sFrom, sTo, addonHinenoRinkuDef) ? 1 : 0);
+      cumAddonRinkuKanku[s + 1] = cumAddonRinkuKanku[s] + (isSegBetween(sFrom, sTo, addonRinkuKankuDef) ? 1 : 0);
+      cumAddonSeto[s + 1] = cumAddonSeto[s] + (isSegBetween(sFrom, sTo, addonSetoDef) ? 1 : 0);
+      cumAddonMiyazaki[s + 1] = cumAddonMiyazaki[s] + (isSegBetween(sFrom, sTo, addonMiyazakiDef) ? 1 : 0);
       cumRuleShinkansen[s + 1] = cumRuleShinkansen[s] + (isSegRuleShink ? 1 : 0);
+      cumJobanCount[s + 1] = cumJobanCount[s] + (seg.lineId === 'joban' ? 1 : 0);
       const isBrtSeg = (seg.lineId === 'kyushu-hitahikosan' && BRT_SOEDA_YOAKE_NAMES.has(normNodeNames[s]) && BRT_SOEDA_YOAKE_NAMES.has(normNodeNames[s + 1]));
       cumBrtHitahikosan[s + 1] = cumBrtHitahikosan[s] + (isBrtSeg ? 1 : 0);
       if (seg.lineId === 'shinkansen-sanyo' &&
@@ -1527,7 +1560,8 @@
 
     function estimateSubFare(i, j) {
       if ((cumBrtHitahikosan[j] - cumBrtHitahikosan[i]) > 0) return Infinity;
-      if ((nodeIds[i] === 'kita-senju' && nodeIds[j] === 'ayase') || (nodeIds[i] === 'ayase' && nodeIds[j] === 'kita-senju')) return Infinity;
+      const isKitasenjuAyasePair = (normNodeNames[i] === '北千住' && normNodeNames[j] === '綾瀬') || (normNodeNames[i] === '綾瀬' && normNodeNames[j] === '北千住');
+      if (isKitasenjuAyasePair && (j - i) > 0 && (cumJobanCount[j] - cumJobanCount[i]) === (j - i)) return Infinity;
 
       let totalKm = (cumTotal[j] - cumTotal[i]) / 10;
       if (totalKm <= 0) return 0;
@@ -1704,15 +1738,15 @@
         }
       }
 
-      // D-05: 加算普通旅客運賃反映
-      if (cumAddonChitose[j] - cumAddonChitose[i] > 0) adultFare += 20;
+      // D-05: 加算普通旅客運賃反映（rules-fare-tables.js 単一真実源参照）
+      if (addonChitoseDef && cumAddonChitose[j] - cumAddonChitose[i] > 0) adultFare += addonChitoseDef.addOn;
       const hasHR = (cumAddonHinenoRinku[j] - cumAddonHinenoRinku[i]) > 0;
       const hasRK = (cumAddonRinkuKanku[j] - cumAddonRinkuKanku[i]) > 0;
-      if (hasHR && hasRK) adultFare += 220;
-      else if (hasHR) adultFare += 160;
-      else if (hasRK) adultFare += 170;
-      if (cumAddonSeto[j] - cumAddonSeto[i] > 0) adultFare += 110;
-      if (cumAddonMiyazaki[j] - cumAddonMiyazaki[i] > 0) adultFare += 130;
+      if (hasHR && hasRK && addonHinenoKankuDef) adultFare += addonHinenoKankuDef.addOn;
+      else if (hasHR && addonHinenoRinkuDef) adultFare += addonHinenoRinkuDef.addOn;
+      else if (hasRK && addonRinkuKankuDef) adultFare += addonRinkuKankuDef.addOn;
+      if (addonSetoDef && cumAddonSeto[j] - cumAddonSeto[i] > 0) adultFare += addonSetoDef.addOn;
+      if (addonMiyazakiDef && cumAddonMiyazaki[j] - cumAddonMiyazaki[i] > 0) adultFare += addonMiyazakiDef.addOn;
 
       // 第140条: 鉄道駅バリアフリー料金 (+10円)
       const isCentralBFSub = (!isLoopSub && !isInterCompany && primaryCompany === 'central' && segCount > 0 && (cumCentralBF[j] - cumCentralBF[i]) === segCount);
@@ -3504,7 +3538,7 @@
                   pair,
                   routeResult: bypassRes,
                   fare: fare,
-                  effectiveFare: fare + (isSep ? 870 : 0),
+                  effectiveFare: fare + (isSep ? SEPARATE_SHINKANSEN_EXPRESS_FEE : 0),
                   isSingleCompany: isSingleCo,
                   isSeparate: isSep
                 };
@@ -3652,7 +3686,7 @@
                 pair: { fromId: pat.fromId, toId: pat.toId, name: pat.name },
                 routeResult: bypassRes,
                 fare: fare,
-                effectiveFare: fare + (isSep ? 870 : 0),
+                effectiveFare: fare + (isSep ? SEPARATE_SHINKANSEN_EXPRESS_FEE : 0),
                 isSingleCompany: isSingleCo,
                 isSeparate: isSep
               };
@@ -3681,7 +3715,7 @@
 
     // 各候補の実質コスト（特急券込み）を付与
     for (const b of uniqueBypasses.values()) {
-      b.effectiveFare = b.fare + (b.isSeparate ? 870 : 0);
+      b.effectiveFare = b.fare + (b.isSeparate ? SEPARATE_SHINKANSEN_EXPRESS_FEE : 0);
     }
 
     // ソート: 実質コスト昇順 -> 運賃昇順 -> 元のルートからの営業キロ増分（totalKm - baseRoute.totalKm）昇順 -> 同一線扱い優先
@@ -4325,7 +4359,7 @@
                       if (!bpRes || !bpRes.fareRules) continue;
                       const bpFare = getTicketPrice(bpRes.fareRules, fareType);
                       const isSep = bypass.isSeparate || isSeparateShinkansenBypassPair(bypass.pair.fromId, bypass.pair.toId);
-                      const effBpFare = isSep ? (bpFare + 870) : bpFare;
+                      const effBpFare = isSep ? (bpFare + SEPARATE_SHINKANSEN_EXPRESS_FEE) : bpFare;
                       const bpDetails = getShinkansenBypassDetails(bypass.pair.fromId, bypass.pair.toId, bypass.pair.name, bpRes.fareRules.validityDays, stations);
 
                       const bpTicket = {
@@ -4485,7 +4519,7 @@
                       if (!bpRes || !bpRes.fareRules || !canStopoverAll(bpRes, mid, stations)) continue;
                       const bpFare = getTicketPrice(bpRes.fareRules, fareType);
                       const isSep = bypass.isSeparate || isSeparateShinkansenBypassPair(bypass.pair.fromId, bypass.pair.toId);
-                      const effBpFare = isSep ? (bpFare + 870) : bpFare;
+                      const effBpFare = isSep ? (bpFare + SEPARATE_SHINKANSEN_EXPRESS_FEE) : bpFare;
                       const bpDetails = getShinkansenBypassDetails(bypass.pair.fromId, bypass.pair.toId, bypass.pair.name, bpRes.fareRules.validityDays, stations);
 
                       const multiTicket = {
@@ -4979,7 +5013,7 @@
         }
       }
       p.requiresExpressTicket = requiresExpressTicket;
-      p.effectiveFare = requiresExpressTicket ? (p.totalFare + 870) : p.totalFare;
+      p.effectiveFare = requiresExpressTicket ? (p.totalFare + SEPARATE_SHINKANSEN_EXPRESS_FEE) : p.totalFare;
 
       const isTicketStopoverAllowed = (t) => {
         if (t.stopoverAllowed !== undefined) return !!t.stopoverAllowed;
@@ -5339,9 +5373,7 @@
         const seg = combinedSegs[i];
         const segTenths = Math.round((seg.dist || 0) * 10);
         totalTenths += segTenths;
-        const isSegRuleShink = (FareRulesData && FareRulesData.isRuleShinkansenSegment)
-          ? FareRulesData.isRuleShinkansenSegment(seg)
-          : !!(seg.isShinkansen || (seg.lineId && seg.lineId.startsWith('shinkansen-')));
+        const isSegRuleShink = isRuleShinkansenSeg(seg);
         if (isSegRuleShink) hasShinkansen = true;
         if (seg.isEstimated) {
           hasEstimated = true;

@@ -459,3 +459,20 @@ flowchart TD
    - `tests/run-tests.js`（`split-manual` の `hasZoneAdjustment`・`requestedSplitStationNames`・`first/secondDisplayDept/DestName` アサート追加・`adjustForCityZones` 受け渡し）および `tests/golden-cases.json`（新規6件：着側東京都区内・発側東京都区内・101〜200km東京山手線内・200km以下非適用・`adjustForCityZones: false`・東京都区内再進入非適用）を追加し Red → Green を確認。
    - **`node tests/run-tests.js`: `Active Regression: 352 / 352 PASS, XFAIL: 0 / 0`**（18.1s、終了コード `0`）
    - **`node tests/fuzz-invariants.js --count 2000`: `Invariant Violations: 0`（1,684成功経路、145最適化検証、見逃し0件、終了コード `0`）**
+
+### 2026-12-24 エンジン整合修正・デッドコード整理・キャッシュ安全性向上（`A-01`・`A-08`・`D-04`・`G-02`、✅ 完了）
+1. **`optimizer-engine.js`（単一真実源同期・フォールバック統一・定数化）**:
+   - `estimateSubFare` の北千住〜綾瀬（旅規第16条の5）判定に `cumJobanCount` 累積和を導入し、`fare-engine.js` と同じ「駅名一致（`北千住`⇔`綾瀬`）かつ全セグメント `lineId === 'joban'`」へ統一。
+   - `estimateSubFare` の加算運賃（旅規第85条の2/3）直書き（駅ID・`+20/+220/+160/+170/+110/+130`）を撤去し、`FareRulesData.ADDON_FARE_SECTIONS`（`rules-fare-tables.js`）から O(1) 参照するよう統一。
+   - 完全別線新幹線バイパス比較用の参考加算特急料金（`G-02`）`870` の6箇所直書きを `SEPARATE_SHINKANSEN_EXPRESS_FEE = 870` へ定数化。
+   - `isRuleShinkansenSeg(seg)` を共通化し、山形・秋田新幹線除外が漏れていたフォールバック3箇所（`buildExactSubTicket` / `prepareSplitSearchContext` / `evaluateExtendedRoute`）および `cumEd` 内判定を統一。
+2. **`fare-engine.js`（フォールバック統一・キャッシュ参照検証）**:
+   - `hasRuleShinkansenInWorking` を既存の `isRuleShinkansenSeg(s)` 呼び出しへ統一。
+   - `buildSuburbanStationSets` に `CACHED_SUBURBAN_LINES_REF` / `CACHED_SUBURBAN_STATIONS_REF` を追加し、前回と異なる `lines`/`stations` 参照が渡された場合に再構築するよう修正（`JREAST_ADDON_TABLE` / `calculateEastAddOn` は後方互換公開エクスポートとして維持）。
+3. **`route-engine.js`（キャッシュ参照検証・完全デッドコード削除）**:
+   - `getGraph` に引数（`lines`/`stations`）と `cachedLines`/`cachedStations` の参照一致チェックを追加し、別参照が渡された場合に再構築するよう修正。
+   - 未エクスポート・未参照のデッドコード2関数（`isTokaidoSeparateShinkansen`, `findClosestTrackIdx`）を削除。
+4. **検証結果**:
+   - **`node jr-map/tests/run-tests.js`: `Active Regression: 355 / 355 PASS, XFAIL: 0 / 0`**（30.1s、終了コード `0`）
+   - **`node jr-map/tests/fuzz-invariants.js --count 2000`: `Invariant Violations: 0`（1,684成功経路、145最適化検証、見逃し0件、クラッシュ0件、終了コード `0`）**
+   - `getGraph` および `buildSuburbanStationSets` の別参照渡し再構築スモークテスト通過。

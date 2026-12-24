@@ -135,10 +135,10 @@
   const SUBURBAN_DEFINITION = (FareRulesData && FareRulesData.SUBURBAN_DEFINITION) || {};
 
   let CACHED_SUBURBAN_STATION_SETS = null;
+  let CACHED_SUBURBAN_LINES_REF = null;
+  let CACHED_SUBURBAN_STATIONS_REF = null;
 
   function buildSuburbanStationSets(lines, stations) {
-    if (CACHED_SUBURBAN_STATION_SETS) return CACHED_SUBURBAN_STATION_SETS;
-
     let targetLines = lines;
     if (!targetLines || targetLines.length === 0) {
       if (typeof window !== 'undefined' && window.JR_LINES) targetLines = window.JR_LINES;
@@ -156,6 +156,10 @@
     }
 
     if (!targetLines || !targetStations) return null;
+
+    if (CACHED_SUBURBAN_STATION_SETS && CACHED_SUBURBAN_LINES_REF === targetLines && CACHED_SUBURBAN_STATIONS_REF === targetStations) {
+      return CACHED_SUBURBAN_STATION_SETS;
+    }
 
     const lineMap = {};
     targetLines.forEach(l => { lineMap[l.id] = l; });
@@ -214,6 +218,8 @@
     }
 
     CACHED_SUBURBAN_STATION_SETS = resultSets;
+    CACHED_SUBURBAN_LINES_REF = targetLines;
+    CACHED_SUBURBAN_STATIONS_REF = targetStations;
     return resultSets;
   }
 
@@ -2708,11 +2714,7 @@
     };
 
     const rawAdultFare = isAvailable ? calculateBaseFare(fareKm, fareOpts) : 0;
-    const hasRuleShinkansenInWorking = workingSegments.some(s => (
-      FareRulesData && FareRulesData.isRuleShinkansenSegment
-        ? FareRulesData.isRuleShinkansenSegment(s)
-        : !!(s && (s.isShinkansen || (s.lineId && s.lineId.startsWith('shinkansen-'))))
-    ));
+    const hasRuleShinkansenInWorking = workingSegments.some(s => isRuleShinkansenSeg(s));
     let specialFareCandidate = null;
     if (isAvailable && FareRulesData) {
       if (typeof FareRulesData.isTokyoShinagawaShinkansenSegments === 'function' && FareRulesData.isTokyoShinagawaShinkansenSegments(workingSegments)) {

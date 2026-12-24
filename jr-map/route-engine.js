@@ -83,10 +83,23 @@
   let cachedStations = null;
   let cachedLines = null;
 
-  // キャッシュ済みグラフの取得（存在すればそのまま返し、なければ構築）
+  // キャッシュ済みグラフの取得（引数未指定または同一参照ならキャッシュを返し、別参照なら再構築）
   function getGraph(arg1, arg2) {
     if (cachedGraph) {
-      return cachedGraph;
+      let reqLines = null;
+      let reqStations = null;
+      if (Array.isArray(arg1)) {
+        reqLines = arg1;
+        reqStations = arg2 || null;
+      } else if (Array.isArray(arg2)) {
+        reqLines = arg2;
+        reqStations = arg1 || null;
+      }
+      const sameLines = !reqLines || reqLines === cachedLines;
+      const sameStations = !reqStations || reqStations === cachedStations;
+      if (sameLines && sameStations) {
+        return cachedGraph;
+      }
     }
     return buildGraph(arg1, arg2);
   }
@@ -283,10 +296,6 @@
       return 'tokaido-shinkansen';
     }
     return null;
-  }
-
-  function isTokaidoSeparateShinkansen(seg) {
-    return isSeparateShinkansen(seg);
   }
 
   // 優先度キュー (MinHeap: item.d 昇順)
@@ -500,23 +509,6 @@
     }
 
     return segments;
-  }
-
-  // 最近傍線路インデックス検索
-  function findClosestTrackIdx(chain, lat, lng) {
-    let minD = Infinity;
-    let minIdx = -1;
-    for (let i = 0; i < chain.length; i++) {
-      const pt = chain[i];
-      const dLat = pt[0] - lat;
-      const dLng = pt[1] - lng;
-      const d = dLat * dLat + dLng * dLng;
-      if (d < minD) {
-        minD = d;
-        minIdx = i;
-      }
-    }
-    return minIdx;
   }
 
   // 路線別ポリライントポロジーグラフのキャッシュ
