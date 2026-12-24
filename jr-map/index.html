@@ -11,7 +11,7 @@
 
   <!-- MapLibre GL JS CSS & JS -->
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 
   <!-- Common & Local Styles -->
   <link rel="stylesheet" href="/common.css">
@@ -897,26 +897,26 @@
   </div>
 
   <!-- データ & ライブラリ読み込み -->
-  <script src="topojson-client.min.js"></script>
-  <script src="data/borders.js"></script>
-  <script src="data/build-data.js"></script>
-  <script src="data/official-kilos.js"></script>
-  <script src="data/rules/rules-network.js"></script>
-  <script src="data/rules/rules-fare-tables.js"></script>
-  <script src="data/rules/rules-distance-specials.js"></script>
-  <script src="data/rules/rules-riding-exemptions.js"></script>
-  <script src="data/rules/rules-mars-ui.js"></script>
-  <script src="data/fare-rules-data.js"></script>
-  <script src="data/tracks.js"></script>
+  <script defer src="topojson-client.min.js"></script>
+  <script defer src="data/borders.js"></script>
+  <script defer src="data/build-data.js"></script>
+  <script defer src="data/official-kilos.js"></script>
+  <script defer src="data/rules/rules-network.js"></script>
+  <script defer src="data/rules/rules-fare-tables.js"></script>
+  <script defer src="data/rules/rules-distance-specials.js"></script>
+  <script defer src="data/rules/rules-riding-exemptions.js"></script>
+  <script defer src="data/rules/rules-mars-ui.js"></script>
+  <script defer src="data/fare-rules-data.js"></script>
+  <script defer src="data/tracks.js"></script>
   <!-- 共通スクリプト (戻るボタン等) -->
-  <script src="/common.js"></script>
+  <script defer src="/common.js"></script>
   <!-- JR旅客営業規則 & 運賃計算エンジン -->
-  <script src="fare-engine.js"></script>
+  <script defer src="fare-engine.js"></script>
   <!-- マルス経路探索エンジン -->
-  <script src="route-engine.js"></script>
+  <script defer src="route-engine.js"></script>
   <!-- 最安乗車券プラン最適化エンジン -->
-  <script src="optimizer-engine.js"></script>
+  <script defer src="optimizer-engine.js"></script>
   <!-- メインロジック -->
-  <script src="app.js"></script>
+  <script defer src="app.js"></script>
 </body>
 </html>
