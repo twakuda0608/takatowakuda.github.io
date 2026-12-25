@@ -454,6 +454,21 @@ body.theme-light .view-presets {
   background: #0369a1;
 }
 
+#btn-toggle-shinkansen .shinkansen-slash {
+  display: none;
+}
+#btn-toggle-shinkansen.is-off {
+  background: #475569;
+  color: #ffffff;
+}
+#btn-toggle-shinkansen.is-off:hover {
+  background: #334155;
+}
+#btn-toggle-shinkansen.is-off .shinkansen-slash {
+  display: inline;
+  stroke: #ffffff;
+}
+
 .ctrl-btn-standalone {
   width: 42px;
   height: 42px;
@@ -1106,6 +1121,10 @@ body.theme-dark .sheet-header.jr-station-sign {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.legend-item.is-hidden {
+  opacity: 0.4;
+  text-decoration: line-through;
 }
 .legend-dot {
   width: 10px;

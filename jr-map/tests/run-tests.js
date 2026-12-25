@@ -1308,6 +1308,53 @@ function validateReachabilityEngine() {
   return errors;
 }
 
+function validateArt85AddOnRules() {
+  const errors = [];
+  const cases = [
+    // JR四国 第85条第1項第3号ロ: 第81条の4(gisei) - 第81条(gisei)
+    { comp: 'shikoku', trunkKm: 1.0, localKm: 2.0, desc: '四国幹1.0+地2.0(sales=3,gisei=4)', expectedAddOn: FareEngine.calculateShikokuBaseFare(4) - FareEngine.calculateCentralWestBaseFare(4) },
+    { comp: 'shikoku', trunkKm: 3.0, localKm: 4.0, desc: '四国幹3.0+地4.0(sales=7,gisei=8)', expectedAddOn: FareEngine.calculateShikokuBaseFare(8) - FareEngine.calculateCentralWestBaseFare(8) },
+    { comp: 'shikoku', trunkKm: 4.0, localKm: 5.0, desc: '四国幹4.0+地5.0(sales=9,gisei=10)', expectedAddOn: FareEngine.calculateShikokuBaseFare(10) - FareEngine.calculateCentralWestBaseFare(10) },
+    { comp: 'shikoku', trunkKm: 3.0, localKm: 6.7, desc: '四国幹3.0+地6.7(sales=10,gisei=11)', expectedAddOn: FareEngine.calculateShikokuBaseFare(11) - FareEngine.calculateCentralWestBaseFare(11) },
+    { comp: 'shikoku', trunkKm: 5.0, localKm: 5.0, desc: '四国幹5.0+地5.0(sales=10,gisei=11)', expectedAddOn: FareEngine.calculateShikokuBaseFare(11) - FareEngine.calculateCentralWestBaseFare(11) },
+    { comp: 'shikoku', trunkKm: 3.0, localKm: 8.0, desc: '四国幹3.0+地8.0(sales=11,gisei=12)', expectedAddOn: FareEngine.calculateShikokuBaseFare(12) - FareEngine.calculateCentralWestBaseFare(12) },
+    // JR北海道 第85条第1項第1号ハ: 第81条の2(gisei) - 第81条(gisei)
+    { comp: 'hokkaido', trunkKm: 1.0, localKm: 2.0, desc: '北海道幹1.0+地2.0(sales=3,gisei=4)', expectedAddOn: FareEngine.calculateHokkaidoBaseFare(4) - FareEngine.calculateCentralWestBaseFare(4) },
+    { comp: 'hokkaido', trunkKm: 3.0, localKm: 4.0, desc: '北海道幹3.0+地4.0(sales=7,gisei=8)', expectedAddOn: FareEngine.calculateHokkaidoBaseFare(8) - FareEngine.calculateCentralWestBaseFare(8) },
+    { comp: 'hokkaido', trunkKm: 3.0, localKm: 6.7, desc: '北海道幹3.0+地6.7(sales=10,gisei=11)', expectedAddOn: FareEngine.calculateHokkaidoBaseFare(11) - FareEngine.calculateCentralWestBaseFare(11) },
+    // JR東日本 第85条第1項第2号ハ(ロ): 営業キロ10km以下は第84条の3第2号 - 第84条第3号
+    { comp: 'east', trunkKm: 3.0, localKm: 4.0, desc: '東日本幹3.0+地4.0(sales=7<=10)', expectedAddOn: 10 },
+    { comp: 'east', trunkKm: 3.0, localKm: 6.7, desc: '東日本幹3.0+地6.7(sales=10<=10)', expectedAddOn: 10 },
+    // JR九州 第85条第1項第4号ロ / ハただし書
+    { comp: 'kyushu', trunkKm: 1.0, localKm: 2.0, desc: '九州幹1.0+地2.0(sales=3,gisei=4)', expectedAddOn: FareEngine.calculateKyushuBaseFare(4) - FareEngine.calculateCentralWestBaseFare(4) },
+    { comp: 'kyushu', trunkKm: 3.0, localKm: 6.7, desc: '九州幹3.0+地6.7(sales=10,gisei=11)', expectedAddOn: FareEngine.calculateKyushuBaseFare(11) - FareEngine.calculateCentralWestBaseFare(11) }
+  ];
+
+  const westKm = 100.0;
+  for (const tc of cases) {
+    const tT = Math.round(tc.trunkKm * 10);
+    const lT = Math.round(tc.localKm * 10);
+    const convLocalT = Math.round((lT * 11) / 10);
+    const totalFareKm = Math.ceil((Math.round(westKm * 10) + tT + convLocalT) / 10);
+    const baseCW = FareEngine.calculateCentralWestBaseFare(totalFareKm);
+    const opts = {
+      company: 'west',
+      isInterCompany: true,
+      isLocalOnly: false,
+      isMixedUnder10km: false
+    };
+    opts[`${tc.comp}Km`] = Math.round((tc.trunkKm + tc.localKm) * 10) / 10;
+    opts[`${tc.comp}TrunkKm`] = tc.trunkKm;
+    opts[`${tc.comp}LocalKm`] = tc.localKm;
+    const actualAddOn = FareEngine.calculateBaseFare(totalFareKm, opts) - baseCW;
+    if (actualAddOn !== tc.expectedAddOn) {
+      errors.push(`Art85AddOn(${tc.desc}): expected addOn=${tc.expectedAddOn}, got=${actualAddOn}`);
+    }
+  }
+
+  return errors;
+}
+
 // -------------------------------------------------------
 // メイン実行
 // -------------------------------------------------------
@@ -1319,7 +1366,8 @@ function main() {
     ...validateExemptionOneWayKms(),
     ...validateBorderToCenterKilos(),
     ...validateAgainstOfficialSources(),
-    ...validateReachabilityEngine()
+    ...validateReachabilityEngine(),
+    ...validateArt85AddOnRules()
   ];
 
   if (!fs.existsSync(CASES_PATH)) {

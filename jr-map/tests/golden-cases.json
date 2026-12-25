@@ -7,7 +7,11 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "小田原", "useShinkansen": false },
+      "input": {
+        "dept": "東京",
+        "dest": "小田原",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 83.9,
@@ -26,7 +30,11 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "甲府", "useShinkansen": false },
+      "input": {
+        "dept": "東京",
+        "dest": "甲府",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 134.1,
@@ -47,7 +55,11 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "新青森", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "新青森",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 713.7,
@@ -68,7 +80,11 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "熱海", "dest": "静岡", "useShinkansen": false },
+      "input": {
+        "dept": "熱海",
+        "dest": "静岡",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 75.6,
@@ -87,7 +103,11 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新大阪", "dest": "岡山", "useShinkansen": true },
+      "input": {
+        "dept": "新大阪",
+        "dest": "岡山",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 180.3,
@@ -109,7 +129,11 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "札幌", "dest": "旭川", "useShinkansen": false },
+      "input": {
+        "dept": "札幌",
+        "dest": "旭川",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 136.8,
@@ -128,7 +152,11 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "高松（香川県）", "dest": "松山（愛媛県）", "useShinkansen": false },
+      "input": {
+        "dept": "高松（香川県）",
+        "dest": "松山（愛媛県）",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 194.4,
@@ -147,7 +175,11 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "博多", "dest": "熊本", "useShinkansen": true },
+      "input": {
+        "dept": "博多",
+        "dest": "熊本",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 118.4,
@@ -166,7 +198,14 @@
       "ruleId": "D-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新宿", "via": ["塩尻"], "dest": "名古屋", "useShinkansen": false },
+      "input": {
+        "dept": "新宿",
+        "via": [
+          "塩尻"
+        ],
+        "dest": "名古屋",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 386.6,
@@ -184,7 +223,11 @@
       "ruleId": "D-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "新函館北斗", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "新函館北斗",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 862.5,
@@ -204,7 +247,11 @@
       "ruleId": "D-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "岡山", "dest": "門司港", "useShinkansen": false },
+      "input": {
+        "dept": "岡山",
+        "dest": "門司港",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 374.8,
@@ -224,11 +271,18 @@
       "command": "route",
       "input": {
         "dept": "東京",
-        "via": ["熱海"],
+        "via": [
+          "熱海"
+        ],
         "dest": "東京",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "東京", "to": "熱海" }]
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "熱海"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -236,7 +290,9 @@
         "adultFare": 5280,
         "displayDeptName": "東京都区内",
         "displayDestName": "東京都区内",
-        "badgeLabelsIncludes": ["完全別線適用（東京〜熱海）"]
+        "badgeLabelsIncludes": [
+          "完全別線適用（東京〜熱海）"
+        ]
       },
       "note": "2026年3月改定 東海道新幹線 東京〜熱海完全別線化による一筆書き成立"
     },
@@ -247,11 +303,19 @@
       "command": "route",
       "input": {
         "dept": "小倉（福岡県）",
-        "via": ["博多", "田川後藤寺"],
+        "via": [
+          "博多",
+          "田川後藤寺"
+        ],
         "dest": "小倉（福岡県）",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "小倉（福岡県）", "to": "博多" }]
+        "shinkansenSegments": [
+          {
+            "from": "小倉（福岡県）",
+            "to": "博多"
+          }
+        ]
       },
       "expected": {
         "success": false
@@ -265,17 +329,26 @@
       "command": "route",
       "input": {
         "dept": "名古屋",
-        "via": ["米原"],
+        "via": [
+          "米原"
+        ],
         "dest": "岐阜",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "名古屋", "to": "米原" }]
+        "shinkansenSegments": [
+          {
+            "from": "名古屋",
+            "to": "米原"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 129.5,
         "adultFare": 2310,
-        "badgeLabelsIncludes": ["新在別線適用（名古屋〜米原）"],
+        "badgeLabelsIncludes": [
+          "新在別線適用（名古屋〜米原）"
+        ],
         "marsString": "新幹線・米原・東海道"
       },
       "note": "旅規第16条の2第2項 条件付別線（名古屋〜米原間・途中駅岐阜着で成立）"
@@ -287,11 +360,19 @@
       "command": "route",
       "input": {
         "dept": "三原",
-        "via": ["広島", "海田市"],
+        "via": [
+          "広島",
+          "海田市"
+        ],
         "dest": "呉",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "三原", "to": "広島" }]
+        "shinkansenSegments": [
+          {
+            "from": "三原",
+            "to": "広島"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -310,11 +391,18 @@
       "command": "route",
       "input": {
         "dept": "名古屋",
-        "via": ["米原"],
+        "via": [
+          "米原"
+        ],
         "dest": "名古屋",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "名古屋", "to": "米原" }]
+        "shinkansenSegments": [
+          {
+            "from": "名古屋",
+            "to": "米原"
+          }
+        ]
       },
       "expected": {
         "success": false
@@ -328,11 +416,18 @@
       "command": "route",
       "input": {
         "dept": "名古屋",
-        "via": ["米原"],
+        "via": [
+          "米原"
+        ],
         "dest": "名古屋",
         "useShinkansen": true,
         "searchMode": "shortest",
-        "shinkansenSegments": [{ "from": "名古屋", "to": "米原" }]
+        "shinkansenSegments": [
+          {
+            "from": "名古屋",
+            "to": "米原"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": false,
@@ -345,10 +440,16 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "名古屋", "dest": "米原", "useShinkansen": true },
+      "input": {
+        "dept": "名古屋",
+        "dest": "米原",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["選択乗車可（名古屋〜米原）"]
+        "badgeLabelsIncludes": [
+          "選択乗車可（名古屋〜米原）"
+        ]
       },
       "note": "旅規第157条 選択乗車バッジ表示（第16条の2第2項区間）"
     },
@@ -361,7 +462,12 @@
         "dept": "東京",
         "dest": "多治見",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "東京", "to": "名古屋" }]
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "名古屋"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -384,7 +490,12 @@
         "dept": "東京",
         "dest": "金山（愛知県）",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "東京", "to": "名古屋" }]
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "名古屋"
+          }
+        ]
       },
       "expected": {
         "hasBranchShortening": false,
@@ -404,7 +515,9 @@
       "command": "route",
       "input": {
         "dept": "博多",
-        "via": ["小倉（福岡県）"],
+        "via": [
+          "小倉（福岡県）"
+        ],
         "dest": "大分",
         "useShinkansen": false,
         "searchMode": "oneway"
@@ -425,7 +538,14 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新宿", "via": ["東京"], "dest": "天王寺", "useShinkansen": true },
+      "input": {
+        "dept": "新宿",
+        "via": [
+          "東京"
+        ],
+        "dest": "天王寺",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "deptZoneApplied": true,
@@ -446,7 +566,11 @@
       "command": "route",
       "input": {
         "dept": "川崎",
-        "via": ["鹿島田", "武蔵小杉", "新横浜"],
+        "via": [
+          "鹿島田",
+          "武蔵小杉",
+          "新横浜"
+        ],
         "dest": "名古屋",
         "useShinkansen": false
       },
@@ -465,10 +589,17 @@
       "command": "route",
       "input": {
         "dept": "渋谷",
-        "via": ["品川"],
+        "via": [
+          "品川"
+        ],
         "dest": "名古屋",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "品川", "to": "名古屋" }]
+        "shinkansenSegments": [
+          {
+            "from": "品川",
+            "to": "名古屋"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -491,7 +622,10 @@
       "command": "route",
       "input": {
         "dept": "東京",
-        "via": ["郡山（福島県）", "いわき"],
+        "via": [
+          "郡山（福島県）",
+          "いわき"
+        ],
         "dest": "錦糸町",
         "useShinkansen": false,
         "searchMode": "oneway"
@@ -499,7 +633,7 @@
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": false,
-        "totalKm": 530.8,
+        "totalKm": 531.1,
         "fareKm": 545,
         "deptZoneApplied": true,
         "destZoneApplied": true,
@@ -516,7 +650,13 @@
       "command": "route",
       "input": {
         "dept": "東京",
-        "via": ["八王子", "高崎", "小山", "友部", "我孫子"],
+        "via": [
+          "八王子",
+          "高崎",
+          "小山",
+          "友部",
+          "我孫子"
+        ],
         "dest": "錦糸町",
         "useShinkansen": false,
         "searchMode": "oneway"
@@ -531,7 +671,9 @@
         "destZoneApplied": false,
         "displayDeptName": "東京",
         "displayDestName": "錦糸町",
-        "appliedRuleIds": ["B-03"]
+        "appliedRuleIds": [
+          "B-03"
+        ]
       },
       "note": "P0：東京近郊区間内大回り(391.7km)では同一東京都区内特例より先に第157条第2項の最短経路(4.8km・200円)が優先適用"
     },
@@ -540,7 +682,11 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "高麗川", "dest": "東飯能", "useShinkansen": false },
+      "input": {
+        "dept": "高麗川",
+        "dest": "東飯能",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 5.5,
@@ -556,7 +702,11 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "津山", "dest": "岡山", "useShinkansen": false },
+      "input": {
+        "dept": "津山",
+        "dest": "岡山",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 58.7,
@@ -573,15 +723,24 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "京都", "dest": "大阪", "useShinkansen": false },
+      "input": {
+        "dept": "京都",
+        "dest": "大阪",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 42.8,
         "fareKm": 42.8,
         "adultFare": 580,
         "barrierFreeFee": 10,
-        "appliedSpecialFare": { "name": "大阪〜京都", "fare": 570 },
-        "appliedRuleIdsIncludes": ["D-04"],
+        "appliedSpecialFare": {
+          "name": "大阪〜京都",
+          "fare": 570
+        },
+        "appliedRuleIdsIncludes": [
+          "D-04"
+        ],
         "isSuburbanOnly": true,
         "marsString": "東海道"
       },
@@ -592,7 +751,11 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "塩尻", "useShinkansen": false },
+      "input": {
+        "dept": "東京",
+        "dest": "塩尻",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 222.1,
@@ -605,7 +768,14 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "静岡", "via": ["東京"], "dest": "仙台", "useShinkansen": true },
+      "input": {
+        "dept": "静岡",
+        "via": [
+          "東京"
+        ],
+        "dest": "仙台",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 532,
@@ -618,10 +788,14 @@
       "ruleId": "E-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "郡山（福島県）", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "郡山（福島県）",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
-        "totalKm": 226.4,
+        "totalKm": 226.7,
         "adultFare": 4180,
         "marsString": "新幹線・(北)郡山"
       },
@@ -634,7 +808,32 @@
       "command": "route",
       "input": {
         "dept": "水戸",
-        "via": ["友部", "小山", "高崎", "倉賀野", "八王子", "橋本", "茅ケ崎", "大船", "横浜", "川崎", "尻手", "武蔵小杉", "品川", "新宿", "赤羽", "大宮", "南浦和", "新松戸", "我孫子", "成田", "佐倉", "成東", "大網", "蘇我"],
+        "via": [
+          "友部",
+          "小山",
+          "高崎",
+          "倉賀野",
+          "八王子",
+          "橋本",
+          "茅ケ崎",
+          "大船",
+          "横浜",
+          "川崎",
+          "尻手",
+          "武蔵小杉",
+          "品川",
+          "新宿",
+          "赤羽",
+          "大宮",
+          "南浦和",
+          "新松戸",
+          "我孫子",
+          "成田",
+          "佐倉",
+          "成東",
+          "大網",
+          "蘇我"
+        ],
         "dest": "館山",
         "useShinkansen": false
       },
@@ -649,7 +848,11 @@
       "ruleId": "B-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "鹿児島中央", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "鹿児島中央",
+        "useShinkansen": true
+      },
       "expected": {
         "hasEstimatedDistance": false,
         "isOneWayTrip": true
@@ -661,7 +864,11 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split",
-      "input": { "dept": "東京", "dest": "名古屋", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "名古屋",
+        "useShinkansen": true
+      },
       "expected": {
         "throughFare": 6380,
         "hasCheaperSplit": true,
@@ -675,7 +882,14 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "千葉", "via": ["尾久"], "dest": "大宮", "useShinkansen": false },
+      "input": {
+        "dept": "千葉",
+        "via": [
+          "尾久"
+        ],
+        "dest": "大宮",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "actualKm": 66.3,
@@ -690,7 +904,14 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "via": ["呉"], "dest": "広島", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "via": [
+          "呉"
+        ],
+        "dest": "広島",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "actualKm": 916.2,
@@ -699,7 +920,10 @@
         "localKm": 0,
         "article69Applied": true,
         "destZoneApplied": true,
-        "appliedRuleIds": ["B-01", "C-01"]
+        "appliedRuleIds": [
+          "B-01",
+          "C-01"
+        ]
       },
       "note": "P1-A解消：広島市内適用時に三原〜海田市第69条短縮22.0km（87.0→65.0km）を保持しfareKm=894.2（Stage 3順適用 B-01 -> C-01）"
     },
@@ -708,11 +932,20 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "函館", "via": ["渡島砂原"], "dest": "八雲", "useShinkansen": false },
+      "input": {
+        "dept": "函館",
+        "via": [
+          "渡島砂原"
+        ],
+        "dest": "八雲",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true,
-        "appliedCorridorIds": ["art69::onuma-mori"]
+        "appliedCorridorIds": [
+          "art69::onuma-mori"
+        ]
       },
       "note": "P1-A解消：旅規第69条(1) 大沼〜森通過（渡島砂原経由→大沼公園経由計算、森以遠八雲発着）"
     },
@@ -721,11 +954,21 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "三島", "via": ["東京", "舞浜"], "dest": "鎌取", "useShinkansen": false },
+      "input": {
+        "dept": "三島",
+        "via": [
+          "東京",
+          "舞浜"
+        ],
+        "dest": "鎌取",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true,
-        "appliedCorridorIds": ["art69::tokyo-soga"]
+        "appliedCorridorIds": [
+          "art69::tokyo-soga"
+        ]
       },
       "note": "旅規第69条(5) 東京〜蘇我通過（近郊区間外・三島〜京葉線迂回〜鎌取で総武・外房線経由扱い適用）"
     },
@@ -734,7 +977,15 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "京都", "via": ["山科", "米原"], "dest": "敦賀", "useShinkansen": false },
+      "input": {
+        "dept": "京都",
+        "via": [
+          "山科",
+          "米原"
+        ],
+        "dest": "敦賀",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true
@@ -746,14 +997,24 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大垣", "via": ["大阪", "西九条"], "dest": "東部市場前", "useShinkansen": false },
+      "input": {
+        "dept": "大垣",
+        "via": [
+          "大阪",
+          "西九条"
+        ],
+        "dest": "東部市場前",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "actualKm": 159.8,
         "totalKm": 159.5,
         "fareKm": 159.5,
         "article69Applied": true,
-        "appliedCorridorIds": ["art69::osaka-tennoji"]
+        "appliedCorridorIds": [
+          "art69::osaka-tennoji"
+        ]
       },
       "note": "旅規第69条(7) 大阪〜天王寺通過（大阪以遠・天王寺以遠東部市場前発着で西九条経由11.0kmを天満経由10.7kmへ短縮）"
     },
@@ -762,7 +1023,15 @@
       "ruleId": "B-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "川口", "via": ["王子", "新宿"], "dest": "三鷹", "useShinkansen": false },
+      "input": {
+        "dept": "川口",
+        "via": [
+          "王子",
+          "新宿"
+        ],
+        "dest": "三鷹",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "actualKm": 32.5,
@@ -779,7 +1048,12 @@
       "command": "route",
       "input": {
         "dept": "品川",
-        "via": ["千葉", "成田", "我孫子", "大宮"],
+        "via": [
+          "千葉",
+          "成田",
+          "我孫子",
+          "大宮"
+        ],
         "dest": "上野",
         "useShinkansen": false,
         "searchMode": "oneway",
@@ -795,7 +1069,9 @@
         "studentFare": 260,
         "isStudentEligible": false,
         "stopoverAllowed": false,
-        "appliedRuleIds": ["B-03"]
+        "appliedRuleIds": [
+          "B-03"
+        ]
       },
       "note": "P0解消：東京近郊区間大回り時に最短10.4km(11-15km帯260円)へ置換し山手線内・学割を不適用とする"
     },
@@ -804,7 +1080,14 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "奈良", "via": ["桜井"], "dest": "王寺", "useShinkansen": false },
+      "input": {
+        "dept": "奈良",
+        "via": [
+          "桜井"
+        ],
+        "dest": "王寺",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
@@ -818,15 +1101,19 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "高麗川", "dest": "丹荘", "useShinkansen": false },
+      "input": {
+        "dept": "高麗川",
+        "dest": "丹荘",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
-        "totalKm": 48.8,
-        "fareKm": 48.8,
+        "totalKm": 48.9,
+        "fareKm": 48.9,
         "adultFare": 1040
       },
-      "note": "P0/P4-B項目1：東京近郊区間内の地方交通線単独（八高線48.8km）は営業キロ48.8kmで第77条の8(47〜55km特定額1040円)適用"
+      "note": "P0/P4-B項目1：東京近郊区間内の地方交通線単独（八高線48.9km）は営業キロ48.9kmで第77条の8(47〜55km特定額1040円)適用"
     },
     {
       "id": "active-osaka-suburban-maibara-shinosaka-shinkansen",
@@ -835,11 +1122,19 @@
       "command": "route",
       "input": {
         "dept": "米原",
-        "via": ["柘植", "京都"],
+        "via": [
+          "柘植",
+          "京都"
+        ],
         "dest": "新大阪",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "京都", "to": "新大阪" }]
+        "shinkansenSegments": [
+          {
+            "from": "京都",
+            "to": "新大阪"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -875,13 +1170,16 @@
       "command": "route",
       "input": {
         "dept": "鹿児島中央",
-        "via": ["佐賀", "唐津"],
+        "via": [
+          "佐賀",
+          "唐津"
+        ],
         "dest": "周船寺",
         "useShinkansen": true
       },
       "expected": {
         "isOneWayTrip": true,
-        "totalKm": 363.2,
+        "totalKm": 363.3,
         "destZoneApplied": false,
         "displayDestName": "周船寺",
         "fareKm": 367
@@ -895,7 +1193,10 @@
       "command": "route",
       "input": {
         "dept": "大宮（埼玉県）",
-        "via": ["上野", "日暮里"],
+        "via": [
+          "上野",
+          "日暮里"
+        ],
         "dest": "松戸",
         "useShinkansen": false,
         "searchMode": "oneway"
@@ -905,17 +1206,21 @@
         "hasBranchShortening": true,
         "actualKm": 44.6,
         "totalKm": 40.2,
-        "fareKm": 38.7,
+        "fareKm": 38.6,
         "isSuburbanOnly": true
       },
-      "note": "P1-B解消：旅規第160条の6 日暮里〜上野折り返し特例（futureStops制約解消により大宮→日暮里→上野→日暮里→松戸44.6km→特例控除後40.2km・近郊最短38.7kmで成立）"
+      "note": "P1-B解消：旅規第160条の6 日暮里〜上野折り返し特例（futureStops制約解消により大宮→日暮里→上野→日暮里→松戸44.6km→特例控除後40.2km・近郊最短38.6kmで成立）"
     },
     {
       "id": "p0-zone-strip-local-hiroshima-kabe",
       "ruleId": "C-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "古市橋", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "古市橋",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "deptZoneApplied": true,
@@ -938,7 +1243,12 @@
       "command": "route",
       "input": {
         "dept": "東京",
-        "via": ["横浜", "八王子", "高崎", "小山"],
+        "via": [
+          "横浜",
+          "八王子",
+          "高崎",
+          "小山"
+        ],
         "dest": "黒磯",
         "useShinkansen": false,
         "searchMode": "oneway"
@@ -968,7 +1278,10 @@
       "command": "route",
       "input": {
         "dept": "上野",
-        "via": ["品川", "大宮"],
+        "via": [
+          "品川",
+          "大宮"
+        ],
         "dest": "高崎",
         "useShinkansen": false,
         "searchMode": "oneway"
@@ -994,7 +1307,9 @@
       "command": "route",
       "input": {
         "dept": "千葉",
-        "via": ["尾久"],
+        "via": [
+          "尾久"
+        ],
         "dest": "新白河",
         "useShinkansen": false
       },
@@ -1017,10 +1332,17 @@
       "command": "route",
       "input": {
         "dept": "鶯谷",
-        "via": ["上野"],
+        "via": [
+          "上野"
+        ],
         "dest": "仙台",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "上野", "to": "仙台" }]
+        "shinkansenSegments": [
+          {
+            "from": "上野",
+            "to": "仙台"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": false
@@ -1034,7 +1356,10 @@
       "command": "route",
       "input": {
         "dept": "岐阜",
-        "via": ["新大阪", "放出"],
+        "via": [
+          "新大阪",
+          "放出"
+        ],
         "dest": "尼崎",
         "useShinkansen": false,
         "searchMode": "oneway"
@@ -1052,11 +1377,20 @@
       "command": "route",
       "input": {
         "dept": "新下関",
-        "via": ["小倉", "香椎", "長者原"],
+        "via": [
+          "小倉",
+          "香椎",
+          "長者原"
+        ],
         "dest": "博多",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "新下関", "to": "小倉" }]
+        "shinkansenSegments": [
+          {
+            "from": "新下関",
+            "to": "小倉"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1069,7 +1403,14 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "via": ["新木場"], "dest": "蘇我", "useShinkansen": false },
+      "input": {
+        "dept": "東京",
+        "via": [
+          "新木場"
+        ],
+        "dest": "蘇我",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true,
@@ -1082,7 +1423,11 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "松本", "dest": "長野", "useShinkansen": false },
+      "input": {
+        "dept": "松本",
+        "dest": "長野",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
@@ -1095,7 +1440,11 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "塩尻", "dest": "松本", "useShinkansen": false },
+      "input": {
+        "dept": "塩尻",
+        "dest": "松本",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
@@ -1108,7 +1457,11 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "京都", "dest": "園部", "useShinkansen": false },
+      "input": {
+        "dept": "京都",
+        "dest": "園部",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
@@ -1121,7 +1474,11 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "播州赤穂", "dest": "東岡山", "useShinkansen": false },
+      "input": {
+        "dept": "播州赤穂",
+        "dest": "東岡山",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": false
@@ -1133,7 +1490,11 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "柘植", "dest": "亀山", "useShinkansen": false },
+      "input": {
+        "dept": "柘植",
+        "dest": "亀山",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": false
@@ -1147,10 +1508,18 @@
       "command": "route",
       "input": {
         "dept": "京都",
-        "via": ["新大阪", "西明石"],
+        "via": [
+          "新大阪",
+          "西明石"
+        ],
         "dest": "姫路",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "新大阪", "to": "西明石" }]
+        "shinkansenSegments": [
+          {
+            "from": "新大阪",
+            "to": "西明石"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1166,10 +1535,17 @@
       "command": "route",
       "input": {
         "dept": "京都",
-        "via": ["新大阪"],
+        "via": [
+          "新大阪"
+        ],
         "dest": "姫路",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "京都", "to": "新大阪" }]
+        "shinkansenSegments": [
+          {
+            "from": "京都",
+            "to": "新大阪"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1186,10 +1562,17 @@
       "command": "route",
       "input": {
         "dept": "大阪",
-        "via": ["西明石"],
+        "via": [
+          "西明石"
+        ],
         "dest": "相生",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "西明石", "to": "相生" }]
+        "shinkansenSegments": [
+          {
+            "from": "西明石",
+            "to": "相生"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1204,7 +1587,11 @@
       "ruleId": "C-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "新神戸", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "新神戸",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "deptZoneApplied": true,
@@ -1223,7 +1610,11 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "小牛田", "dest": "陸前豊里", "useShinkansen": false },
+      "input": {
+        "dept": "小牛田",
+        "dest": "陸前豊里",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "localKm": 23.1,
@@ -1238,7 +1629,11 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "奈良", "dest": "天理", "useShinkansen": false },
+      "input": {
+        "dept": "奈良",
+        "dest": "天理",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
@@ -1253,7 +1648,11 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "王寺", "dest": "高田（奈良県）", "useShinkansen": false },
+      "input": {
+        "dept": "王寺",
+        "dest": "高田（奈良県）",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
@@ -1268,7 +1667,11 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "王寺", "dest": "桜井（奈良県）", "useShinkansen": false },
+      "input": {
+        "dept": "王寺",
+        "dest": "桜井（奈良県）",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
@@ -1283,7 +1686,14 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大阪", "via": ["西九条"], "dest": "天王寺", "useShinkansen": false },
+      "input": {
+        "dept": "大阪",
+        "via": [
+          "西九条"
+        ],
+        "dest": "天王寺",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": true,
@@ -1299,7 +1709,15 @@
       "ruleId": "B-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "高久", "via": ["王子", "新宿"], "dest": "長野", "useShinkansen": false },
+      "input": {
+        "dept": "高久",
+        "via": [
+          "王子",
+          "新宿"
+        ],
+        "dest": "長野",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isSuburbanOnly": false,
@@ -1318,11 +1736,18 @@
       "command": "route",
       "input": {
         "dept": "博多",
-        "via": ["小倉（福岡県）"],
+        "via": [
+          "小倉（福岡県）"
+        ],
         "dest": "大分",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "博多", "to": "小倉（福岡県）" }]
+        "shinkansenSegments": [
+          {
+            "from": "博多",
+            "to": "小倉（福岡県）"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1330,7 +1755,9 @@
         "actualKm": 200.1,
         "totalKm": 199.3,
         "fareKm": 199.3,
-        "appliedRuleIds": ["A-05"]
+        "appliedRuleIds": [
+          "A-05"
+        ]
       },
       "note": "P1-B：基準規程第43条の2準拠、山陽新幹線博多〜小倉通過乗継で在来線西小倉〜小倉0.8kmのみ除外（新幹線別線維持）"
     },
@@ -1341,11 +1768,18 @@
       "command": "route",
       "input": {
         "dept": "小倉（福岡県）",
-        "via": ["博多"],
+        "via": [
+          "博多"
+        ],
         "dest": "直方",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "小倉（福岡県）", "to": "博多" }]
+        "shinkansenSegments": [
+          {
+            "from": "小倉（福岡県）",
+            "to": "博多"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1354,7 +1788,9 @@
         "totalKm": 112.8,
         "fareKm": 115,
         "marsString": "新幹線・篠栗線・筑豊",
-        "appliedRuleIds": ["A-05"]
+        "appliedRuleIds": [
+          "A-05"
+        ]
       },
       "note": "P1-B：基準規程第43条の2準拠、山陽新幹線小倉〜博多通過乗継で在来線吉塚〜博多1.8km除外＆マルス経由から鹿児島線省略（別表第1号準拠で筑豊線全線地方交通線のため換算86km）"
     },
@@ -1365,7 +1801,10 @@
       "command": "route",
       "input": {
         "dept": "大宮（埼玉県）",
-        "via": ["日暮里", "上野"],
+        "via": [
+          "日暮里",
+          "上野"
+        ],
         "dest": "松戸",
         "useShinkansen": false,
         "searchMode": "oneway"
@@ -1375,10 +1814,10 @@
         "hasBranchShortening": true,
         "actualKm": 44.6,
         "totalKm": 40.2,
-        "fareKm": 38.7,
+        "fareKm": 38.6,
         "isSuburbanOnly": true
       },
-      "note": "P1-B：旅規第160条の6 日暮里〜上野折り返し特例（L,R順 via [日暮里, 上野] でも大迂回せず44.6km→特例控除後40.2km・近郊区間最短38.7km）"
+      "note": "P1-B：旅規第160条の6 日暮里〜上野折り返し特例（L,R順 via [日暮里, 上野] でも大迂回せず44.6km→特例控除後40.2km・近郊区間最短38.6km）"
     },
     {
       "id": "p1b-a06-turnaround-senzaki-rule-id",
@@ -1387,7 +1826,9 @@
       "command": "route",
       "input": {
         "dept": "東萩",
-        "via": ["仙崎"],
+        "via": [
+          "仙崎"
+        ],
         "dest": "厚狭",
         "useShinkansen": false,
         "searchMode": "oneway"
@@ -1395,13 +1836,15 @@
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
-        "actualKm": 79.1,
-        "totalKm": 74.7,
-        "fareKm": 74.7,
+        "actualKm": 78,
+        "totalKm": 73.6,
+        "fareKm": 73.6,
         "adultFare": 1340,
-        "appliedRuleIds": ["A-06"]
+        "appliedRuleIds": [
+          "A-06"
+        ]
       },
-      "note": "P1-B：旅規第160条の6 長門市〜仙崎折り返し特例でappliedRules.ruleIdがA-05ではなくA-06として記録されること（別表第1号準拠で美祢線は幹線→74.7km）"
+      "note": "P1-B：旅規第160条の6 長門市〜仙崎折り返し特例でappliedRules.ruleIdがA-05ではなくA-06として記録されること（別表第1号準拠で美祢線は幹線→73.6km）"
     },
     {
       "id": "p1b-a06-hakata-oita-rule-id",
@@ -1410,7 +1853,9 @@
       "command": "route",
       "input": {
         "dept": "博多",
-        "via": ["小倉（福岡県）"],
+        "via": [
+          "小倉（福岡県）"
+        ],
         "dest": "大分",
         "useShinkansen": false,
         "searchMode": "oneway"
@@ -1419,7 +1864,9 @@
         "isOneWayTrip": true,
         "hasBranchShortening": true,
         "totalKm": 198.5,
-        "appliedRuleIds": ["A-06"]
+        "appliedRuleIds": [
+          "A-06"
+        ]
       },
       "note": "P1-B：特定列車折り返し特例（西小倉〜小倉）適用時にappliedRules.ruleIdがA-06となること"
     },
@@ -1430,7 +1877,9 @@
       "command": "cheapest",
       "input": {
         "dept": "東京",
-        "visits": ["名古屋"],
+        "visits": [
+          "名古屋"
+        ],
         "dest": "多治見",
         "returnToStart": false,
         "preferStopover": true,
@@ -1450,7 +1899,12 @@
         "dept": "盛岡",
         "dest": "秋田",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "盛岡", "to": "秋田" }]
+        "shinkansenSegments": [
+          {
+            "from": "盛岡",
+            "to": "秋田"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1473,7 +1927,12 @@
         "dept": "東京",
         "dest": "秋田",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "東京", "to": "秋田" }]
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "秋田"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1493,7 +1952,12 @@
         "dept": "盛岡",
         "dest": "田沢湖",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "盛岡", "to": "田沢湖" }]
+        "shinkansenSegments": [
+          {
+            "from": "盛岡",
+            "to": "田沢湖"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1514,7 +1978,12 @@
         "dept": "大曲（秋田県）",
         "dest": "秋田",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "大曲（秋田県）", "to": "秋田" }]
+        "shinkansenSegments": [
+          {
+            "from": "大曲（秋田県）",
+            "to": "秋田"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1535,7 +2004,12 @@
         "dept": "福島（福島県）",
         "dest": "山形",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "福島（福島県）", "to": "山形" }]
+        "shinkansenSegments": [
+          {
+            "from": "福島（福島県）",
+            "to": "山形"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1556,10 +2030,17 @@
       "command": "route",
       "input": {
         "dept": "仙台",
-        "via": ["福島（福島県）"],
+        "via": [
+          "福島（福島県）"
+        ],
         "dest": "山形",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "福島（福島県）", "to": "山形" }]
+        "shinkansenSegments": [
+          {
+            "from": "福島（福島県）",
+            "to": "山形"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1581,7 +2062,12 @@
         "dept": "東京",
         "dest": "山形",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "東京", "to": "山形" }]
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "山形"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1599,11 +2085,18 @@
       "command": "route",
       "input": {
         "dept": "福島（福島県）",
-        "via": ["米沢"],
+        "via": [
+          "米沢"
+        ],
         "dest": "福島（福島県）",
         "useShinkansen": true,
         "searchMode": "shortest",
-        "shinkansenSegments": [{ "from": "福島（福島県）", "to": "米沢" }]
+        "shinkansenSegments": [
+          {
+            "from": "福島（福島県）",
+            "to": "米沢"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": false
@@ -1617,11 +2110,18 @@
       "command": "route",
       "input": {
         "dept": "盛岡",
-        "via": ["大曲（秋田県）"],
+        "via": [
+          "大曲（秋田県）"
+        ],
         "dest": "盛岡",
         "useShinkansen": true,
         "searchMode": "shortest",
-        "shinkansenSegments": [{ "from": "盛岡", "to": "大曲（秋田県）" }]
+        "shinkansenSegments": [
+          {
+            "from": "盛岡",
+            "to": "大曲（秋田県）"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": false
@@ -1635,11 +2135,18 @@
       "command": "route",
       "input": {
         "dept": "名古屋",
-        "via": ["米原"],
+        "via": [
+          "米原"
+        ],
         "dest": "美濃赤坂",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "名古屋", "to": "米原" }]
+        "shinkansenSegments": [
+          {
+            "from": "名古屋",
+            "to": "米原"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1654,18 +2161,25 @@
       "command": "route",
       "input": {
         "dept": "諫早",
-        "via": ["長崎"],
+        "via": [
+          "長崎"
+        ],
         "dest": "長与",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "諫早", "to": "長崎" }]
+        "shinkansenSegments": [
+          {
+            "from": "諫早",
+            "to": "長崎"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
-        "actualKm": 31,
-        "totalKm": 27.8,
-        "fareKm": 27.8,
+        "actualKm": 34.6,
+        "totalKm": 31.4,
+        "fareKm": 31.4,
         "marsString": "新幹線"
       },
       "note": "P1-B：西九州新幹線(諫早〜長崎)と長崎本線長与支線は公式第16条の2上別線扱いであり、浦上〜長崎分岐特例と併用成立"
@@ -1679,7 +2193,12 @@
         "dept": "盛岡",
         "dest": "角館",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "盛岡", "to": "角館" }]
+        "shinkansenSegments": [
+          {
+            "from": "盛岡",
+            "to": "角館"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -1698,11 +2217,18 @@
       "command": "route",
       "input": {
         "dept": "大曲（秋田県）",
-        "via": ["秋田"],
+        "via": [
+          "秋田"
+        ],
         "dest": "大曲（秋田県）",
         "useShinkansen": true,
         "searchMode": "shortest",
-        "shinkansenSegments": [{ "from": "大曲（秋田県）", "to": "秋田" }]
+        "shinkansenSegments": [
+          {
+            "from": "大曲（秋田県）",
+            "to": "秋田"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": false
@@ -1714,14 +2240,23 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "品川", "dest": "横浜", "useShinkansen": false },
+      "input": {
+        "dept": "品川",
+        "dest": "横浜",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 22,
         "adultFare": 350,
         "childFare": 170,
-        "appliedSpecialFare": { "name": "品川〜横浜", "fare": 350 },
-        "appliedRuleIdsIncludes": ["D-04"]
+        "appliedSpecialFare": {
+          "name": "品川〜横浜",
+          "fare": 350
+        },
+        "appliedRuleIdsIncludes": [
+          "D-04"
+        ]
       },
       "note": "P2：2026年3月改定後 JR東日本 継続特定区間（品川〜横浜 350円、小児170円）"
     },
@@ -1730,12 +2265,21 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "渋谷", "dest": "横浜", "useShinkansen": false },
+      "input": {
+        "dept": "渋谷",
+        "dest": "横浜",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "adultFare": 440,
-        "appliedSpecialFare": { "name": "渋谷〜横浜", "fare": 440 },
-        "appliedRuleIdsIncludes": ["D-04"]
+        "appliedSpecialFare": {
+          "name": "渋谷〜横浜",
+          "fare": 440
+        },
+        "appliedRuleIdsIncludes": [
+          "D-04"
+        ]
       },
       "note": "P2：2026年3月改定後 JR東日本 継続特定区間（渋谷〜横浜 440円）"
     },
@@ -1744,12 +2288,21 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新宿", "dest": "八王子", "useShinkansen": false },
+      "input": {
+        "dept": "新宿",
+        "dest": "八王子",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "adultFare": 620,
-        "appliedSpecialFare": { "name": "新宿〜八王子", "fare": 620 },
-        "appliedRuleIdsIncludes": ["D-04"]
+        "appliedSpecialFare": {
+          "name": "新宿〜八王子",
+          "fare": 620
+        },
+        "appliedRuleIdsIncludes": [
+          "D-04"
+        ]
       },
       "note": "P2：2026年3月改定後 JR東日本 継続特定区間（新宿〜八王子 620円）"
     },
@@ -1758,12 +2311,21 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "西船橋", "useShinkansen": false },
+      "input": {
+        "dept": "東京",
+        "dest": "西船橋",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "adultFare": 350,
-        "appliedSpecialFare": { "name": "東京〜西船橋", "fare": 350 },
-        "appliedRuleIdsIncludes": ["D-04"]
+        "appliedSpecialFare": {
+          "name": "東京〜西船橋",
+          "fare": 350
+        },
+        "appliedRuleIdsIncludes": [
+          "D-04"
+        ]
       },
       "note": "P2：2026年3月改定後 JR東日本 継続特定区間（東京〜西船橋 350円）"
     },
@@ -1772,7 +2334,11 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "品川", "dest": "久里浜", "useShinkansen": false },
+      "input": {
+        "dept": "品川",
+        "dest": "久里浜",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 63.6,
@@ -1786,7 +2352,11 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "渋谷", "dest": "桜木町", "useShinkansen": false },
+      "input": {
+        "dept": "渋谷",
+        "dest": "桜木町",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 31.2,
@@ -1800,14 +2370,23 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "名古屋", "dest": "岐阜", "useShinkansen": false },
+      "input": {
+        "dept": "名古屋",
+        "dest": "岐阜",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 30.3,
         "adultFare": 480,
         "barrierFreeFee": 10,
-        "appliedSpecialFare": { "name": "名古屋〜岐阜", "fare": 470 },
-        "appliedRuleIdsIncludes": ["D-04"]
+        "appliedSpecialFare": {
+          "name": "名古屋〜岐阜",
+          "fare": 470
+        },
+        "appliedRuleIdsIncludes": [
+          "D-04"
+        ]
       },
       "note": "公式規則（第79条＋第140条第1項第2号）：JR東海 特定区間本体470円＋鉄道駅バリアフリー料金10円＝480円"
     },
@@ -1816,14 +2395,23 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大阪", "dest": "三ノ宮", "useShinkansen": false },
+      "input": {
+        "dept": "大阪",
+        "dest": "三ノ宮",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 30.6,
         "adultFare": 420,
         "barrierFreeFee": 10,
-        "appliedSpecialFare": { "name": "大阪〜三ノ宮", "fare": 410 },
-        "appliedRuleIdsIncludes": ["D-04"]
+        "appliedSpecialFare": {
+          "name": "大阪〜三ノ宮",
+          "fare": 410
+        },
+        "appliedRuleIdsIncludes": [
+          "D-04"
+        ]
       },
       "note": "公式規則（第79条＋第140条第1項第1号）：JR西日本 京阪神特定区間本体410円＋鉄道駅バリアフリー料金10円＝420円"
     },
@@ -1832,7 +2420,11 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "京都", "dest": "西宮", "useShinkansen": false },
+      "input": {
+        "dept": "京都",
+        "dest": "西宮",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "adultFare": 960,
@@ -1846,7 +2438,11 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "博多", "dest": "小倉（福岡県）", "useShinkansen": false },
+      "input": {
+        "dept": "博多",
+        "dest": "小倉（福岡県）",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 67.2,
@@ -1860,7 +2456,11 @@
       "ruleId": "D-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "中土", "dest": "白馬大池", "useShinkansen": false },
+      "input": {
+        "dept": "中土",
+        "dest": "白馬大池",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isInterCompany": true,
@@ -1876,7 +2476,16 @@
       "ruleId": "A-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "岡山", "via": ["倉敷", "総社"], "dest": "岡山", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "岡山",
+        "via": [
+          "倉敷",
+          "総社"
+        ],
+        "dest": "岡山",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "isLoopRoute": true,
@@ -1894,15 +2503,25 @@
       "command": "route",
       "input": {
         "dept": "名古屋",
-        "via": ["米原", "岐阜"],
+        "via": [
+          "米原",
+          "岐阜"
+        ],
         "dest": "高山",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "名古屋", "to": "米原" }]
+        "shinkansenSegments": [
+          {
+            "from": "名古屋",
+            "to": "米原"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["新在別線適用（名古屋〜米原）"]
+        "badgeLabelsIncludes": [
+          "新在別線適用（名古屋〜米原）"
+        ]
       },
       "note": "P2：第16条の2第2項 名古屋〜米原（新幹線）→岐阜（東海道）→高山（高山本線）で途中駅岐阜接続により別線成立"
     },
@@ -1911,10 +2530,16 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "京都", "dest": "新大阪", "useShinkansen": false },
+      "input": {
+        "dept": "京都",
+        "dest": "新大阪",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["選択乗車可（京都〜新大阪）"]
+        "badgeLabelsIncludes": [
+          "選択乗車可（京都〜新大阪）"
+        ]
       },
       "note": "P2：旅規第157条第1項 原則同一線区間（京都〜新大阪 在来線）でも新幹線との選択乗車可バッジを表示"
     },
@@ -1923,10 +2548,16 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "姫路", "dest": "岡山", "useShinkansen": false },
+      "input": {
+        "dept": "姫路",
+        "dest": "岡山",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["選択乗車可（相生〜東岡山"]
+        "badgeLabelsIncludes": [
+          "選択乗車可（相生〜東岡山"
+        ]
       },
       "note": "P2/P4-B差替：旅規第157条第1項第30号 相生以遠〜東岡山以遠（山陽本線・赤穂線）の選択乗車可バッジを表示（誤登録横浜〜大船を削除）"
     },
@@ -1935,7 +2566,11 @@
       "ruleId": "C-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "千駄ヶ谷", "dest": "新大阪", "useShinkansen": true },
+      "input": {
+        "dept": "千駄ヶ谷",
+        "dest": "新大阪",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "deptZoneApplied": true,
@@ -1948,7 +2583,11 @@
       "ruleId": "E-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "甲府", "useShinkansen": false },
+      "input": {
+        "dept": "東京",
+        "dest": "甲府",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "marsString": "中央東",
@@ -1964,7 +2603,27 @@
       "command": "route",
       "input": {
         "dept": "水戸",
-        "via": ["友部", "小山", "高崎", "倉賀野", "八王子", "橋本", "茅ケ崎", "大船", "横浜", "川崎", "尻手", "武蔵小杉", "品川", "新宿", "赤羽", "大宮", "南浦和", "西船橋", "千葉"],
+        "via": [
+          "友部",
+          "小山",
+          "高崎",
+          "倉賀野",
+          "八王子",
+          "橋本",
+          "茅ケ崎",
+          "大船",
+          "横浜",
+          "川崎",
+          "尻手",
+          "武蔵小杉",
+          "品川",
+          "新宿",
+          "赤羽",
+          "大宮",
+          "南浦和",
+          "西船橋",
+          "千葉"
+        ],
         "dest": "館山",
         "useShinkansen": false
       },
@@ -1980,15 +2639,27 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split",
-      "input": { "dept": "京都", "dest": "三ノ宮", "useShinkansen": false },
+      "input": {
+        "dept": "京都",
+        "dest": "三ノ宮",
+        "useShinkansen": false
+      },
       "expected": {
         "throughFare": 1110,
         "hasCheaperSplit": true,
         "cheapestSplitFare": 1000,
         "splitCount": 2,
-        "splitStationNames": ["大阪"],
-        "ticketFares": [580, 420],
-        "ticketMarsRouteCounts": [1, 1]
+        "splitStationNames": [
+          "大阪"
+        ],
+        "ticketFares": [
+          580,
+          420
+        ],
+        "ticketMarsRouteCounts": [
+          1,
+          1
+        ]
       },
       "note": "公式規則（第79条＋第140条）：京都〜三ノ宮(1100+10=1110円)を大阪分割(580+420=1000円)で最適化"
     },
@@ -1997,14 +2668,23 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split",
-      "input": { "dept": "京都", "dest": "神戸", "useShinkansen": false },
+      "input": {
+        "dept": "京都",
+        "dest": "神戸",
+        "useShinkansen": false
+      },
       "expected": {
         "throughFare": 1110,
         "hasCheaperSplit": true,
         "cheapestSplitFare": 1040,
         "splitCount": 2,
-        "splitStationNames": ["大阪"],
-        "ticketFares": [580, 460]
+        "splitStationNames": [
+          "大阪"
+        ],
+        "ticketFares": [
+          580,
+          460
+        ]
       },
       "note": "公式規則（第79条＋第140条）：京都〜神戸(1100+10=1110円)を大阪分割(580+460=1040円)で最適化"
     },
@@ -2013,15 +2693,27 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split",
-      "input": { "dept": "千葉", "dest": "甲府", "useShinkansen": false },
+      "input": {
+        "dept": "千葉",
+        "dest": "甲府",
+        "useShinkansen": false
+      },
       "expected": {
         "throughFare": 3190,
         "hasCheaperSplit": true,
         "cheapestSplitFare": 3010,
         "splitCount": 2,
-        "splitStationNames": ["東船橋"],
-        "ticketFares": [260, 2750],
-        "ticketMarsRouteCounts": [1, 3]
+        "splitStationNames": [
+          "東船橋"
+        ],
+        "ticketFares": [
+          260,
+          2750
+        ],
+        "ticketMarsRouteCounts": [
+          1,
+          3
+        ]
       },
       "note": "P3：分割片道切符(東船橋→甲府)の6-d準拠marsRouteCount=3（総武・総武2・中央東）をbuildExactSubTicketと同期"
     },
@@ -2030,7 +2722,16 @@
       "ruleId": "F-02",
       "status": "active",
       "command": "cheapest",
-      "input": { "dept": "水戸", "visits": ["友部"], "dest": "東京", "returnToStart": false, "preferStopover": true, "useShinkansen": false },
+      "input": {
+        "dept": "水戸",
+        "visits": [
+          "友部"
+        ],
+        "dest": "東京",
+        "returnToStart": false,
+        "preferStopover": true,
+        "useShinkansen": false
+      },
       "expected": {
         "anyPlanHasTagIncludes": "大都市近郊区間脱出"
       },
@@ -2041,7 +2742,16 @@
       "ruleId": "F-02",
       "status": "active",
       "command": "cheapest",
-      "input": { "dept": "米原", "visits": ["大津"], "dest": "京都", "returnToStart": false, "preferStopover": true, "useShinkansen": false },
+      "input": {
+        "dept": "米原",
+        "visits": [
+          "大津"
+        ],
+        "dest": "京都",
+        "returnToStart": false,
+        "preferStopover": true,
+        "useShinkansen": false
+      },
       "expected": {
         "anyPlanHasTagIncludes": "延長買い"
       },
@@ -2052,7 +2762,15 @@
       "ruleId": "F-02",
       "status": "active",
       "command": "stopover-check",
-      "input": { "dept": "東京", "dest": "鶴橋", "useShinkansen": true, "midStops": ["京都"], "drop": "大阪" },
+      "input": {
+        "dept": "東京",
+        "dest": "鶴橋",
+        "useShinkansen": true,
+        "midStops": [
+          "京都"
+        ],
+        "drop": "大阪"
+      },
       "expected": {
         "allowed": true
       },
@@ -2063,7 +2781,15 @@
       "ruleId": "F-02",
       "status": "active",
       "command": "stopover-check",
-      "input": { "dept": "東京", "dest": "鶴橋", "useShinkansen": true, "midStops": ["大阪"], "drop": "天王寺" },
+      "input": {
+        "dept": "東京",
+        "dest": "鶴橋",
+        "useShinkansen": true,
+        "midStops": [
+          "大阪"
+        ],
+        "drop": "天王寺"
+      },
       "expected": {
         "allowed": false
       },
@@ -2074,7 +2800,13 @@
       "ruleId": "F-02",
       "status": "active",
       "command": "stopover-check",
-      "input": { "dept": "品川", "dest": "いわき", "useShinkansen": false, "midStops": [], "drop": "上野" },
+      "input": {
+        "dept": "品川",
+        "dest": "いわき",
+        "useShinkansen": false,
+        "midStops": [],
+        "drop": "上野"
+      },
       "expected": {
         "allowed": false
       },
@@ -2085,7 +2817,19 @@
       "ruleId": "F-02",
       "status": "active",
       "command": "stopover-check",
-      "input": { "dept": "東京", "dest": "多治見", "useShinkansen": true, "shinkansenSegments": [{ "from": "東京", "to": "名古屋" }], "midStops": [], "drop": "名古屋" },
+      "input": {
+        "dept": "東京",
+        "dest": "多治見",
+        "useShinkansen": true,
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "名古屋"
+          }
+        ],
+        "midStops": [],
+        "drop": "名古屋"
+      },
       "expected": {
         "allowed": false
       },
@@ -2096,7 +2840,16 @@
       "ruleId": "F-02",
       "status": "active",
       "command": "cheapest",
-      "input": { "dept": "いわき", "visits": ["水戸"], "dest": "東京", "returnToStart": false, "preferStopover": true, "useShinkansen": true },
+      "input": {
+        "dept": "いわき",
+        "visits": [
+          "水戸"
+        ],
+        "dest": "東京",
+        "returnToStart": false,
+        "preferStopover": true,
+        "useShinkansen": true
+      },
       "expected": {
         "extensionPlanStopoverTier": 2,
         "anyPlanHasTagIncludes": "大都市近郊区間脱出"
@@ -2110,13 +2863,22 @@
       "command": "route",
       "input": {
         "dept": "新下関",
-        "via": ["小倉（福岡県）"],
+        "via": [
+          "小倉（福岡県）"
+        ],
         "dest": "門司",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "新下関", "to": "小倉（福岡県）" }]
+        "shinkansenSegments": [
+          {
+            "from": "新下関",
+            "to": "小倉（福岡県）"
+          }
+        ]
       },
-      "expected": { "success": false },
+      "expected": {
+        "success": false
+      },
       "note": "2-1正常/打切り：新下関〜小倉を山陽新幹線・小倉〜門司を鹿児島本線で小倉直接乗継すると第16条の3・第68条第4項第3号により片道乗車券不成立"
     },
     {
@@ -2126,13 +2888,22 @@
       "command": "route",
       "input": {
         "dept": "小倉（福岡県）",
-        "via": ["博多"],
+        "via": [
+          "博多"
+        ],
         "dest": "折尾",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "小倉（福岡県）", "to": "博多" }]
+        "shinkansenSegments": [
+          {
+            "from": "小倉（福岡県）",
+            "to": "博多"
+          }
+        ]
       },
-      "expected": { "success": false },
+      "expected": {
+        "success": false
+      },
       "note": "2-1打切り：小倉〜博多を山陽新幹線・博多〜折尾を鹿児島本線で博多直接乗継すると不成立"
     },
     {
@@ -2145,11 +2916,18 @@
         "dest": "博多",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "新下関", "to": "小倉（福岡県）" }]
+        "shinkansenSegments": [
+          {
+            "from": "新下関",
+            "to": "小倉（福岡県）"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsExcludes": ["完全別線適用（新下関〜博多）"]
+        "badgeLabelsExcludes": [
+          "完全別線適用（新下関〜博多）"
+        ]
       },
       "note": "2-1境界：新下関〜小倉(新幹線)＋小倉〜博多(鹿児島本線)は小倉で前半・後半が分離するため一筆書き成立"
     },
@@ -2158,8 +2936,16 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "長野", "dest": "新宿", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "isSuburbanOnly": true, "suburbanAreaName": "東京近郊区間" },
+      "input": {
+        "dept": "長野",
+        "dest": "新宿",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "東京近郊区間"
+      },
       "note": "2-2東京：信越本線篠ノ井〜長野を含め東京近郊区間完結"
     },
     {
@@ -2167,8 +2953,15 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "和歌山", "dest": "和歌山市", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "isSuburbanOnly": false },
+      "input": {
+        "dept": "和歌山",
+        "dest": "和歌山市",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false
+      },
       "note": "2-2大阪：紀勢本線(和歌山〜和歌山市)は大阪近郊区間から除外"
     },
     {
@@ -2176,8 +2969,15 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "姫路", "dest": "寺前", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "isSuburbanOnly": false },
+      "input": {
+        "dept": "姫路",
+        "dest": "寺前",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false
+      },
       "note": "2-2大阪：播但線(姫路〜寺前)は大阪近郊区間から除外"
     },
     {
@@ -2185,8 +2985,15 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "下関", "dest": "博多", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "isSuburbanOnly": false },
+      "input": {
+        "dept": "下関",
+        "dest": "博多",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false
+      },
       "note": "2-2福岡：山陽本線(下関〜門司)は福岡近郊区間から除外"
     },
     {
@@ -2194,8 +3001,16 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "博多", "dest": "添田", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "isSuburbanOnly": true, "suburbanAreaName": "福岡近郊区間" },
+      "input": {
+        "dept": "博多",
+        "dest": "添田",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "福岡近郊区間"
+      },
       "note": "2-2福岡：日田彦山線 城野〜添田は福岡近郊区間内"
     },
     {
@@ -2203,8 +3018,16 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "博多南", "dest": "小倉（福岡県）", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "isSuburbanOnly": true, "suburbanAreaName": "福岡近郊区間" },
+      "input": {
+        "dept": "博多南",
+        "dest": "小倉（福岡県）",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "福岡近郊区間"
+      },
       "note": "2-2福岡：博多南線は福岡近郊区間内"
     },
     {
@@ -2212,8 +3035,16 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "小千谷", "dest": "村上（新潟県）", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "isSuburbanOnly": true, "suburbanAreaName": "新潟近郊区間" },
+      "input": {
+        "dept": "小千谷",
+        "dest": "村上（新潟県）",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "新潟近郊区間"
+      },
       "note": "2-2新潟：上越線小千谷〜宮内・羽越本線新津〜村上は新潟近郊区間内"
     },
     {
@@ -2221,8 +3052,15 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "越後川口", "dest": "宮内", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "isSuburbanOnly": false },
+      "input": {
+        "dept": "越後川口",
+        "dest": "宮内",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": false
+      },
       "note": "2-2新潟境界：越後川口は小千谷以南のため新潟近郊区間外"
     },
     {
@@ -2230,8 +3068,16 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "福島（福島県）", "dest": "新庄", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "isSuburbanOnly": true, "suburbanAreaName": "仙台近郊区間" },
+      "input": {
+        "dept": "福島（福島県）",
+        "dest": "新庄",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "仙台近郊区間"
+      },
       "note": "2-2仙台：奥羽本線(福島〜新庄)在来線は仙台近郊区間内"
     },
     {
@@ -2239,8 +3085,17 @@
       "ruleId": "D-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "南千歳", "dest": "新千歳空港", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 230, "childFare": 110, "addonFare": 20 },
+      "input": {
+        "dept": "南千歳",
+        "dest": "新千歳空港",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 230,
+        "childFare": 110,
+        "addonFare": 20
+      },
       "note": "2-3加算運賃：南千歳〜新千歳空港 2.6km(幹線210円+加算20円=230円、小児110円)"
     },
     {
@@ -2248,8 +3103,18 @@
       "ruleId": "D-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "日根野", "dest": "りんくうタウン", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 340, "childFare": 170, "addonFare": 160, "barrierFreeFee": 10 },
+      "input": {
+        "dept": "日根野",
+        "dest": "りんくうタウン",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 340,
+        "childFare": 170,
+        "addonFare": 160,
+        "barrierFreeFee": 10
+      },
       "note": "2-3加算運賃：日根野〜りんくうタウン 4.2km(電特170円+BF10円+加算160円=340円)"
     },
     {
@@ -2257,8 +3122,18 @@
       "ruleId": "D-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "りんくうタウン", "dest": "関西空港", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 370, "childFare": 180, "addonFare": 170, "barrierFreeFee": 10 },
+      "input": {
+        "dept": "りんくうタウン",
+        "dest": "関西空港",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 370,
+        "childFare": 180,
+        "addonFare": 170,
+        "barrierFreeFee": 10
+      },
       "note": "2-3加算運賃：りんくうタウン〜関西空港 6.9km(電特190円+BF10円+加算170円=370円)"
     },
     {
@@ -2266,8 +3141,18 @@
       "ruleId": "D-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新大阪", "dest": "関西空港", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 1340, "childFare": 670, "addonFare": 220, "barrierFreeFee": 10 },
+      "input": {
+        "dept": "新大阪",
+        "dest": "関西空港",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 1340,
+        "childFare": 670,
+        "addonFare": 220,
+        "barrierFreeFee": 10
+      },
       "note": "2-3加算運賃：新大阪〜関西空港 60.5km(電特1110円+BF10円+関空加算220円重複なし=1340円)"
     },
     {
@@ -2275,8 +3160,16 @@
       "ruleId": "D-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "岡山", "dest": "高松（香川県）", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 1660, "addonFare": 110 },
+      "input": {
+        "dept": "岡山",
+        "dest": "高松（香川県）",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 1660,
+        "addonFare": 110
+      },
       "note": "2-3加算運賃・第85条第1項差額算出：岡山〜高松(本州四国跨線1340円+四国差額210円+児島〜宇多津110円=1660円)"
     },
     {
@@ -2284,8 +3177,17 @@
       "ruleId": "D-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "田吉", "dest": "宮崎空港", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 330, "childFare": 160, "addonFare": 130 },
+      "input": {
+        "dept": "田吉",
+        "dest": "宮崎空港",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 330,
+        "childFare": 160,
+        "addonFare": 130
+      },
       "note": "2-3加算運賃：田吉〜宮崎空港 1.4km(擬制2km/九州幹線3km帯200円+加算130円=330円)"
     },
     {
@@ -2293,8 +3195,16 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大阪", "dest": "天王寺", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 240, "barrierFreeFee": 10 },
+      "input": {
+        "dept": "大阪",
+        "dest": "天王寺",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 240,
+        "barrierFreeFee": 10
+      },
       "note": "2-5大阪環状線統合：大阪〜天王寺(環状外回り最短10.7km -> 電特11-15km 230円+BF10円=240円)"
     },
     {
@@ -2302,8 +3212,18 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "野洲", "dest": "網干", "useShinkansen": false, "fareType": "student" },
-      "expected": { "isOneWayTrip": true, "adultFare": 2870, "studentFare": 2290, "barrierFreeFee": 10 },
+      "input": {
+        "dept": "野洲",
+        "dest": "網干",
+        "useShinkansen": false,
+        "fareType": "student"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 2870,
+        "studentFare": 2290,
+        "barrierFreeFee": 10
+      },
       "note": "2-4/2-5：野洲〜網干172.6km(100km超も第78条賃率15.50円計算2860円+BF10円=2870円、学割2290円)"
     },
     {
@@ -2311,8 +3231,15 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "山科", "dest": "近江舞子", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "barrierFreeFee": 0 },
+      "input": {
+        "dept": "山科",
+        "dest": "近江舞子",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "barrierFreeFee": 0
+      },
       "note": "2-5境界：湖西線は山科〜堅田までが電車特定区間のため近江舞子発着はBF対象外"
     },
     {
@@ -2322,12 +3249,23 @@
       "command": "route",
       "input": {
         "dept": "京都",
-        "via": ["新大阪"],
+        "via": [
+          "新大阪"
+        ],
         "dest": "新神戸",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "新大阪", "to": "新神戸" }]
+        "shinkansenSegments": [
+          {
+            "from": "新大阪",
+            "to": "新神戸"
+          }
+        ]
       },
-      "expected": { "isOneWayTrip": true, "adultFare": 1110, "barrierFreeFee": 10 },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 1110,
+        "barrierFreeFee": 10
+      },
       "note": "2-5第80条第1項：京都〜新神戸は京都〜神戸の第79条特定額1100円+BF10円=1110円"
     },
     {
@@ -2337,12 +3275,23 @@
       "command": "route",
       "input": {
         "dept": "高槻",
-        "via": ["新大阪"],
+        "via": [
+          "新大阪"
+        ],
         "dest": "新神戸",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "新大阪", "to": "新神戸" }]
+        "shinkansenSegments": [
+          {
+            "from": "新大阪",
+            "to": "新神戸"
+          }
+        ]
       },
-      "expected": { "isOneWayTrip": true, "adultFare": 830, "barrierFreeFee": 10 },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 830,
+        "barrierFreeFee": 10
+      },
       "note": "2-5第80条第2項：高槻〜新神戸は高槻〜神戸の第79条特定額820円+BF10円=830円"
     },
     {
@@ -2352,12 +3301,23 @@
       "command": "route",
       "input": {
         "dept": "茨木",
-        "via": ["新大阪"],
+        "via": [
+          "新大阪"
+        ],
         "dest": "新神戸",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "新大阪", "to": "新神戸" }]
+        "shinkansenSegments": [
+          {
+            "from": "新大阪",
+            "to": "新神戸"
+          }
+        ]
       },
-      "expected": { "isOneWayTrip": true, "adultFare": 730, "barrierFreeFee": 10 },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 730,
+        "barrierFreeFee": 10
+      },
       "note": "2-5第80条第2項：茨木〜新神戸は茨木〜神戸の第79条特定額720円+BF10円=730円"
     },
     {
@@ -2367,12 +3327,23 @@
       "command": "route",
       "input": {
         "dept": "長岡京",
-        "via": ["新大阪"],
+        "via": [
+          "新大阪"
+        ],
         "dest": "新神戸",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "新大阪", "to": "新神戸" }]
+        "shinkansenSegments": [
+          {
+            "from": "新大阪",
+            "to": "新神戸"
+          }
+        ]
       },
-      "expected": { "isOneWayTrip": true, "adultFare": 1110, "barrierFreeFee": 10 },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 1110,
+        "barrierFreeFee": 10
+      },
       "note": "2-5第80条第2項：長岡京〜新神戸は長岡京〜神戸の第79条特定額1100円+BF10円=1110円"
     },
     {
@@ -2380,8 +3351,23 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "品川", "dest": "東京", "useShinkansen": true, "shinkansenSegments": [{ "from": "品川", "to": "東京" }] },
-      "expected": { "isOneWayTrip": true, "adultFare": 180, "childFare": 90, "barrierFreeFee": 10 },
+      "input": {
+        "dept": "品川",
+        "dest": "東京",
+        "useShinkansen": true,
+        "shinkansenSegments": [
+          {
+            "from": "品川",
+            "to": "東京"
+          }
+        ]
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 180,
+        "childFare": 90,
+        "barrierFreeFee": 10
+      },
       "note": "2-6/2-4：東海道新幹線東京〜品川は第79条の2特定運賃170円+JR東海BF10円=180円（小児90円）"
     },
     {
@@ -2389,8 +3375,15 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "名古屋", "dest": "豊橋", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 1340 },
+      "input": {
+        "dept": "名古屋",
+        "dest": "豊橋",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 1340
+      },
       "note": "2-4第79条第2項：名古屋〜豊橋(72.4km: 1340+BF10=1350円)は区間外二川(79.3km: 1340円)との逆転防止により1340円"
     },
     {
@@ -2398,8 +3391,15 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "横浜", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "barrierFreeFee": 0 },
+      "input": {
+        "dept": "東京",
+        "dest": "横浜",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "barrierFreeFee": 0
+      },
       "note": "2-4境界：JR東日本は2026年3月改定でバリアフリー料金廃止のため0円"
     },
     {
@@ -2407,8 +3407,15 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "函館", "dest": "網走", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 11440 },
+      "input": {
+        "dept": "函館",
+        "dest": "網走",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 11440
+      },
       "note": "2-7JR北海道：函館〜網走(幹線423.2+地方234.0*1.1=680.6->681km帯・公式長距離賃率11440円)"
     },
     {
@@ -2416,8 +3423,15 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "徳島", "dest": "中田（徳島県）", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 330 },
+      "input": {
+        "dept": "徳島",
+        "dest": "中田（徳島県）",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 330
+      },
       "note": "2-7JR四国第84条の4第2号：徳島〜中田9.2km(擬制10.1->11km帯330円)"
     },
     {
@@ -2425,17 +3439,31 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "肥後長浜", "dest": "網田", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 210 },
-      "note": "2-7JR九州第84条の5第2号イ：肥後長浜〜網田3.0km(擬制3.3->4km・営業3kmは特例210円)"
+      "input": {
+        "dept": "山本",
+        "dest": "本牟田部",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 210
+      },
+      "note": "2-7JR九州第84条の5第2号イ：山本〜本牟田部2.8km(擬制3.1->4km・営業3kmは特例210円)。※旧例肥後長浜〜網田は公式3.1km=240円"
     },
     {
       "id": "p2-2026-kyushu-art84-5-320",
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "鹿児島中央", "dest": "慈眼寺", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 320 },
+      "input": {
+        "dept": "鹿児島中央",
+        "dest": "慈眼寺",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 320
+      },
       "note": "2-7JR九州第84条の5第2号ロ：鹿児島中央〜慈眼寺9.2km(擬制10.1->11km・営業10kmは特例320円)"
     },
     {
@@ -2443,8 +3471,15 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "早岐", "dest": "彼杵", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "adultFare": 470 },
+      "input": {
+        "dept": "早岐",
+        "dest": "彼杵",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "adultFare": 470
+      },
       "note": "2-7JR九州第77条の10第2項：早岐〜彼杵19.6km(擬制21.6->22kmは特定額470円)"
     },
     {
@@ -2452,8 +3487,16 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "道場", "useShinkansen": true },
-      "expected": { "isOneWayTrip": true, "destZoneApplied": false, "displayDestName": "道場" },
+      "input": {
+        "dept": "東京",
+        "dest": "道場",
+        "useShinkansen": true
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "destZoneApplied": false,
+        "displayDestName": "道場"
+      },
       "note": "2-8神戸市内：道場は神戸市内ゾーン対象外のため単駅表示"
     },
     {
@@ -2465,7 +3508,12 @@
         "dept": "名古屋",
         "dest": "桜木町",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "名古屋", "to": "新横浜" }]
+        "shinkansenSegments": [
+          {
+            "from": "名古屋",
+            "to": "新横浜"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -2483,10 +3531,17 @@
       "command": "route",
       "input": {
         "dept": "長野",
-        "via": ["塩尻"],
+        "via": [
+          "塩尻"
+        ],
         "dest": "上野",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "東京", "to": "上野" }]
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "上野"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -2503,8 +3558,18 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "旭川", "dest": "西聖和", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "localKm": 12.3, "trunkKm": 0, "fareKm": 12.3, "adultFare": 360 },
+      "input": {
+        "dept": "旭川",
+        "dest": "西聖和",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "localKm": 12.3,
+        "trunkKm": 0,
+        "fareKm": 12.3,
+        "adultFare": 360
+      },
       "note": "P4-B 項目1：JR北海道地方交通線単独12.3km（第77条の7 11〜15km公式表=360円、fareKmは営業キロ12.3）"
     },
     {
@@ -2512,8 +3577,18 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "網走", "dest": "生田原", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "localKm": 96.3, "trunkKm": 0, "fareKm": 96.3, "adultFare": 2480 },
+      "input": {
+        "dept": "網走",
+        "dest": "生田原",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "localKm": 96.3,
+        "trunkKm": 0,
+        "fareKm": 96.3,
+        "adultFare": 2480
+      },
       "note": "P4-B 項目1：JR北海道地方交通線単独96.3km（第77条の7 92〜100km公式表=2480円、営業キロ96.3）"
     },
     {
@@ -2521,8 +3596,18 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "糸魚川", "dest": "中土", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "localKm": 31.3, "trunkKm": 0, "fareKm": 31.3, "adultFare": 590 },
+      "input": {
+        "dept": "糸魚川",
+        "dest": "中土",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "localKm": 31.3,
+        "trunkKm": 0,
+        "fareKm": 31.3,
+        "adultFare": 590
+      },
       "note": "P4-B 項目1：JR西日本地方交通線単独31.3km（第77条の6 29〜32km中央30km=590円、fareKmは営業キロ31.3）"
     },
     {
@@ -2530,8 +3615,18 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新潟", "dest": "桐原", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "localKm": 47.6, "trunkKm": 0, "fareKm": 47.6, "adultFare": 1040 },
+      "input": {
+        "dept": "新潟",
+        "dest": "桐原",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "localKm": 47.6,
+        "trunkKm": 0,
+        "fareKm": 47.6,
+        "adultFare": 1040
+      },
       "note": "P4-B 項目1：JR東日本地方交通線単独47.6km（第77条の8 別表第2号イの6 47〜55km=1040円、営業キロ47.6）"
     },
     {
@@ -2539,8 +3634,17 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "秋田", "dest": "盛岡", "useShinkansen": true },
-      "expected": { "isOneWayTrip": true, "trunkKm": 51.7, "localKm": 75.6, "fareKm": 135 },
+      "input": {
+        "dept": "秋田",
+        "dest": "盛岡",
+        "useShinkansen": true
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "trunkKm": 51.7,
+        "localKm": 75.6,
+        "fareKm": 135
+      },
       "note": "P4-B 項目1境界：幹線+地方交通線混在時は従来通り第81条換算キロ(51.7 + round(75.6*1.1)=83.2 -> 134.9 -> 135km)を維持"
     },
     {
@@ -2548,12 +3652,20 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "広島", "dest": "新山口", "useShinkansen": true },
+      "input": {
+        "dept": "広島",
+        "dest": "新山口",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true,
-        "appliedRuleIdsIncludes": ["B-01"],
-        "appliedCorridorIds": ["art69::shinkansen-shiniwakuni-tokuyama"],
+        "appliedRuleIdsIncludes": [
+          "B-01"
+        ],
+        "appliedCorridorIds": [
+          "art69::shinkansen-shiniwakuni-tokuyama"
+        ],
         "totalKm": 132.8,
         "trunkKm": 89.1,
         "localKm": 43.7,
@@ -2567,7 +3679,11 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新岩国", "dest": "新山口", "useShinkansen": true },
+      "input": {
+        "dept": "新岩国",
+        "dest": "新山口",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true,
@@ -2581,7 +3697,17 @@
       "ruleId": "B-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大網", "via": ["蘇我", "東京", "大久保（東京都）"], "dest": "南小谷", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "大網",
+        "via": [
+          "蘇我",
+          "東京",
+          "大久保（東京都）"
+        ],
+        "dest": "南小谷",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "article70Applied": true,
@@ -2597,18 +3723,29 @@
       "command": "route",
       "input": {
         "dept": "千葉みなと",
-        "via": ["東京", "品川", "渋谷", "池袋", "三河島"],
+        "via": [
+          "東京",
+          "品川",
+          "渋谷",
+          "池袋",
+          "三河島"
+        ],
         "dest": "水戸",
         "useShinkansen": true,
         "searchMode": "shortest",
-        "shinkansenSegments": [{ "from": "東京", "to": "品川" }]
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "品川"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
         "article70Applied": false,
         "article70ShortenKm": 0,
-        "totalKm": 183.0,
-        "actualKm": 183.0,
+        "totalKm": 183,
+        "actualKm": 183,
         "adultFare": 3520
       },
       "note": "P4-B 項目3：第70条第4項 千葉みなと⇔三河島以遠で東海道新幹線東京〜品川+太線通過時は実経路キロ(183.0km・3520円)"
@@ -2618,7 +3755,11 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新大阪", "dest": "英賀保", "useShinkansen": true },
+      "input": {
+        "dept": "新大阪",
+        "dest": "英賀保",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "fareKm": 92.5,
@@ -2634,7 +3775,11 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新大阪", "dest": "福山", "useShinkansen": true },
+      "input": {
+        "dept": "新大阪",
+        "dest": "福山",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "deptZoneApplied": true,
@@ -2647,7 +3792,11 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新大阪", "dest": "姫路", "useShinkansen": true },
+      "input": {
+        "dept": "新大阪",
+        "dest": "姫路",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 91.7,
@@ -2661,7 +3810,14 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "北新地", "via": ["加島"], "dest": "さくら夙川", "useShinkansen": false },
+      "input": {
+        "dept": "北新地",
+        "via": [
+          "加島"
+        ],
+        "dest": "さくら夙川",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 18.1,
@@ -2677,7 +3833,14 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "北新地", "via": ["加島"], "dest": "尼崎", "useShinkansen": false },
+      "input": {
+        "dept": "北新地",
+        "via": [
+          "加島"
+        ],
+        "dest": "尼崎",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "fareKm": 8.9,
@@ -2690,7 +3853,11 @@
       "ruleId": "A-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "北千住", "dest": "綾瀬", "useShinkansen": false },
+      "input": {
+        "dept": "北千住",
+        "dest": "綾瀬",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isAvailable": false,
@@ -2703,7 +3870,11 @@
       "ruleId": "A-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "田川後藤寺", "dest": "日田", "useShinkansen": false },
+      "input": {
+        "dept": "田川後藤寺",
+        "dest": "日田",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isAvailable": false,
@@ -2716,7 +3887,11 @@
       "ruleId": "A-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "西添田", "dest": "添田", "useShinkansen": false },
+      "input": {
+        "dept": "西添田",
+        "dest": "添田",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isAvailable": true
@@ -2728,7 +3903,15 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "西日暮里", "via": ["東京"], "dest": "三河島", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "西日暮里",
+        "via": [
+          "東京"
+        ],
+        "dest": "三河島",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -2741,7 +3924,15 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "日暮里", "via": ["上野"], "dest": "尾久", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "日暮里",
+        "via": [
+          "上野"
+        ],
+        "dest": "尾久",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -2754,7 +3945,15 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "川崎", "via": ["横浜"], "dest": "新川崎", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "川崎",
+        "via": [
+          "横浜"
+        ],
+        "dest": "新川崎",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -2767,20 +3966,36 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "芦原橋", "via": ["新今宮"], "dest": "JR難波", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "芦原橋",
+        "via": [
+          "新今宮"
+        ],
+        "dest": "JR難波",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
-        "totalKm": 1.6
+        "totalKm": 1.9
       },
-      "note": "P4-B 項目6：第160条の2(9) 芦原橋〜今宮〜新今宮折り返し〜今宮〜JR難波（公式1.2km・今宮・新今宮間控除後1.6km）"
+      "note": "P4-B 項目6：第160条の2(9) 芦原橋〜今宮〜新今宮折り返し〜今宮〜JR難波（公式0.6+1.3=1.9km）"
     },
     {
       "id": "p4b-6-art160-2-utazu-sakaide-kojima",
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "丸亀", "via": ["坂出"], "dest": "児島", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "丸亀",
+        "via": [
+          "坂出"
+        ],
+        "dest": "児島",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -2796,11 +4011,19 @@
       "command": "route",
       "input": {
         "dept": "東京",
-        "via": ["新大阪", "尼崎"],
+        "via": [
+          "新大阪",
+          "尼崎"
+        ],
         "dest": "北新地",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "東京", "to": "新大阪" }]
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "新大阪"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -2818,11 +4041,21 @@
       "command": "route",
       "input": {
         "dept": "静岡",
-        "via": ["新大阪", "新加美", "久宝寺", "加美"],
+        "via": [
+          "新大阪",
+          "新加美",
+          "久宝寺",
+          "加美"
+        ],
         "dest": "天王寺",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "静岡", "to": "新大阪" }]
+        "shinkansenSegments": [
+          {
+            "from": "静岡",
+            "to": "新大阪"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -2838,11 +4071,21 @@
       "command": "route",
       "input": {
         "dept": "羽沢横浜国大",
-        "via": ["武蔵小杉", "新川崎", "鶴見", "横浜"],
+        "via": [
+          "武蔵小杉",
+          "新川崎",
+          "鶴見",
+          "横浜"
+        ],
         "dest": "名古屋",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "新横浜", "to": "名古屋" }]
+        "shinkansenSegments": [
+          {
+            "from": "新横浜",
+            "to": "名古屋"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -2856,7 +4099,15 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "下関", "via": ["小倉（福岡県）"], "dest": "門司港", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "下関",
+        "via": [
+          "小倉（福岡県）"
+        ],
+        "dest": "門司港",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -2869,7 +4120,15 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "博多", "via": ["門司港"], "dest": "下関", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "博多",
+        "via": [
+          "門司港"
+        ],
+        "dest": "下関",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true
@@ -2881,10 +4140,16 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "横浜", "dest": "大船", "useShinkansen": false },
+      "input": {
+        "dept": "横浜",
+        "dest": "大船",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsExcludes": ["選択乗車可"]
+        "badgeLabelsExcludes": [
+          "選択乗車可"
+        ]
       },
       "note": "P4-B 項目7：誤登録だった横浜〜大船の選択乗車バッジが出ないこと"
     },
@@ -2893,10 +4158,16 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "宮木", "dest": "広丘", "useShinkansen": false },
+      "input": {
+        "dept": "宮木",
+        "dest": "広丘",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["選択乗車可（辰野〜塩尻"]
+        "badgeLabelsIncludes": [
+          "選択乗車可（辰野〜塩尻"
+        ]
       },
       "note": "P4-B 項目7：第157条第1項第19号 辰野以遠（宮木）⇔塩尻以遠（広丘）選択乗車"
     },
@@ -2905,10 +4176,16 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "名古屋", "dest": "岐阜", "useShinkansen": false },
+      "input": {
+        "dept": "名古屋",
+        "dest": "岐阜",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsExcludes": ["選択乗車可（名古屋〜岐阜"]
+        "badgeLabelsExcludes": [
+          "選択乗車可（名古屋〜岐阜"
+        ]
       },
       "note": "P4-B 項目7除外：第157条第1項第23号ただし書 名古屋〜岐阜相互発着時は選択乗車除外"
     },
@@ -2917,10 +4194,16 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "名古屋", "dest": "大垣", "useShinkansen": false },
+      "input": {
+        "dept": "名古屋",
+        "dest": "大垣",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["選択乗車可（名古屋〜岐阜"]
+        "badgeLabelsIncludes": [
+          "選択乗車可（名古屋〜岐阜"
+        ]
       },
       "note": "P4-B 項目7：第157条第1項第23号 名古屋〜大垣（岐阜以遠）は選択乗車可"
     },
@@ -2929,12 +4212,22 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "蘇我", "useShinkansen": false },
+      "input": {
+        "dept": "東京",
+        "dest": "蘇我",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["う回乗車可（東京〜蘇我"],
-        "badgeLabelsExcludes": ["選択乗車可（東京〜蘇我"],
-        "badgeDetailsIncludes": ["第158条"]
+        "badgeLabelsIncludes": [
+          "う回乗車可（東京〜蘇我"
+        ],
+        "badgeLabelsExcludes": [
+          "選択乗車可（東京〜蘇我"
+        ],
+        "badgeDetailsIncludes": [
+          "第158条"
+        ]
       },
       "note": "P4-B 項目7：第69条特定区間は第157条選択乗車ではなく第158条う回乗車として表示"
     },
@@ -2943,11 +4236,19 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "京都", "dest": "新大阪", "useShinkansen": false },
+      "input": {
+        "dept": "京都",
+        "dest": "新大阪",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["選択乗車可（京都〜新大阪）"],
-        "badgeDetailsIncludes": ["旅規第16条の2第1項により新幹線・在来線を同一線路として利用可能"]
+        "badgeLabelsIncludes": [
+          "選択乗車可（京都〜新大阪）"
+        ],
+        "badgeDetailsIncludes": [
+          "旅規第16条の2第1項により新幹線・在来線を同一線路として利用可能"
+        ]
       },
       "note": "P4-B 項目7：第16条の2第1項 原則同一線区間の詳細文言正確化"
     },
@@ -2956,11 +4257,19 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "品川", "dest": "日暮里", "useShinkansen": false },
+      "input": {
+        "dept": "品川",
+        "dest": "日暮里",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["東北新幹線う回不可"],
-        "badgeLabelsExcludes": ["選択乗車可（東京〜上野"]
+        "badgeLabelsIncludes": [
+          "東北新幹線う回不可"
+        ],
+        "badgeLabelsExcludes": [
+          "選択乗車可（東京〜上野"
+        ]
       },
       "note": "P4-B 項目7：第160条第2項 太線区間内相互発着（品川〜日暮里）は東北新幹線（東京〜上野）う回乗車不可"
     },
@@ -2969,8 +4278,17 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "伊予市", "dest": "西大洲", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "badgeLabelsIncludes": ["選択乗車可（向井原〜伊予大洲"] },
+      "input": {
+        "dept": "伊予市",
+        "dest": "西大洲",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "badgeLabelsIncludes": [
+          "選択乗車可（向井原〜伊予大洲"
+        ]
+      },
       "note": "P4-B 項目7：第157条第1項第31号 向井原以遠⇔伊予大洲以遠"
     },
     {
@@ -2978,8 +4296,17 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "宇部新川", "dest": "厚狭", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "badgeLabelsIncludes": ["選択乗車可（居能〜小野田"] },
+      "input": {
+        "dept": "宇部新川",
+        "dest": "厚狭",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "badgeLabelsIncludes": [
+          "選択乗車可（居能〜小野田"
+        ]
+      },
       "note": "P4-B 項目7：第157条第1項第41号 居能以遠⇔小野田以遠"
     },
     {
@@ -2987,8 +4314,17 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "四辻", "dest": "小野田", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "badgeLabelsIncludes": ["選択乗車可（新山口〜宇部"] },
+      "input": {
+        "dept": "四辻",
+        "dest": "小野田",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "badgeLabelsIncludes": [
+          "選択乗車可（新山口〜宇部"
+        ]
+      },
       "note": "P4-B 項目7：第157条第1項第42号 新山口以遠⇔宇部以遠"
     },
     {
@@ -2996,8 +4332,17 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "諫早", "dest": "長崎", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "badgeLabelsIncludes": ["選択乗車可（喜々津〜浦上・長崎"] },
+      "input": {
+        "dept": "諫早",
+        "dest": "長崎",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "badgeLabelsIncludes": [
+          "選択乗車可（喜々津〜浦上・長崎"
+        ]
+      },
       "note": "P4-B 項目7：第157条第1項第52〜54号 喜々津以遠⇔浦上・長崎"
     },
     {
@@ -3007,11 +4352,18 @@
       "command": "route",
       "input": {
         "dept": "新大阪",
-        "via": ["岡山"],
+        "via": [
+          "岡山"
+        ],
         "dest": "大多羅",
         "useShinkansen": true,
         "searchMode": "oneway",
-        "shinkansenSegments": [{ "from": "新大阪", "to": "岡山" }]
+        "shinkansenSegments": [
+          {
+            "from": "新大阪",
+            "to": "岡山"
+          }
+        ]
       },
       "expected": {
         "isOneWayTrip": true,
@@ -3030,7 +4382,11 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "博多", "dest": "荒尾", "useShinkansen": false },
+      "input": {
+        "dept": "博多",
+        "dest": "荒尾",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "adultFare": 1730
@@ -3042,7 +4398,11 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "博多", "dest": "玉名", "useShinkansen": false },
+      "input": {
+        "dept": "博多",
+        "dest": "玉名",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "adultFare": 2130
@@ -3054,7 +4414,15 @@
       "ruleId": "A-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "岡山", "via": ["倉敷", "総社"], "dest": "岡山", "useShinkansen": false },
+      "input": {
+        "dept": "岡山",
+        "via": [
+          "倉敷",
+          "総社"
+        ],
+        "dest": "岡山",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "isAvailable": true
@@ -3066,7 +4434,14 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "三原", "via": ["呉"], "dest": "海田市", "useShinkansen": false },
+      "input": {
+        "dept": "三原",
+        "via": [
+          "呉"
+        ],
+        "dest": "海田市",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true,
@@ -3080,7 +4455,14 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "品川", "via": ["武蔵小杉"], "dest": "鶴見", "useShinkansen": false },
+      "input": {
+        "dept": "品川",
+        "via": [
+          "武蔵小杉"
+        ],
+        "dest": "鶴見",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": false
@@ -3092,11 +4474,20 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "岩国", "via": ["柳井"], "dest": "櫛ヶ浜", "useShinkansen": false },
+      "input": {
+        "dept": "岩国",
+        "via": [
+          "柳井"
+        ],
+        "dest": "櫛ヶ浜",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true,
-        "appliedCorridorIds": ["art69::iwakuni-kushigahama"],
+        "appliedCorridorIds": [
+          "art69::iwakuni-kushigahama"
+        ],
         "fareKm": 43.7,
         "adultFare": 860
       },
@@ -3107,7 +4498,14 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "岩国", "via": ["柳井"], "dest": "徳山", "useShinkansen": false },
+      "input": {
+        "dept": "岩国",
+        "via": [
+          "柳井"
+        ],
+        "dest": "徳山",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true,
@@ -3121,7 +4519,14 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "日暮里", "via": ["尾久"], "dest": "川口", "useShinkansen": false },
+      "input": {
+        "dept": "日暮里",
+        "via": [
+          "尾久"
+        ],
+        "dest": "川口",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": false
@@ -3133,11 +4538,20 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "鶯谷", "via": ["尾久"], "dest": "新白河", "useShinkansen": false },
+      "input": {
+        "dept": "鶯谷",
+        "via": [
+          "尾久"
+        ],
+        "dest": "新白河",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true,
-        "appliedCorridorIds": ["art69::nippori-akabane"]
+        "appliedCorridorIds": [
+          "art69::nippori-akabane"
+        ]
       },
       "note": "第69条第1項第2号 両端駅を通過し指定方面（鶯谷方面⇔川口方面・近郊区間外新白河）へ抜けるため適用"
     },
@@ -3146,7 +4560,11 @@
       "ruleId": "E-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "藤枝", "useShinkansen": false },
+      "input": {
+        "dept": "東京",
+        "dest": "藤枝",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 200.3,
@@ -3160,21 +4578,33 @@
       "ruleId": "E-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "博多", "dest": "新水俣", "useShinkansen": true },
+      "input": {
+        "dept": "博多",
+        "dest": "新水俣",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
-        "totalKm": 200,
+        "totalKm": 194.1,
         "validityDays": 2,
         "isSuburbanOnly": false
       },
-      "note": "第154条・第8条境界：営業キロ200.0kmちょうどは有効期間2日間"
+      "note": "第154条・第8条：九州新幹線 博多〜新水俣（公式営業キロ194.1km・有効期間2日間）"
     },
     {
       "id": "audit-bug3-east-over-1000km",
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "via": ["新青森", "秋田"], "dest": "酒田", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "via": [
+          "新青森",
+          "秋田"
+        ],
+        "dest": "酒田",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 1000.4,
@@ -3189,7 +4619,15 @@
       "ruleId": "D-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "信濃川上", "via": ["小淵沢", "塩尻"], "dest": "中津川", "useShinkansen": false },
+      "input": {
+        "dept": "信濃川上",
+        "via": [
+          "小淵沢",
+          "塩尻"
+        ],
+        "dest": "中津川",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 174.8,
@@ -3204,7 +4642,17 @@
       "ruleId": "D-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "八戸", "via": ["新青森", "新函館北斗", "札幌", "旭川"], "dest": "美瑛", "useShinkansen": true },
+      "input": {
+        "dept": "八戸",
+        "via": [
+          "新青森",
+          "新函館北斗",
+          "札幌",
+          "旭川"
+        ],
+        "dest": "美瑛",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 659.6,
@@ -3219,7 +4667,15 @@
       "ruleId": "A-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "広", "via": ["広島"], "dest": "西条", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "広",
+        "via": [
+          "広島"
+        ],
+        "dest": "西条",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -3232,7 +4688,16 @@
       "ruleId": "A-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "江川崎", "via": ["北宇和島", "宇和島"], "dest": "卯之町", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "江川崎",
+        "via": [
+          "北宇和島",
+          "宇和島"
+        ],
+        "dest": "卯之町",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -3245,7 +4710,16 @@
       "ruleId": "A-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "町田", "via": ["東神奈川", "横浜"], "dest": "鶴見", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "町田",
+        "via": [
+          "東神奈川",
+          "横浜"
+        ],
+        "dest": "鶴見",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -3258,7 +4732,16 @@
       "ruleId": "A-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "高野川", "via": ["向井原", "伊予市"], "dest": "内子", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "高野川",
+        "via": [
+          "向井原",
+          "伊予市"
+        ],
+        "dest": "内子",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -3271,7 +4754,15 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "JR難波", "via": ["新今宮"], "dest": "芦原橋", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "JR難波",
+        "via": [
+          "新今宮"
+        ],
+        "dest": "芦原橋",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -3284,7 +4775,17 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "杉本町", "via": ["大阪", "米原", "名古屋"], "dest": "新守山", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "杉本町",
+        "via": [
+          "大阪",
+          "米原",
+          "名古屋"
+        ],
+        "dest": "新守山",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 220.3,
@@ -3299,10 +4800,16 @@
       "ruleId": "A-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "小倉", "dest": "博多", "useShinkansen": true },
+      "input": {
+        "dept": "小倉",
+        "dest": "博多",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsExcludes": ["選択乗車可"]
+        "badgeLabelsExcludes": [
+          "選択乗車可"
+        ]
       },
       "note": "第16条の3：小倉〜博多間には第16条の2第1項の選択乗車可バッジを出さない"
     },
@@ -3311,10 +4818,16 @@
       "ruleId": "A-08",
       "status": "active",
       "command": "route",
-      "input": { "dept": "福島（福島県）", "dest": "米沢", "useShinkansen": true },
+      "input": {
+        "dept": "福島（福島県）",
+        "dest": "米沢",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsExcludes": ["選択乗車可"]
+        "badgeLabelsExcludes": [
+          "選択乗車可"
+        ]
       },
       "note": "第16条の2：ミニ新幹線（福島〜米沢）には選択乗車可バッジを出さない"
     },
@@ -3323,7 +4836,14 @@
       "ruleId": "E-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新大阪", "via": ["姫路"], "dest": "香呂", "useShinkansen": false },
+      "input": {
+        "dept": "新大阪",
+        "via": [
+          "姫路"
+        ],
+        "dest": "香呂",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 102.9,
@@ -3337,7 +4857,18 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "京都", "via": ["放出", "京橋", "大阪", "三ノ宮"], "dest": "新神戸", "useShinkansen": true, "searchMode": "oneway" },
+      "input": {
+        "dept": "京都",
+        "via": [
+          "放出",
+          "京橋",
+          "大阪",
+          "三ノ宮"
+        ],
+        "dest": "新神戸",
+        "useShinkansen": true,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "appliedSpecialFare": null
@@ -3349,7 +4880,18 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新大阪", "via": ["宝塚", "谷川", "加古川", "姫路"], "dest": "上郡", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "新大阪",
+        "via": [
+          "宝塚",
+          "谷川",
+          "加古川",
+          "姫路"
+        ],
+        "dest": "上郡",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 183.5,
@@ -3363,7 +4905,15 @@
       "ruleId": "A-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "名古屋", "via": ["米原"], "dest": "名古屋", "useShinkansen": true, "searchMode": "oneway" },
+      "input": {
+        "dept": "名古屋",
+        "via": [
+          "米原"
+        ],
+        "dest": "名古屋",
+        "useShinkansen": true,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true
       },
@@ -3374,7 +4924,15 @@
       "ruleId": "A-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新大阪", "via": ["西明石"], "dest": "新大阪", "useShinkansen": true, "searchMode": "oneway" },
+      "input": {
+        "dept": "新大阪",
+        "via": [
+          "西明石"
+        ],
+        "dest": "新大阪",
+        "useShinkansen": true,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true
       },
@@ -3385,7 +4943,11 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "熱田", "dest": "岐阜", "useShinkansen": false },
+      "input": {
+        "dept": "熱田",
+        "dest": "岐阜",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "totalKm": 35.5,
@@ -3399,7 +4961,11 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "天王寺", "dest": "三国ヶ丘", "useShinkansen": false },
+      "input": {
+        "dept": "天王寺",
+        "dest": "三国ヶ丘",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "barrierFreeFee": 10,
@@ -3412,7 +4978,16 @@
       "ruleId": "D-06",
       "status": "active",
       "command": "cheapest",
-      "input": { "dept": "水戸", "visits": ["常陸太田"], "dest": "東京", "returnToStart": false, "preferStopover": true, "useShinkansen": false },
+      "input": {
+        "dept": "水戸",
+        "visits": [
+          "常陸太田"
+        ],
+        "dest": "東京",
+        "returnToStart": false,
+        "preferStopover": true,
+        "useShinkansen": false
+      },
       "expected": {
         "noPlanSummaryNoteIncludes": "往復乗車券",
         "anyPlanSummaryNoteIncludes": "片道乗車券（2枚）"
@@ -3424,8 +4999,19 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "広", "dest": "竹原", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "totalKm": 34.9, "trunkKm": 34.9, "localKm": 0, "fareKm": 34.9, "adultFare": 590 },
+      "input": {
+        "dept": "広",
+        "dest": "竹原",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 34.9,
+        "trunkKm": 34.9,
+        "localKm": 0,
+        "fareKm": 34.9,
+        "adultFare": 590
+      },
       "note": "別表第1号準拠：呉線は幹線扱い（広〜竹原 34.9km -> JR西幹線590円）"
     },
     {
@@ -3433,8 +5019,19 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "播州赤穂", "dest": "東岡山", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "totalKm": 46.9, "trunkKm": 0, "localKm": 46.9, "fareKm": 46.9, "adultFare": 990 },
+      "input": {
+        "dept": "播州赤穂",
+        "dest": "東岡山",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 46.9,
+        "trunkKm": 0,
+        "localKm": 46.9,
+        "fareKm": 46.9,
+        "adultFare": 990
+      },
       "note": "別表第1号準拠：赤穂線（相生〜東岡山）全線を地方交通線扱い（46.9km→切上47km 第77条の6 47〜55km帯 990円；誤って幹線扱いすると860円になる）"
     },
     {
@@ -3442,8 +5039,19 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "旭川", "dest": "剣淵", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "totalKm": 45.2, "trunkKm": 0, "localKm": 45.2, "fareKm": 45.2, "adultFare": 1210 },
+      "input": {
+        "dept": "旭川",
+        "dest": "剣淵",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 45.2,
+        "trunkKm": 0,
+        "localKm": 45.2,
+        "fareKm": 45.2,
+        "adultFare": 1210
+      },
       "note": "別表第1号準拠：宗谷線（旭川〜稚内）は名寄境界分割を廃止し全線地方交通線（45.2km -> trunkKm=0）"
     },
     {
@@ -3451,8 +5059,19 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "直方", "dest": "飯塚", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "totalKm": 14.6, "trunkKm": 0, "localKm": 14.6, "fareKm": 17, "adultFare": 360 },
+      "input": {
+        "dept": "直方",
+        "dest": "飯塚",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 14.6,
+        "trunkKm": 0,
+        "localKm": 14.6,
+        "fareKm": 17,
+        "adultFare": 360
+      },
       "note": "別表第1号準拠：筑豊線（若松〜原田）は全線地方交通線（14.6km -> 換算16.1→17km 第77条の10特定額360円）"
     },
     {
@@ -3460,8 +5079,19 @@
       "ruleId": "D-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "中小国", "dest": "木古内", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "totalKm": 87.8, "trunkKm": 0, "localKm": 87.8, "fareKm": 87.8, "adultFare": 2240 },
+      "input": {
+        "dept": "中小国",
+        "dest": "木古内",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 87.8,
+        "trunkKm": 0,
+        "localKm": 87.8,
+        "fareKm": 87.8,
+        "adultFare": 2240
+      },
       "note": "別表第1号準拠：海峡線（中小国〜木古内）を地方交通線扱い（87.8km -> 第77条の7 2240円）"
     },
     {
@@ -3469,12 +5099,19 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大阪", "dest": "向日町", "useShinkansen": false },
+      "input": {
+        "dept": "大阪",
+        "dest": "向日町",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "barrierFreeFee": 10,
         "adultFare": 580,
-        "appliedSpecialFare": { "name": "大阪〜向日町", "fare": 570 }
+        "appliedSpecialFare": {
+          "name": "大阪〜向日町",
+          "fare": 570
+        }
       },
       "note": "別表第2号イの7新規収録：大阪〜向日町 570円+BF10円=580円"
     },
@@ -3483,12 +5120,19 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "天王寺", "dest": "和歌山", "useShinkansen": false },
+      "input": {
+        "dept": "天王寺",
+        "dest": "和歌山",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "barrierFreeFee": 10,
         "adultFare": 900,
-        "appliedSpecialFare": { "name": "天王寺〜和歌山", "fare": 890 }
+        "appliedSpecialFare": {
+          "name": "天王寺〜和歌山",
+          "fare": 890
+        }
       },
       "note": "別表第2号イの7新規収録：天王寺〜和歌山 890円+BF10円=900円"
     },
@@ -3497,12 +5141,19 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "北新地", "dest": "三ノ宮", "useShinkansen": false },
+      "input": {
+        "dept": "北新地",
+        "dest": "三ノ宮",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "barrierFreeFee": 10,
         "adultFare": 420,
-        "appliedSpecialFare": { "name": "北新地〜三ノ宮", "fare": 410 }
+        "appliedSpecialFare": {
+          "name": "北新地〜三ノ宮",
+          "fare": 410
+        }
       },
       "note": "別表第2号イの7新規収録＋第89条：北新地〜三ノ宮（三宮→三ノ宮正規化）410円+BF10円=420円"
     },
@@ -3511,12 +5162,19 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "山崎（京都府）", "dest": "神戸", "useShinkansen": false },
+      "input": {
+        "dept": "山崎（京都府）",
+        "dest": "神戸",
+        "useShinkansen": false
+      },
       "expected": {
         "isOneWayTrip": true,
         "barrierFreeFee": 10,
         "adultFare": 1110,
-        "appliedSpecialFare": { "name": "山崎〜神戸", "fare": 1100 }
+        "appliedSpecialFare": {
+          "name": "山崎〜神戸",
+          "fare": 1100
+        }
       },
       "note": "別表第2号イの7是正：山崎〜神戸 公式特定額1100円（旧誤値820円を修正）+BF10円=1110円"
     },
@@ -3525,7 +5183,16 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "名古屋", "via": ["多治見", "美濃太田"], "dest": "岐阜", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "名古屋",
+        "via": [
+          "多治見",
+          "美濃太田"
+        ],
+        "dest": "岐阜",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "appliedSpecialFare": null
@@ -3537,7 +5204,17 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大阪", "via": ["篠山口", "福知山", "綾部"], "dest": "京都", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "大阪",
+        "via": [
+          "篠山口",
+          "福知山",
+          "綾部"
+        ],
+        "dest": "京都",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "appliedSpecialFare": null
@@ -3549,7 +5226,16 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "門司港", "via": ["大分", "宮崎", "鹿児島中央"], "dest": "熊本", "useShinkansen": false },
+      "input": {
+        "dept": "門司港",
+        "via": [
+          "大分",
+          "宮崎",
+          "鹿児島中央"
+        ],
+        "dest": "熊本",
+        "useShinkansen": false
+      },
       "expected": {
         "totalKm": 667.8,
         "fareKm": 670,
@@ -3564,7 +5250,15 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "via": ["新大阪", "兵庫"], "dest": "和田岬", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "via": [
+          "新大阪",
+          "兵庫"
+        ],
+        "dest": "和田岬",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "destZoneApplied": true,
@@ -3577,7 +5271,14 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "via": ["広島"], "dest": "下祗園", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "via": [
+          "広島"
+        ],
+        "dest": "下祗園",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "destZoneApplied": true,
@@ -3592,10 +5293,19 @@
       "command": "route",
       "input": {
         "dept": "新横浜",
-        "via": ["東京", "池袋", "新宿"],
+        "via": [
+          "東京",
+          "池袋",
+          "新宿"
+        ],
         "dest": "立川",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "新横浜", "to": "東京" }],
+        "shinkansenSegments": [
+          {
+            "from": "新横浜",
+            "to": "東京"
+          }
+        ],
         "searchMode": "oneway"
       },
       "expected": {
@@ -3614,10 +5324,20 @@
       "command": "route",
       "input": {
         "dept": "大井町",
-        "via": ["品川", "東京", "池袋", "新宿"],
+        "via": [
+          "品川",
+          "東京",
+          "池袋",
+          "新宿"
+        ],
         "dest": "大久保（東京都）",
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "品川", "to": "東京" }],
+        "shinkansenSegments": [
+          {
+            "from": "品川",
+            "to": "東京"
+          }
+        ],
         "searchMode": "oneway"
       },
       "expected": {
@@ -3636,7 +5356,9 @@
       "command": "route",
       "input": {
         "dept": "富田浜",
-        "via": ["大久保（兵庫県）"],
+        "via": [
+          "大久保（兵庫県）"
+        ],
         "dest": "北新地",
         "useShinkansen": true,
         "searchMode": "shortest"
@@ -3652,8 +5374,16 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "豊橋", "dest": "笠寺", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "barrierFreeFee": 0, "adultFare": 1170 },
+      "input": {
+        "dept": "豊橋",
+        "dest": "笠寺",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "barrierFreeFee": 0,
+        "adultFare": 1170
+      },
       "note": "ファジング検出：第79条第2項BF逆転防止調整を発着両端対称化し、豊橋→笠寺でも1170円（笠寺→豊橋と同額）に一致させること"
     },
     {
@@ -3661,8 +5391,16 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "四日市", "dest": "金山", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "barrierFreeFee": 0, "adultFare": 770 },
+      "input": {
+        "dept": "四日市",
+        "dest": "金山",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "barrierFreeFee": 0,
+        "adultFare": 770
+      },
       "note": "ファジング検出：第79条第2項BF逆転防止調整（南四日市43.7km=770円）により四日市→金山も770円（金山→四日市と同額）に一致させること"
     },
     {
@@ -3670,8 +5408,16 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "西小坂井", "dest": "桑名", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "barrierFreeFee": 0, "adultFare": 1690 },
+      "input": {
+        "dept": "西小坂井",
+        "dest": "桑名",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "barrierFreeFee": 0,
+        "adultFare": 1690
+      },
       "note": "ファジング検出：第79条第2項BF逆転防止調整（船町経由97.7km=1690円）により西小坂井→桑名も1690円に一致させること"
     },
     {
@@ -3679,8 +5425,19 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "豊橋", "via": ["桑名"], "dest": "西小坂井", "useShinkansen": false, "searchMode": "shortest" },
-      "expected": { "barrierFreeFee": 0, "adultFare": 3410 },
+      "input": {
+        "dept": "豊橋",
+        "via": [
+          "桑名"
+        ],
+        "dest": "西小坂井",
+        "useShinkansen": false,
+        "searchMode": "shortest"
+      },
+      "expected": {
+        "barrierFreeFee": 0,
+        "adultFare": 3410
+      },
       "note": "ファジング検出：第79条第2項BF逆転防止調整（発駅豊橋外方船町経由189.1km=3410円）により往路・復路とも3410円に一致させること"
     },
     {
@@ -3688,8 +5445,16 @@
       "ruleId": "B-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "鶴見", "dest": "大川", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "fareKm": 5.1, "adultFare": 200 },
+      "input": {
+        "dept": "鶴見",
+        "dest": "大川",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "fareKm": 5.1,
+        "adultFare": 200
+      },
       "note": "P9：鶴見線大川支線は武蔵白石分岐・鶴見起点公式営業キロ5.1km（4.1+1.0）"
     },
     {
@@ -3697,8 +5462,16 @@
       "ruleId": "B-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "武蔵白石", "dest": "大川", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "fareKm": 1.0, "adultFare": 160 },
+      "input": {
+        "dept": "武蔵白石",
+        "dest": "大川",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "fareKm": 1,
+        "adultFare": 160
+      },
       "note": "P9：鶴見線武蔵白石〜大川は公式1.0km"
     },
     {
@@ -3706,8 +5479,16 @@
       "ruleId": "B-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "浜川崎", "dest": "大川", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "fareKm": 2.6, "adultFare": 160 },
+      "input": {
+        "dept": "浜川崎",
+        "dest": "大川",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "fareKm": 2.6,
+        "adultFare": 160
+      },
       "note": "P9：浜川崎〜武蔵白石〜大川は最短2.6km（1.6+1.0）"
     },
     {
@@ -3715,7 +5496,15 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "浜川崎", "via": ["安善"], "dest": "大川", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "浜川崎",
+        "via": [
+          "安善"
+        ],
+        "dest": "大川",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -3731,7 +5520,15 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "昭和", "via": ["安善"], "dest": "大川", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "昭和",
+        "via": [
+          "安善"
+        ],
+        "dest": "大川",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "hasBranchShortening": true,
@@ -3747,8 +5544,16 @@
       "ruleId": "B-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "尻手", "dest": "八丁畷", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "fareKm": 1.1, "adultFare": 160 },
+      "input": {
+        "dept": "尻手",
+        "dest": "八丁畷",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "fareKm": 1.1,
+        "adultFare": 160
+      },
       "note": "P9：南武線尻手(1.7)〜八丁畷(2.8)＝公式1.1km"
     },
     {
@@ -3756,8 +5561,16 @@
       "ruleId": "B-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "尻手", "dest": "川崎新町", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "fareKm": 2.0, "adultFare": 160 },
+      "input": {
+        "dept": "尻手",
+        "dest": "川崎新町",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "fareKm": 2,
+        "adultFare": 160
+      },
       "note": "P9：南武線尻手(1.7)〜川崎新町(3.7)＝公式2.0km"
     },
     {
@@ -3765,8 +5578,16 @@
       "ruleId": "B-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "尻手", "dest": "小田栄", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "fareKm": 2.7, "adultFare": 160 },
+      "input": {
+        "dept": "尻手",
+        "dest": "小田栄",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "fareKm": 2.7,
+        "adultFare": 160
+      },
       "note": "P9：南武線尻手(1.7)〜小田栄(4.4)＝公式2.7km"
     },
     {
@@ -3774,8 +5595,16 @@
       "ruleId": "B-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "尻手", "dest": "浜川崎", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "fareKm": 4.1, "adultFare": 200 },
+      "input": {
+        "dept": "尻手",
+        "dest": "浜川崎",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "fareKm": 4.1,
+        "adultFare": 200
+      },
       "note": "P9：南武線尻手(1.7)〜浜川崎(5.8)＝公式4.1km（hamakawasakiキー補完）"
     },
     {
@@ -3783,8 +5612,16 @@
       "ruleId": "B-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "小田栄", "dest": "浜川崎", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "fareKm": 1.4, "adultFare": 160 },
+      "input": {
+        "dept": "小田栄",
+        "dest": "浜川崎",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "fareKm": 1.4,
+        "adultFare": 160
+      },
       "note": "P9：南武線小田栄(4.4)〜浜川崎(5.8)＝公式1.4km"
     },
     {
@@ -3792,14 +5629,24 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "和木", "via": ["柳井"], "dest": "徳山", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "和木",
+        "via": [
+          "柳井"
+        ],
+        "dest": "徳山",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": true,
-        "appliedCorridorIds": ["art69::iwakuni-kushigahama"],
-        "trunkKm": 6.8,
+        "appliedCorridorIds": [
+          "art69::iwakuni-kushigahama"
+        ],
+        "trunkKm": 7.2,
         "localKm": 43.7,
-        "fareKm": 55,
+        "fareKm": 56,
         "adultFare": 990
       },
       "note": "P9：旅規第69条第1項第9号（和木〜岩国〜柳井〜櫛ヶ浜〜徳山）通過正常系"
@@ -3809,7 +5656,16 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "和木", "via": ["柳井", "櫛ヶ浜"], "dest": "周防花岡", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "和木",
+        "via": [
+          "柳井",
+          "櫛ヶ浜"
+        ],
+        "dest": "周防花岡",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
         "article69Applied": false,
@@ -3823,10 +5679,20 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "日暮里", "via": ["尾久"], "dest": "赤羽", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "日暮里",
+        "via": [
+          "尾久"
+        ],
+        "dest": "赤羽",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["う回乗車可（日暮里〜赤羽"]
+        "badgeLabelsIncludes": [
+          "う回乗車可（日暮里〜赤羽"
+        ]
       },
       "note": "P9：旅規第158条 日暮里〜赤羽う回乗車バッジ発火確認"
     },
@@ -3835,10 +5701,20 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "赤羽", "via": ["武蔵浦和"], "dest": "大宮", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "赤羽",
+        "via": [
+          "武蔵浦和"
+        ],
+        "dest": "大宮",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["う回乗車可（赤羽〜大宮"]
+        "badgeLabelsIncludes": [
+          "う回乗車可（赤羽〜大宮"
+        ]
       },
       "note": "P9：旅規第158条 赤羽〜大宮う回乗車バッジ発火確認"
     },
@@ -3847,10 +5723,20 @@
       "ruleId": "A-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "品川", "via": ["武蔵小杉"], "dest": "鶴見", "useShinkansen": false, "searchMode": "oneway" },
+      "input": {
+        "dept": "品川",
+        "via": [
+          "武蔵小杉"
+        ],
+        "dest": "鶴見",
+        "useShinkansen": false,
+        "searchMode": "oneway"
+      },
       "expected": {
         "isOneWayTrip": true,
-        "badgeLabelsIncludes": ["う回乗車可（品川〜鶴見"]
+        "badgeLabelsIncludes": [
+          "う回乗車可（品川〜鶴見"
+        ]
       },
       "note": "P9：旅規第158条 品川〜鶴見う回乗車バッジ発火確認"
     },
@@ -3859,7 +5745,11 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "大久保（兵庫県）", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "大久保（兵庫県）",
+        "useShinkansen": true
+      },
       "expected": {
         "deptZoneApplied": true,
         "destZoneApplied": false,
@@ -3874,7 +5764,11 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "福島（福島県）", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "福島（福島県）",
+        "useShinkansen": true
+      },
       "expected": {
         "deptZoneApplied": true,
         "destZoneApplied": false,
@@ -3889,7 +5783,11 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "白石（宮城県）", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "白石（宮城県）",
+        "useShinkansen": true
+      },
       "expected": {
         "deptZoneApplied": true,
         "destZoneApplied": false,
@@ -3904,12 +5802,16 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "根岸（福島県）", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "根岸（福島県）",
+        "useShinkansen": true
+      },
       "expected": {
         "deptZoneApplied": true,
         "destZoneApplied": false,
         "displayDestName": "根岸",
-        "fareKm": 308.0,
+        "fareKm": 308,
         "adultFare": 5720
       },
       "note": "P9：同名駅ガード確認（東京→根岸・福島県が横浜市内に誤判定されない）"
@@ -3919,12 +5821,16 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "桂川（福岡県）", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "桂川（福岡県）",
+        "useShinkansen": true
+      },
       "expected": {
         "deptZoneApplied": true,
         "destZoneApplied": false,
         "displayDestName": "桂川",
-        "fareKm": 1170.0,
+        "fareKm": 1170,
         "adultFare": 14390
       },
       "note": "P9：同名駅ガード確認（東京→桂川・福岡県が京都市内に誤判定されない）"
@@ -3934,7 +5840,11 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "住吉（熊本県）", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "住吉（熊本県）",
+        "useShinkansen": true
+      },
       "expected": {
         "deptZoneApplied": true,
         "destZoneApplied": false,
@@ -3949,7 +5859,11 @@
       "ruleId": "C-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "横川（群馬県）", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "横川（群馬県）",
+        "useShinkansen": true
+      },
       "expected": {
         "deptZoneApplied": true,
         "destZoneApplied": false,
@@ -3964,7 +5878,11 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "大町（佐賀県）", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "大町（佐賀県）",
+        "useShinkansen": true
+      },
       "expected": {
         "deptZoneApplied": true,
         "destZoneApplied": false,
@@ -3979,8 +5897,16 @@
       "ruleId": "B-05",
       "status": "active",
       "command": "route",
-      "input": { "dept": "西和田", "dest": "根室", "useShinkansen": false },
-      "expected": { "isOneWayTrip": true, "fareKm": 10.2, "adultFare": 360 },
+      "input": {
+        "dept": "西和田",
+        "dest": "根室",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "fareKm": 10.2,
+        "adultFare": 360
+      },
       "note": "P9：東根室廃止後の根室本線西和田〜根室直結10.2km"
     },
     {
@@ -3988,7 +5914,15 @@
       "ruleId": "E-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "八戸", "via": ["新青森", "新函館北斗"], "dest": "札幌", "useShinkansen": true },
+      "input": {
+        "dept": "八戸",
+        "via": [
+          "新青森",
+          "新函館北斗"
+        ],
+        "dest": "札幌",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "marsContains": "新幹線・新函館・",
@@ -4001,7 +5935,11 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "新函館北斗", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "新函館北斗",
+        "useShinkansen": true
+      },
       "expected": {
         "isOneWayTrip": true,
         "marsString": "新幹線",
@@ -4014,21 +5952,40 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-all",
-      "input": { "dept": "東京", "dest": "名古屋", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "名古屋",
+        "useShinkansen": true
+      },
       "expected": {
         "throughFare": 6380,
         "hasCheaperSplit": true,
         "cheapestSplitFare": 6230,
         "levelCount": 2,
-        "splitCounts": [1, 2],
+        "splitCounts": [
+          1,
+          2
+        ],
         "levelChecks": [
-          { "splitCount": 1, "bestFare": 6380, "diffFromThrough": 0, "exactPatternCount": 1 },
+          {
+            "splitCount": 1,
+            "bestFare": 6380,
+            "diffFromThrough": 0,
+            "exactPatternCount": 1
+          },
           {
             "splitCount": 2,
             "bestFare": 6230,
             "diffFromThrough": -150,
             "exactPatternCount": 2,
-            "expectedPatternsInclude": [["新横浜"], ["三河安城"]]
+            "expectedPatternsInclude": [
+              [
+                "新横浜"
+              ],
+              [
+                "三河安城"
+              ]
+            ]
           }
         ]
       },
@@ -4039,36 +5996,80 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-all",
-      "input": { "dept": "池袋", "dest": "宇都宮", "useShinkansen": false },
+      "input": {
+        "dept": "池袋",
+        "dest": "宇都宮",
+        "useShinkansen": false
+      },
       "expected": {
         "throughFare": 2090,
         "hasCheaperSplit": true,
         "cheapestSplitFare": 1820,
         "maxSavings": 270,
         "levelCount": 4,
-        "splitCounts": [1, 2, 3, 4],
+        "splitCounts": [
+          1,
+          2,
+          3,
+          4
+        ],
         "levelChecks": [
-          { "splitCount": 1, "bestFare": 2090, "diffFromThrough": 0, "exactPatternCount": 1 },
+          {
+            "splitCount": 1,
+            "bestFare": 2090,
+            "diffFromThrough": 0,
+            "exactPatternCount": 1
+          },
           {
             "splitCount": 2,
             "bestFare": 1850,
             "diffFromThrough": -240,
             "exactPatternCount": 3,
-            "expectedPatternsInclude": [["大宮"], ["東鷲宮"], ["古河"]]
+            "expectedPatternsInclude": [
+              [
+                "大宮"
+              ],
+              [
+                "東鷲宮"
+              ],
+              [
+                "古河"
+              ]
+            ]
           },
           {
             "splitCount": 3,
             "bestFare": 1830,
             "diffFromThrough": -260,
             "exactPatternCount": 4,
-            "expectedPatternsInclude": [["南浦和", "小山"], ["南浦和", "東鷲宮"]]
+            "expectedPatternsInclude": [
+              [
+                "南浦和",
+                "小山"
+              ],
+              [
+                "南浦和",
+                "東鷲宮"
+              ]
+            ]
           },
           {
             "splitCount": 4,
             "bestFare": 1820,
             "diffFromThrough": -270,
             "exactPatternCount": 2,
-            "expectedPatternsInclude": [["南浦和", "小山", "石橋"], ["南浦和", "東大宮", "石橋"]]
+            "expectedPatternsInclude": [
+              [
+                "南浦和",
+                "小山",
+                "石橋"
+              ],
+              [
+                "南浦和",
+                "東大宮",
+                "石橋"
+              ]
+            ]
           }
         ]
       },
@@ -4079,16 +6080,28 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-all",
-      "input": { "dept": "新宿", "dest": "高尾", "useShinkansen": false, "maxSplits": 4 },
+      "input": {
+        "dept": "新宿",
+        "dest": "高尾",
+        "useShinkansen": false,
+        "maxSplits": 4
+      },
       "expected": {
         "throughFare": 720,
         "hasCheaperSplit": false,
         "cheapestSplitFare": 720,
         "maxSavings": 0,
         "levelCount": 1,
-        "splitCounts": [1],
+        "splitCounts": [
+          1
+        ],
         "levelChecks": [
-          { "splitCount": 1, "bestFare": 720, "diffFromThrough": 0, "exactPatternCount": 1 }
+          {
+            "splitCount": 1,
+            "bestFare": 720,
+            "diffFromThrough": 0,
+            "exactPatternCount": 1
+          }
         ]
       },
       "note": "自動分割一覧（パレート最適）：通しより安くなる分割が存在しない区間では0分割（通し・1枚）のみ返却"
@@ -4098,7 +6111,13 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "東京", "dest": "名古屋", "useShinkansen": true, "splitStation": "静岡", "fareType": "adult" },
+      "input": {
+        "dept": "東京",
+        "dest": "名古屋",
+        "useShinkansen": true,
+        "splitStation": "静岡",
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
         "splitStationName": "静岡",
@@ -4122,7 +6141,13 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "東京", "dest": "名古屋", "useShinkansen": true, "splitStation": "新横浜", "fareType": "child" },
+      "input": {
+        "dept": "東京",
+        "dest": "名古屋",
+        "useShinkansen": true,
+        "splitStation": "新横浜",
+        "fareType": "child"
+      },
       "expected": {
         "success": true,
         "splitStationName": "新横浜",
@@ -4146,7 +6171,13 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "東京", "dest": "名古屋", "useShinkansen": true, "splitStation": "新横浜", "fareType": "student" },
+      "input": {
+        "dept": "東京",
+        "dest": "名古屋",
+        "useShinkansen": true,
+        "splitStation": "新横浜",
+        "fareType": "student"
+      },
       "expected": {
         "success": true,
         "splitStationName": "新横浜",
@@ -4170,7 +6201,12 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "東京", "dest": "品川", "useShinkansen": false, "splitIdx": 0 },
+      "input": {
+        "dept": "東京",
+        "dest": "品川",
+        "useShinkansen": false,
+        "splitIdx": 0
+      },
       "expected": {
         "success": false
       },
@@ -4181,13 +6217,32 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "池袋", "dest": "宇都宮", "useShinkansen": false, "splitStations": ["南浦和", "小山"], "fareType": "adult" },
+      "input": {
+        "dept": "池袋",
+        "dest": "宇都宮",
+        "useShinkansen": false,
+        "splitStations": [
+          "南浦和",
+          "小山"
+        ],
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
-        "splitIndices": [7, 24],
-        "splitStationNames": ["南浦和", "小山"],
+        "splitIndices": [
+          7,
+          24
+        ],
+        "splitStationNames": [
+          "南浦和",
+          "小山"
+        ],
         "ticketCount": 3,
-        "ticketFares": [260, 1040, 530],
+        "ticketFares": [
+          260,
+          1040,
+          530
+        ],
         "throughFare": 2090,
         "totalFare": 1830,
         "diffFromThrough": -260,
@@ -4200,13 +6255,37 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "池袋", "dest": "宇都宮", "useShinkansen": false, "splitIndices": [27, 7, 24, 7], "fareType": "adult" },
+      "input": {
+        "dept": "池袋",
+        "dest": "宇都宮",
+        "useShinkansen": false,
+        "splitIndices": [
+          27,
+          7,
+          24,
+          7
+        ],
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
-        "splitIndices": [7, 24, 27],
-        "splitStationNames": ["南浦和", "小山", "石橋"],
+        "splitIndices": [
+          7,
+          24,
+          27
+        ],
+        "splitStationNames": [
+          "南浦和",
+          "小山",
+          "石橋"
+        ],
         "ticketCount": 4,
-        "ticketFares": [260, 1040, 260, 260],
+        "ticketFares": [
+          260,
+          1040,
+          260,
+          260
+        ],
         "throughFare": 2090,
         "totalFare": 1820,
         "diffFromThrough": -270,
@@ -4219,13 +6298,48 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "池袋", "dest": "宇都宮", "useShinkansen": false, "splitIndices": [3, 7, 12, 18, 24, 27], "fareType": "adult" },
+      "input": {
+        "dept": "池袋",
+        "dest": "宇都宮",
+        "useShinkansen": false,
+        "splitIndices": [
+          3,
+          7,
+          12,
+          18,
+          24,
+          27
+        ],
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
-        "splitIndices": [3, 7, 12, 18, 24, 27],
-        "splitStationNames": ["赤羽", "南浦和", "大宮", "久喜", "小山", "石橋"],
+        "splitIndices": [
+          3,
+          7,
+          12,
+          18,
+          24,
+          27
+        ],
+        "splitStationNames": [
+          "赤羽",
+          "南浦和",
+          "大宮",
+          "久喜",
+          "小山",
+          "石橋"
+        ],
         "ticketCount": 7,
-        "ticketFares": [200, 210, 210, 350, 620, 260, 260],
+        "ticketFares": [
+          200,
+          210,
+          210,
+          350,
+          620,
+          260,
+          260
+        ],
         "throughFare": 2090,
         "totalFare": 2110,
         "diffFromThrough": 20,
@@ -4238,7 +6352,12 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "池袋", "dest": "宇都宮", "useShinkansen": false, "splitIndices": [] },
+      "input": {
+        "dept": "池袋",
+        "dest": "宇都宮",
+        "useShinkansen": false,
+        "splitIndices": []
+      },
       "expected": {
         "success": false
       },
@@ -4252,10 +6371,23 @@
       "input": {
         "dept": "三鷹",
         "dest": "三鷹",
-        "via": ["小山", "高崎"],
+        "via": [
+          "小山",
+          "高崎"
+        ],
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "東京", "to": "上野" }],
-        "stopoverRanges": [{ "from": "小山", "to": "高崎" }]
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "上野"
+          }
+        ],
+        "stopoverRanges": [
+          {
+            "from": "小山",
+            "to": "高崎"
+          }
+        ]
       },
       "expected": {
         "hasStopoverConstraint": true,
@@ -4277,7 +6409,12 @@
         "dept": "小田原",
         "dest": "名古屋",
         "useShinkansen": false,
-        "stopoverRanges": [{ "from": "静岡", "to": "浜松" }]
+        "stopoverRanges": [
+          {
+            "from": "静岡",
+            "to": "浜松"
+          }
+        ]
       },
       "expected": {
         "hasStopoverConstraint": true,
@@ -4298,7 +6435,12 @@
         "dept": "東京",
         "dest": "豊橋",
         "useShinkansen": false,
-        "stopoverRanges": [{ "from": "大森", "to": "熱海" }]
+        "stopoverRanges": [
+          {
+            "from": "大森",
+            "to": "熱海"
+          }
+        ]
       },
       "expected": {
         "hasStopoverConstraint": true,
@@ -4319,7 +6461,12 @@
         "dept": "東京",
         "dest": "豊橋",
         "useShinkansen": false,
-        "stopoverRanges": [{ "from": "田町", "to": "熱海" }]
+        "stopoverRanges": [
+          {
+            "from": "田町",
+            "to": "熱海"
+          }
+        ]
       },
       "expected": {
         "hasStopoverConstraint": true,
@@ -4336,9 +6483,17 @@
       "input": {
         "dept": "三鷹",
         "dest": "三鷹",
-        "via": ["小山", "高崎"],
+        "via": [
+          "小山",
+          "高崎"
+        ],
         "useShinkansen": false,
-        "stopoverRanges": [{ "from": "小山", "to": "高崎" }]
+        "stopoverRanges": [
+          {
+            "from": "小山",
+            "to": "高崎"
+          }
+        ]
       },
       "expected": {
         "hasStopoverConstraint": true,
@@ -4357,7 +6512,12 @@
         "dept": "東京",
         "dest": "小田原",
         "useShinkansen": false,
-        "stopoverRanges": [{ "from": "大船", "to": "国府津" }]
+        "stopoverRanges": [
+          {
+            "from": "大船",
+            "to": "国府津"
+          }
+        ]
       },
       "expected": {
         "hasStopoverConstraint": true,
@@ -4374,11 +6534,24 @@
       "input": {
         "dept": "東京",
         "dest": "東京",
-        "via": ["小山", "高崎"],
+        "via": [
+          "小山",
+          "高崎"
+        ],
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "東京", "to": "上野" }],
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "上野"
+          }
+        ],
         "searchMode": "oneway",
-        "stopoverRanges": [{ "from": "小山", "to": "高崎" }],
+        "stopoverRanges": [
+          {
+            "from": "小山",
+            "to": "高崎"
+          }
+        ],
         "allowOverlapAcrossSplits": true
       },
       "expected": {
@@ -4399,10 +6572,23 @@
       "input": {
         "dept": "三鷹",
         "dest": "三鷹",
-        "via": ["小山", "高崎"],
+        "via": [
+          "小山",
+          "高崎"
+        ],
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "東京", "to": "上野" }],
-        "stopoverRanges": [{ "from": "小山", "to": "高崎" }],
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "上野"
+          }
+        ],
+        "stopoverRanges": [
+          {
+            "from": "小山",
+            "to": "高崎"
+          }
+        ],
         "allowOverlapAcrossSplits": true
       },
       "expected": {
@@ -4422,9 +6608,17 @@
       "input": {
         "dept": "三鷹",
         "dest": "三鷹",
-        "via": ["宇都宮", "高崎"],
+        "via": [
+          "宇都宮",
+          "高崎"
+        ],
         "useShinkansen": true,
-        "shinkansenSegments": [{ "from": "東京", "to": "上野" }],
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "上野"
+          }
+        ],
         "searchMode": "shortest",
         "allowOverlapAcrossSplits": true
       },
@@ -4441,8 +6635,16 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "小倉", "dest": "博多", "useShinkansen": true },
-      "expected": { "totalKm": 67.2, "adultFare": 1170, "primaryCompany": "west" },
+      "input": {
+        "dept": "小倉",
+        "dest": "博多",
+        "useShinkansen": true
+      },
+      "expected": {
+        "totalKm": 67.2,
+        "adultFare": 1170,
+        "primaryCompany": "west"
+      },
       "note": "Phase P10: 山陽新幹線 小倉〜博多 公式営業キロ 67.2km・JR西日本幹線 1170円"
     },
     {
@@ -4450,17 +6652,33 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新下関", "dest": "小倉", "useShinkansen": true },
-      "expected": { "totalKm": 19.7, "adultFare": 330 },
-      "note": "Phase P10: 山陽新幹線 新下関〜小倉 公式営業キロ 19.7km・330円"
+      "input": {
+        "dept": "新下関",
+        "dest": "小倉",
+        "useShinkansen": true
+      },
+      "expected": {
+        "totalKm": 19,
+        "adultFare": 330
+      },
+      "note": "Phase P10: 山陽新幹線 新下関〜小倉 公式営業キロ 19.0km・330円"
     },
     {
       "id": "sanyo-shinkansen-hiroshima-hakata-art69-3",
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "広島", "dest": "博多", "useShinkansen": true },
-      "expected": { "totalKm": 280.7, "fareKm": 286, "adultFare": 5170, "article69Applied": true },
+      "input": {
+        "dept": "広島",
+        "dest": "博多",
+        "useShinkansen": true
+      },
+      "expected": {
+        "totalKm": 280.7,
+        "fareKm": 286,
+        "adultFare": 5170,
+        "article69Applied": true
+      },
       "note": "Phase P10: 山陽新幹線 広島〜博多 旅規第69条第3項（新岩国〜徳山 岩徳線経由計算）適用"
     },
     {
@@ -4468,8 +6686,17 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "広島", "dest": "徳山", "useShinkansen": true },
-      "expected": { "totalKm": 88.5, "fareKm": 93, "adultFare": 1690, "article69Applied": true },
+      "input": {
+        "dept": "広島",
+        "dest": "徳山",
+        "useShinkansen": true
+      },
+      "expected": {
+        "totalKm": 88.5,
+        "fareKm": 93,
+        "adultFare": 1690,
+        "article69Applied": true
+      },
       "note": "Phase P10: 山陽新幹線 広島〜徳山（端駅発着）旅規第69条第3項適用"
     },
     {
@@ -4477,8 +6704,15 @@
       "ruleId": "D-02",
       "status": "active",
       "command": "route",
-      "input": { "dept": "神戸", "dest": "舞子" },
-      "expected": { "totalKm": 15.1, "adultFare": 320, "barrierFreeFee": 10 },
+      "input": {
+        "dept": "神戸",
+        "dest": "舞子"
+      },
+      "expected": {
+        "totalKm": 15.1,
+        "adultFare": 320,
+        "barrierFreeFee": 10
+      },
       "note": "Phase P10: 山陽本線 神戸〜舞子 公式営業キロ 15.1km（BF10円含む320円）"
     },
     {
@@ -4486,8 +6720,21 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "園部", "via": ["京都", "大阪", "尼崎"], "dest": "谷川" },
-      "expected": { "isSuburbanOnly": true, "suburbanAreaName": "大阪近郊区間", "fareKm": 157.7, "adultFare": 2640 },
+      "input": {
+        "dept": "園部",
+        "via": [
+          "京都",
+          "大阪",
+          "尼崎"
+        ],
+        "dest": "谷川"
+      },
+      "expected": {
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "大阪近郊区間",
+        "fareKm": 157.7,
+        "adultFare": 2640
+      },
       "note": "Phase P10: 大阪近郊区間内最短探索（園部〜京都〜大阪〜尼崎〜谷川）区間外抜け防止"
     },
     {
@@ -4495,8 +6742,21 @@
       "ruleId": "B-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "浪江", "via": ["水戸", "友部", "小山"], "dest": "黒磯" },
-      "expected": { "isSuburbanOnly": true, "suburbanAreaName": "東京近郊区間", "fareKm": 302.7, "adultFare": 5720 },
+      "input": {
+        "dept": "浪江",
+        "via": [
+          "水戸",
+          "友部",
+          "小山"
+        ],
+        "dest": "黒磯"
+      },
+      "expected": {
+        "isSuburbanOnly": true,
+        "suburbanAreaName": "東京近郊区間",
+        "fareKm": 302.7,
+        "adultFare": 5720
+      },
       "note": "Phase P10: 東京近郊区間内最短探索（浪江〜水戸〜友部〜小山〜黒磯）区間外抜け防止"
     },
     {
@@ -4504,8 +6764,24 @@
       "ruleId": "D-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "小倉", "via": ["博多", "香椎"], "dest": "香椎神宮", "shinkansenSegments": [{ "from": "小倉", "to": "博多" }] },
-      "expected": { "adultFare": 1410, "isInterCompany": true },
+      "input": {
+        "dept": "小倉",
+        "via": [
+          "博多",
+          "香椎"
+        ],
+        "dest": "香椎神宮",
+        "shinkansenSegments": [
+          {
+            "from": "小倉",
+            "to": "博多"
+          }
+        ]
+      },
+      "expected": {
+        "adultFare": 1410,
+        "isInterCompany": true
+      },
       "note": "Phase P10: JR西日本+JR九州 跨線幹地混在10km以下控除是正（第85条第1項第4号ハただし書: 本州3社1,340円 + 九州加算70円 = 1,410円）"
     },
     {
@@ -4513,8 +6789,14 @@
       "ruleId": "D-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "愛知御津", "dest": "豊橋" },
-      "expected": { "adultFare": 210, "barrierFreeFee": 10 },
+      "input": {
+        "dept": "愛知御津",
+        "dest": "豊橋"
+      },
+      "expected": {
+        "adultFare": 210,
+        "barrierFreeFee": 10
+      },
       "note": "Phase P10: JR東海BF逆転防止調整 幹地混在10km以下誤調整防止（愛知御津〜豊橋 210円）"
     },
     {
@@ -4522,8 +6804,21 @@
       "ruleId": "C-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "via": ["三原", "呉"], "dest": "矢野", "useShinkansen": true },
-      "expected": { "destZoneApplied": true, "displayDestName": "広島市内", "fareKm": 894.2, "article69Applied": true },
+      "input": {
+        "dept": "東京",
+        "via": [
+          "三原",
+          "呉"
+        ],
+        "dest": "矢野",
+        "useShinkansen": true
+      },
+      "expected": {
+        "destZoneApplied": true,
+        "displayDestName": "広島市内",
+        "fareKm": 894.2,
+        "article69Applied": true
+      },
       "note": "Phase P10: 広島市内×矢野境界駅×呉線三原通過時の第69条第8号補正"
     },
     {
@@ -4531,8 +6826,19 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "三原", "via": ["呉"], "dest": "広島" },
-      "expected": { "article69Applied": true, "totalKm": 71.4, "fareKm": 71.4, "adultFare": 1340 },
+      "input": {
+        "dept": "三原",
+        "via": [
+          "呉"
+        ],
+        "dest": "広島"
+      },
+      "expected": {
+        "article69Applied": true,
+        "totalKm": 71.4,
+        "fareKm": 71.4,
+        "adultFare": 1340
+      },
       "note": "Phase P11: 旅規第69条第1項第8号 端駅発着許可（三原発・呉線経由・広島着）"
     },
     {
@@ -4540,8 +6846,19 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "三原", "via": ["呉"], "dest": "海田市" },
-      "expected": { "article69Applied": true, "totalKm": 65.0, "fareKm": 65.0, "adultFare": 1170 },
+      "input": {
+        "dept": "三原",
+        "via": [
+          "呉"
+        ],
+        "dest": "海田市"
+      },
+      "expected": {
+        "article69Applied": true,
+        "totalKm": 65,
+        "fareKm": 65,
+        "adultFare": 1170
+      },
       "note": "Phase P11: 旅規第69条第1項第8号 両端駅発着許可（三原発・呉線経由・海田市着）"
     },
     {
@@ -4549,8 +6866,19 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "岩国", "via": ["柳井"], "dest": "徳山" },
-      "expected": { "article69Applied": true, "totalKm": 47.1, "fareKm": 52, "adultFare": 990 },
+      "input": {
+        "dept": "岩国",
+        "via": [
+          "柳井"
+        ],
+        "dest": "徳山"
+      },
+      "expected": {
+        "article69Applied": true,
+        "totalKm": 47.1,
+        "fareKm": 52,
+        "adultFare": 990
+      },
       "note": "Phase P11: 旅規第69条第1項第9号 端駅発着許可（岩国発・柳井経由・徳山着）"
     },
     {
@@ -4558,8 +6886,18 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "三原", "via": ["呉"], "dest": "安芸中野" },
-      "expected": { "article69Applied": false, "totalKm": 90.9, "adultFare": 1690 },
+      "input": {
+        "dept": "三原",
+        "via": [
+          "呉"
+        ],
+        "dest": "安芸中野"
+      },
+      "expected": {
+        "article69Applied": false,
+        "totalKm": 90.9,
+        "adultFare": 1690
+      },
       "note": "Phase P11: 旅規第69条第1項第8号 非指定方面通過除外（海田市から広島方面以外・安芸中野着）"
     },
     {
@@ -4567,8 +6905,21 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "品川", "via": ["大崎", "品川"], "dest": "武蔵小杉", "searchMode": "oneway" },
-      "expected": { "isOneWayTrip": true, "hasBranchShortening": true, "branchShortenKm": 4.0, "totalKm": 10.0 },
+      "input": {
+        "dept": "品川",
+        "via": [
+          "大崎",
+          "品川"
+        ],
+        "dest": "武蔵小杉",
+        "searchMode": "oneway"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "branchShortenKm": 4,
+        "totalKm": 10
+      },
       "note": "Phase P11: 旅規第160条の2第3号 品川発（大崎折り返し・西大井方面）適用"
     },
     {
@@ -4576,8 +6927,21 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "宇多津", "via": ["坂出", "宇多津"], "dest": "児島", "searchMode": "oneway" },
-      "expected": { "isOneWayTrip": true, "hasBranchShortening": true, "branchShortenKm": 9.2, "totalKm": 18.1 },
+      "input": {
+        "dept": "宇多津",
+        "via": [
+          "坂出",
+          "宇多津"
+        ],
+        "dest": "児島",
+        "searchMode": "oneway"
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "hasBranchShortening": true,
+        "branchShortenKm": 9.2,
+        "totalKm": 18.1
+      },
       "note": "Phase P11: 旅規第160条の2第11号 宇多津発（坂出折り返し・児島方面）適用"
     },
     {
@@ -4585,8 +6949,20 @@
       "ruleId": "A-06",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大井町", "via": ["品川", "大崎", "品川"], "dest": "武蔵小杉", "searchMode": "shortest" },
-      "expected": { "isOneWayTrip": false, "hasBranchShortening": false },
+      "input": {
+        "dept": "大井町",
+        "via": [
+          "品川",
+          "大崎",
+          "品川"
+        ],
+        "dest": "武蔵小杉",
+        "searchMode": "shortest"
+      },
+      "expected": {
+        "isOneWayTrip": false,
+        "hasBranchShortening": false
+      },
       "note": "Phase P11: 旅規第160条の2第3号 大井町方面通過時の除外（京浜東北線側非該当）"
     },
     {
@@ -4594,8 +6970,22 @@
       "ruleId": "B-01",
       "status": "active",
       "command": "route",
-      "input": { "dept": "近江塩津", "via": ["八丁堀"], "dest": "新大阪" },
-      "expected": { "article69Applied": false, "totalKm": 1023.5, "fareKm": 1027.3, "adultFare": 12980, "eastKm": 211.6, "centralKm": 662.6, "westKm": 153.1 },
+      "input": {
+        "dept": "近江塩津",
+        "via": [
+          "八丁堀"
+        ],
+        "dest": "新大阪"
+      },
+      "expected": {
+        "article69Applied": false,
+        "totalKm": 1023.5,
+        "fareKm": 1027.3,
+        "adultFare": 12980,
+        "eastKm": 211.6,
+        "centralKm": 662.6,
+        "westKm": 153.1
+      },
       "note": "Phase P11(Fuzz #1909回帰): 第69条第1項第6号 迂回線外の大回り経路(東京往復経由)での第69条誤適用・会社別キロ不整合防止"
     },
     {
@@ -4603,12 +6993,23 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "京都", "via": ["近江今津", "敦賀", "東舞鶴"], "dest": "福知山", "searchMode": "oneway" },
+      "input": {
+        "dept": "京都",
+        "via": [
+          "近江今津",
+          "敦賀",
+          "東舞鶴"
+        ],
+        "dest": "福知山",
+        "searchMode": "oneway"
+      },
       "expected": {
         "deptZoneApplied": true,
         "displayDeptName": "京都市内",
         "marsString": "湖西・北陸・小浜線・舞鶴・山陰",
-        "marsNotContains": ["東海道"]
+        "marsNotContains": [
+          "東海道"
+        ]
       },
       "note": "マルス経由印字：京都市内適用時に在来線直通でも発側ゾーン内完結ラン(東海道：京都〜山科)を省略"
     },
@@ -4617,7 +7018,16 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新宿", "dest": "静岡", "shinkansenSegments": [{ "from": "東京", "to": "品川" }] },
+      "input": {
+        "dept": "新宿",
+        "dest": "静岡",
+        "shinkansenSegments": [
+          {
+            "from": "東京",
+            "to": "品川"
+          }
+        ]
+      },
       "expected": {
         "marsString": "新幹線・品川・東海道"
       },
@@ -4628,7 +7038,10 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "平井", "dest": "三河島" },
+      "input": {
+        "dept": "平井",
+        "dest": "三河島"
+      },
       "expected": {
         "marsString": "総武・常磐"
       },
@@ -4639,7 +7052,10 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "平井", "dest": "武蔵小杉" },
+      "input": {
+        "dept": "平井",
+        "dest": "武蔵小杉"
+      },
       "expected": {
         "marsString": "総武・新川崎"
       },
@@ -4650,7 +7066,10 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大井町", "dest": "新大久保" },
+      "input": {
+        "dept": "大井町",
+        "dest": "新大久保"
+      },
       "expected": {
         "marsString": "東海道・山手"
       },
@@ -4661,7 +7080,10 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "川口", "dest": "浅草橋" },
+      "input": {
+        "dept": "川口",
+        "dest": "浅草橋"
+      },
       "expected": {
         "marsString": "東北・山手・東北・総武"
       },
@@ -4672,7 +7094,13 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大崎", "via": ["品川"], "dest": "東京" },
+      "input": {
+        "dept": "大崎",
+        "via": [
+          "品川"
+        ],
+        "dest": "東京"
+      },
       "expected": {
         "marsString": "東海道"
       },
@@ -4683,7 +7111,13 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "福山", "via": ["呉"], "dest": "広島" },
+      "input": {
+        "dept": "福山",
+        "via": [
+          "呉"
+        ],
+        "dest": "広島"
+      },
       "expected": {
         "marsString": "山陽"
       },
@@ -4694,10 +7128,15 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大阪", "dest": "桜島" },
+      "input": {
+        "dept": "大阪",
+        "dest": "桜島"
+      },
       "expected": {
         "marsString": "大阪環状",
-        "marsNotContains": ["桜島線"]
+        "marsNotContains": [
+          "桜島線"
+        ]
       },
       "note": "マルス経由印字：桜島線は印字省略対象"
     },
@@ -4706,7 +7145,13 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "鶴見", "via": ["浜川崎"], "dest": "尻手" },
+      "input": {
+        "dept": "鶴見",
+        "via": [
+          "浜川崎"
+        ],
+        "dest": "尻手"
+      },
       "expected": {
         "marsString": "鶴見線"
       },
@@ -4717,7 +7162,13 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新浦安", "via": ["西船橋"], "dest": "新習志野" },
+      "input": {
+        "dept": "新浦安",
+        "via": [
+          "西船橋"
+        ],
+        "dest": "新習志野"
+      },
       "expected": {
         "marsString": "京葉"
       },
@@ -4728,7 +7179,10 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "酒々井", "dest": "下総松崎" },
+      "input": {
+        "dept": "酒々井",
+        "dest": "下総松崎"
+      },
       "expected": {
         "marsString": "成田線・成田線"
       },
@@ -4739,7 +7193,10 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "香椎神宮", "dest": "和白" },
+      "input": {
+        "dept": "香椎神宮",
+        "dest": "和白"
+      },
       "expected": {
         "marsString": "香椎線・香椎線"
       },
@@ -4750,10 +7207,25 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "美濃太田", "via": ["多治見", "名古屋"], "dest": "東京", "shinkansenSegments": [{ "from": "名古屋", "to": "東京" }] },
+      "input": {
+        "dept": "美濃太田",
+        "via": [
+          "多治見",
+          "名古屋"
+        ],
+        "dest": "東京",
+        "shinkansenSegments": [
+          {
+            "from": "名古屋",
+            "to": "東京"
+          }
+        ]
+      },
       "expected": {
         "marsString": "太多・中央西・新幹線",
-        "marsNotContains": ["名古屋"]
+        "marsNotContains": [
+          "名古屋"
+        ]
       },
       "note": "マルス経由印字：分岐駅通過特例（名古屋〜金山）適用時に新幹線乗換駅「名古屋」を省略"
     },
@@ -4762,7 +7234,14 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "松田", "via": ["沼津"], "dest": "東京", "searchMode": "oneway" },
+      "input": {
+        "dept": "松田",
+        "via": [
+          "沼津"
+        ],
+        "dest": "東京",
+        "searchMode": "oneway"
+      },
       "expected": {
         "marsString": "大岡・東海道"
       },
@@ -4773,7 +7252,14 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "松田", "via": ["国府津"], "dest": "平塚", "searchMode": "oneway" },
+      "input": {
+        "dept": "松田",
+        "via": [
+          "国府津"
+        ],
+        "dest": "平塚",
+        "searchMode": "oneway"
+      },
       "expected": {
         "marsString": "御殿場線・東海道"
       },
@@ -4784,7 +7270,10 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "下土狩", "dest": "沼津" },
+      "input": {
+        "dept": "下土狩",
+        "dest": "沼津"
+      },
       "expected": {
         "marsString": "御殿場線"
       },
@@ -4795,7 +7284,15 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "小田原", "via": ["沼津", "松田"], "dest": "小田原", "searchMode": "oneway" },
+      "input": {
+        "dept": "小田原",
+        "via": [
+          "沼津",
+          "松田"
+        ],
+        "dest": "小田原",
+        "searchMode": "oneway"
+      },
       "expected": {
         "marsString": "東海道・大岡・下曽我・東海道"
       },
@@ -4806,7 +7303,16 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "直江津", "via": ["柏崎", "吉田", "新潟"], "dest": "亀田", "searchMode": "oneway" },
+      "input": {
+        "dept": "直江津",
+        "via": [
+          "柏崎",
+          "吉田",
+          "新潟"
+        ],
+        "dest": "亀田",
+        "searchMode": "oneway"
+      },
       "expected": {
         "marsString": "信越・柏崎・上所・信越"
       },
@@ -4817,7 +7323,14 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "長崎", "via": ["長与"], "dest": "諫早", "searchMode": "oneway" },
+      "input": {
+        "dept": "長崎",
+        "via": [
+          "長与"
+        ],
+        "dest": "諫早",
+        "searchMode": "oneway"
+      },
       "expected": {
         "marsString": "長崎線"
       },
@@ -4828,7 +7341,15 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "現川", "via": ["浦上", "長与"], "dest": "諫早", "searchMode": "oneway" },
+      "input": {
+        "dept": "現川",
+        "via": [
+          "浦上",
+          "長与"
+        ],
+        "dest": "諫早",
+        "searchMode": "oneway"
+      },
       "expected": {
         "marsString": "長崎線・西浦上・東園・長崎線"
       },
@@ -4839,7 +7360,15 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "物井", "via": ["佐倉", "成田"], "dest": "下総松崎", "searchMode": "oneway" },
+      "input": {
+        "dept": "物井",
+        "via": [
+          "佐倉",
+          "成田"
+        ],
+        "dest": "下総松崎",
+        "searchMode": "oneway"
+      },
       "expected": {
         "marsString": "総武・酒々井・成田線"
       },
@@ -4850,10 +7379,25 @@
       "ruleId": "E-03",
       "status": "active",
       "command": "route",
-      "input": { "dept": "美濃太田", "via": ["多治見", "名古屋"], "dest": "東京", "shinkansenSegments": [{ "from": "名古屋", "to": "東京" }] },
+      "input": {
+        "dept": "美濃太田",
+        "via": [
+          "多治見",
+          "名古屋"
+        ],
+        "dest": "東京",
+        "shinkansenSegments": [
+          {
+            "from": "名古屋",
+            "to": "東京"
+          }
+        ]
+      },
       "expected": {
         "marsString": "太多・中央西・新幹線",
-        "marsNotContains": ["名古屋"],
+        "marsNotContains": [
+          "名古屋"
+        ],
         "marsRouteCount": 4,
         "isMarsIssuable": true
       },
@@ -4864,7 +7408,11 @@
       "ruleId": "E-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "大阪", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "大阪",
+        "useShinkansen": true
+      },
       "expected": {
         "marsTicketSize": "85mm",
         "marsPrintOverflow": false
@@ -4878,7 +7426,24 @@
       "command": "route",
       "input": {
         "dept": "水戸",
-        "via": ["友部", "小山", "高崎", "倉賀野", "八王子", "橋本", "茅ケ崎", "大船", "横浜", "川崎", "尻手", "武蔵小杉", "品川", "新宿", "赤羽", "南浦和"],
+        "via": [
+          "友部",
+          "小山",
+          "高崎",
+          "倉賀野",
+          "八王子",
+          "橋本",
+          "茅ケ崎",
+          "大船",
+          "横浜",
+          "川崎",
+          "尻手",
+          "武蔵小杉",
+          "品川",
+          "新宿",
+          "赤羽",
+          "南浦和"
+        ],
         "dest": "新松戸",
         "useShinkansen": false
       },
@@ -4898,7 +7463,32 @@
       "command": "route",
       "input": {
         "dept": "水戸",
-        "via": ["友部", "小山", "高崎", "倉賀野", "八王子", "橋本", "茅ケ崎", "大船", "横浜", "川崎", "尻手", "武蔵小杉", "品川", "新宿", "赤羽", "大宮", "南浦和", "新松戸", "我孫子", "成田", "佐倉", "成東", "大網", "蘇我"],
+        "via": [
+          "友部",
+          "小山",
+          "高崎",
+          "倉賀野",
+          "八王子",
+          "橋本",
+          "茅ケ崎",
+          "大船",
+          "横浜",
+          "川崎",
+          "尻手",
+          "武蔵小杉",
+          "品川",
+          "新宿",
+          "赤羽",
+          "大宮",
+          "南浦和",
+          "新松戸",
+          "我孫子",
+          "成田",
+          "佐倉",
+          "成東",
+          "大網",
+          "蘇我"
+        ],
         "dest": "館山",
         "useShinkansen": false
       },
@@ -4913,7 +7503,17 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "熱海", "via": ["茅ケ崎", "橋本", "八王子", "西国分寺", "南浦和"], "dest": "大宮（埼玉県）" },
+      "input": {
+        "dept": "熱海",
+        "via": [
+          "茅ケ崎",
+          "橋本",
+          "八王子",
+          "西国分寺",
+          "南浦和"
+        ],
+        "dest": "大宮（埼玉県）"
+      },
       "expected": {
         "isOneWayTrip": true,
         "marsRouteCount": 6,
@@ -4921,8 +7521,12 @@
         "marsViaBytes": 35,
         "marsString": "東海・相模・横浜線・中央東・武蔵野・東北",
         "marsPrintedString": "東海・相模・横浜線・中央東・武蔵野・東北",
-        "marsContains": ["東海"],
-        "marsNotContains": ["東海道"],
+        "marsContains": [
+          "東海"
+        ],
+        "marsNotContains": [
+          "東海道"
+        ],
         "marsOverflowTokens": []
       },
       "note": "E-04：6経路以上・49B未満でも一律で経由略示を適用（東海道→東海）"
@@ -4932,14 +7536,23 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "熱海", "via": ["茅ケ崎", "橋本"], "dest": "八王子" },
+      "input": {
+        "dept": "熱海",
+        "via": [
+          "茅ケ崎",
+          "橋本"
+        ],
+        "dest": "八王子"
+      },
       "expected": {
         "isOneWayTrip": true,
         "marsRouteCount": 3,
         "marsUsedShortNames": false,
         "marsString": "東海道・相模・横浜線",
         "marsPrintedString": "東海道・相模・横浜線",
-        "marsContains": ["東海道"]
+        "marsContains": [
+          "東海道"
+        ]
       },
       "note": "E-04：5経路以下では経由略示を適用せず正式略称（東海道）を維持"
     },
@@ -4948,7 +7561,17 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "天王寺", "via": ["京橋（大阪府）", "尼崎（兵庫県）", "谷川", "加古川", "姫路"], "dest": "播磨新宮" },
+      "input": {
+        "dept": "天王寺",
+        "via": [
+          "京橋（大阪府）",
+          "尼崎（兵庫県）",
+          "谷川",
+          "加古川",
+          "姫路"
+        ],
+        "dest": "播磨新宮"
+      },
       "expected": {
         "isOneWayTrip": true,
         "marsRouteCount": 6,
@@ -4963,7 +7586,21 @@
       "ruleId": "E-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "和歌山", "via": ["高田（奈良県）", "奈良", "木津（京都府）", "放出", "新大阪", "尼崎（兵庫県）", "谷川", "加古川", "姫路"], "dest": "播磨新宮" },
+      "input": {
+        "dept": "和歌山",
+        "via": [
+          "高田（奈良県）",
+          "奈良",
+          "木津（京都府）",
+          "放出",
+          "新大阪",
+          "尼崎（兵庫県）",
+          "谷川",
+          "加古川",
+          "姫路"
+        ],
+        "dest": "播磨新宮"
+      },
       "expected": {
         "isOneWayTrip": true,
         "marsRouteCount": 9,
@@ -4975,7 +7612,9 @@
         "marsPrintOverflow": true,
         "marsString": "和歌・関西・片町線・おおさ東・東海・福知・加古・山陽・姫新",
         "marsPrintedString": "和歌・関西・片町線・おおさ東・東海・福知・加古・山陽",
-        "marsOverflowTokens": ["姫新"]
+        "marsOverflowTokens": [
+          "姫新"
+        ]
       },
       "note": "E-07：85mm券（49B上限）超過時は短縮後に末尾から項目単位カットし、印字文字列と手書き追記対象を分離"
     },
@@ -4984,10 +7623,21 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "via": ["品川", "武蔵小杉"], "dest": "大船" },
+      "input": {
+        "dept": "東京",
+        "via": [
+          "品川",
+          "武蔵小杉"
+        ],
+        "dest": "大船"
+      },
       "expected": {
         "marsString": "東海道・新川崎・東海道",
-        "marsPrintedTokens": ["東海道", "新川崎", "東海道"],
+        "marsPrintedTokens": [
+          "東海道",
+          "新川崎",
+          "東海道"
+        ],
         "marsPrintedBytes": 20
       },
       "note": "E-04：品鶴線のマルス経由印字は「横須賀線」ではなく「新川崎」"
@@ -4997,7 +7647,16 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "新宿", "dest": "京都", "shinkansenSegments": [{ "from": "品川", "to": "京都" }] },
+      "input": {
+        "dept": "新宿",
+        "dest": "京都",
+        "shinkansenSegments": [
+          {
+            "from": "品川",
+            "to": "京都"
+          }
+        ]
+      },
       "expected": {
         "deptZoneApplied": true,
         "displayDeptName": "東京都区内",
@@ -5011,7 +7670,16 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "大阪", "dest": "相生", "shinkansenSegments": [{ "from": "新大阪", "to": "相生" }] },
+      "input": {
+        "dept": "大阪",
+        "dest": "相生",
+        "shinkansenSegments": [
+          {
+            "from": "新大阪",
+            "to": "相生"
+          }
+        ]
+      },
       "expected": {
         "displayDeptName": "大阪・新大阪",
         "marsString": "新幹線",
@@ -5024,7 +7692,11 @@
       "ruleId": "E-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "新神戸", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "新神戸",
+        "useShinkansen": true
+      },
       "expected": {
         "marsConnectionCodeCount": 0,
         "marsTicketSize": "85mm"
@@ -5036,7 +7708,11 @@
       "ruleId": "E-07",
       "status": "active",
       "command": "route",
-      "input": { "dept": "東京", "dest": "岡山", "useShinkansen": true },
+      "input": {
+        "dept": "東京",
+        "dest": "岡山",
+        "useShinkansen": true
+      },
       "expected": {
         "marsConnectionCodeCount": 1,
         "marsTicketSize": "85mm"
@@ -5048,7 +7724,15 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "函館", "via": ["長万部", "沼ノ端", "白石（北海道）"], "dest": "小樽" },
+      "input": {
+        "dept": "函館",
+        "via": [
+          "長万部",
+          "沼ノ端",
+          "白石（北海道）"
+        ],
+        "dest": "小樽"
+      },
       "expected": {
         "marsString": "室蘭線・千歳線"
       },
@@ -5059,7 +7743,15 @@
       "ruleId": "E-04",
       "status": "active",
       "command": "route",
-      "input": { "dept": "函館", "via": ["長万部", "沼ノ端", "白石（北海道）"], "dest": "岩見沢" },
+      "input": {
+        "dept": "函館",
+        "via": [
+          "長万部",
+          "沼ノ端",
+          "白石（北海道）"
+        ],
+        "dest": "岩見沢"
+      },
       "expected": {
         "marsString": "室蘭線・千歳線・函館線"
       },
@@ -5070,12 +7762,25 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "大阪", "via": ["新宿"], "dest": "三鷹", "useShinkansen": true, "splitStation": "新宿", "fareType": "adult" },
+      "input": {
+        "dept": "大阪",
+        "via": [
+          "新宿"
+        ],
+        "dest": "三鷹",
+        "useShinkansen": true,
+        "splitStation": "新宿",
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
         "hasZoneAdjustment": true,
-        "requestedSplitStationNames": ["新宿"],
-        "splitStationNames": ["西荻窪"],
+        "requestedSplitStationNames": [
+          "新宿"
+        ],
+        "splitStationNames": [
+          "西荻窪"
+        ],
         "splitStationName": "西荻窪",
         "firstDisplayDeptName": "大阪市内",
         "firstDisplayDestName": "東京都区内",
@@ -5095,12 +7800,25 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "三鷹", "via": ["新宿"], "dest": "大阪", "useShinkansen": true, "splitStation": "新宿", "fareType": "adult" },
+      "input": {
+        "dept": "三鷹",
+        "via": [
+          "新宿"
+        ],
+        "dest": "大阪",
+        "useShinkansen": true,
+        "splitStation": "新宿",
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
         "hasZoneAdjustment": true,
-        "requestedSplitStationNames": ["新宿"],
-        "splitStationNames": ["西荻窪"],
+        "requestedSplitStationNames": [
+          "新宿"
+        ],
+        "splitStationNames": [
+          "西荻窪"
+        ],
         "splitStationName": "西荻窪",
         "firstDisplayDeptName": "三鷹",
         "firstDisplayDestName": "西荻窪",
@@ -5120,12 +7838,26 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "静岡", "via": ["品川", "新宿"], "dest": "三鷹", "useShinkansen": false, "splitStation": "品川", "fareType": "adult" },
+      "input": {
+        "dept": "静岡",
+        "via": [
+          "品川",
+          "新宿"
+        ],
+        "dest": "三鷹",
+        "useShinkansen": false,
+        "splitStation": "品川",
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
         "hasZoneAdjustment": true,
-        "requestedSplitStationNames": ["品川"],
-        "splitStationNames": ["新宿"],
+        "requestedSplitStationNames": [
+          "品川"
+        ],
+        "splitStationNames": [
+          "新宿"
+        ],
         "splitStationName": "新宿",
         "firstDisplayDeptName": "静岡",
         "firstDisplayDestName": "東京山手線内",
@@ -5145,12 +7877,25 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "湯河原", "via": ["新宿"], "dest": "三鷹", "useShinkansen": false, "splitStation": "新宿", "fareType": "adult" },
+      "input": {
+        "dept": "湯河原",
+        "via": [
+          "新宿"
+        ],
+        "dest": "三鷹",
+        "useShinkansen": false,
+        "splitStation": "新宿",
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
         "hasZoneAdjustment": false,
-        "requestedSplitStationNames": ["新宿"],
-        "splitStationNames": ["新宿"],
+        "requestedSplitStationNames": [
+          "新宿"
+        ],
+        "splitStationNames": [
+          "新宿"
+        ],
         "splitStationName": "新宿",
         "firstDisplayDestName": "新宿",
         "firstFare": 2090,
@@ -5164,12 +7909,26 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "大阪", "via": ["新宿"], "dest": "三鷹", "useShinkansen": true, "splitStation": "新宿", "adjustForCityZones": false, "fareType": "adult" },
+      "input": {
+        "dept": "大阪",
+        "via": [
+          "新宿"
+        ],
+        "dest": "三鷹",
+        "useShinkansen": true,
+        "splitStation": "新宿",
+        "adjustForCityZones": false,
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
         "hasZoneAdjustment": false,
-        "requestedSplitStationNames": ["新宿"],
-        "splitStationNames": ["新宿"],
+        "requestedSplitStationNames": [
+          "新宿"
+        ],
+        "splitStationNames": [
+          "新宿"
+        ],
         "splitStationName": "新宿",
         "firstFare": 8910,
         "secondFare": 260,
@@ -5182,12 +7941,31 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "split-manual",
-      "input": { "dept": "大阪", "via": ["東京", "新木場", "舞浜", "西船橋", "市川", "錦糸町", "新宿"], "dest": "三鷹", "useShinkansen": true, "splitStation": "新宿", "fareType": "adult" },
+      "input": {
+        "dept": "大阪",
+        "via": [
+          "東京",
+          "新木場",
+          "舞浜",
+          "西船橋",
+          "市川",
+          "錦糸町",
+          "新宿"
+        ],
+        "dest": "三鷹",
+        "useShinkansen": true,
+        "splitStation": "新宿",
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
         "hasZoneAdjustment": false,
-        "requestedSplitStationNames": ["新宿"],
-        "splitStationNames": ["新宿"],
+        "requestedSplitStationNames": [
+          "新宿"
+        ],
+        "splitStationNames": [
+          "新宿"
+        ],
         "splitStationName": "新宿",
         "firstDisplayDestName": "新宿",
         "firstFare": 9840,
@@ -5201,13 +7979,20 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "same-fare-area",
-      "input": { "dept": "東京", "dest": "吉祥寺", "useShinkansen": false, "fareType": "adult" },
+      "input": {
+        "dept": "東京",
+        "dest": "吉祥寺",
+        "useShinkansen": false,
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
         "supported": true,
         "baseFare": 440,
         "forwardMinCount": 1,
-        "forwardIncludes": ["三鷹"]
+        "forwardIncludes": [
+          "三鷹"
+        ]
       },
       "note": "同額エリア：東京→吉祥寺（440円）の着駅の先として三鷹まで同額到達可能"
     },
@@ -5216,15 +8001,24 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "same-fare-area",
-      "input": { "dept": "中野（東京）", "dest": "吉祥寺", "useShinkansen": false, "fareType": "adult" },
+      "input": {
+        "dept": "中野（東京）",
+        "dest": "吉祥寺",
+        "useShinkansen": false,
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
         "supported": true,
         "baseFare": 210,
         "forwardMinCount": 1,
         "backwardMinCount": 1,
-        "forwardIncludes": ["三鷹"],
-        "backwardIncludes": ["東中野"]
+        "forwardIncludes": [
+          "三鷹"
+        ],
+        "backwardIncludes": [
+          "東中野"
+        ]
       },
       "note": "同額エリア：中野→吉祥寺（210円）はforward（三鷹）・backward（東中野）双方に同額駅を検出"
     },
@@ -5233,12 +8027,277 @@
       "ruleId": "F-01",
       "status": "active",
       "command": "same-fare-area",
-      "input": { "dept": "岡山", "via": ["倉敷", "総社"], "dest": "岡山", "useShinkansen": false, "fareType": "adult" },
+      "input": {
+        "dept": "岡山",
+        "via": [
+          "倉敷",
+          "総社"
+        ],
+        "dest": "岡山",
+        "useShinkansen": false,
+        "fareType": "adult"
+      },
       "expected": {
         "success": true,
         "supported": false
       },
       "note": "同額エリア：一周ルート（発着同一駅）は対象外として supported: false を返す"
+    },
+    {
+      "id": "official-kilo-sanyo-shin-shimonoseki-hatabu",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "新下関",
+        "dest": "幡生",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 3.7
+      },
+      "note": "公式営業キロ修正：山陽本線 新下関〜幡生 3.7km（旧誤値4.4km）"
+    },
+    {
+      "id": "official-kilo-sanyo-shinkansen-shin-shimonoseki-kokura",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "新下関",
+        "dest": "小倉",
+        "useShinkansen": true
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 19
+      },
+      "note": "公式営業キロ修正：山陽新幹線 新下関〜小倉 19.0km（旧誤値19.7km）"
+    },
+    {
+      "id": "official-kilo-sanyo-shinkansen-shin-shimonoseki-hakata",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "新下関",
+        "dest": "博多",
+        "useShinkansen": true
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 86.2
+      },
+      "note": "公式営業キロ修正：山陽新幹線 新下関〜博多 86.2km（旧誤値86.9km）"
+    },
+    {
+      "id": "official-kilo-sanyo-shinkansen-fukuyama-shin-onomichi",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "福山",
+        "dest": "新尾道",
+        "useShinkansen": true
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 20.1
+      },
+      "note": "公式営業キロ修正：山陽新幹線 福山〜新尾道 20.1km（旧誤値19.5km）"
+    },
+    {
+      "id": "official-kilo-tohoku-shinkansen-iwatenumakunai-ninohe",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "いわて沼宮内",
+        "dest": "二戸",
+        "useShinkansen": true
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 34.6
+      },
+      "note": "公式営業キロ修正：東北新幹線 いわて沼宮内〜二戸 34.6km（旧誤値42.0km）"
+    },
+    {
+      "id": "official-kilo-joetsu-shinkansen-takasaki-niigata",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "高崎",
+        "dest": "新潟",
+        "useShinkansen": true
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 228.9
+      },
+      "note": "公式営業キロ修正：上越新幹線 高崎〜新潟 営業キロ228.9km（旧実キロ混入195.5km）"
+    },
+    {
+      "id": "official-kilo-kyushu-shinkansen-sendai-kagoshimachuo",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "川内",
+        "dest": "鹿児島中央",
+        "useShinkansen": true
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 46.1
+      },
+      "note": "公式営業キロ修正：九州新幹線 川内〜鹿児島中央 46.1km（旧誤値36.1km）"
+    },
+    {
+      "id": "official-kilo-hokuriku-shinkansen-echizentakefu-tsuruga",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "越前たけふ",
+        "dest": "敦賀",
+        "useShinkansen": true
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 30.1
+      },
+      "note": "公式営業キロ修正：北陸新幹線 越前たけふ〜敦賀 30.1km（旧誤値33.3km・東京〜敦賀575.6km化）"
+    },
+    {
+      "id": "official-kilo-nishikyushu-shinkansen-takeoonsen-nagasaki",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "武雄温泉",
+        "dest": "長崎",
+        "useShinkansen": true
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 69.6
+      },
+      "note": "公式営業キロ修正：西九州新幹線 武雄温泉〜長崎 営業キロ69.6km（旧実キロ混入66.0km）"
+    },
+    {
+      "id": "official-kilo-nambu-yagawa-nishikunitachi",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "矢川",
+        "dest": "西国立",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 1.3
+      },
+      "note": "公式営業キロ修正：南武線 矢川〜西国立 1.3km（旧誤値2.8km）"
+    },
+    {
+      "id": "official-kilo-joban-abiko-tennodai",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "我孫子",
+        "dest": "天王台",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 2.7
+      },
+      "note": "公式営業キロ修正：常磐線 我孫子〜天王台 2.7km（旧誤値3.4km）"
+    },
+    {
+      "id": "official-kilo-kisei-osoneura-kuki",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "大曽根浦",
+        "dest": "九鬼",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 7
+      },
+      "note": "公式営業キロ修正：紀勢本線 大曽根浦〜九鬼 7.0km（旧誤値4.6km）"
+    },
+    {
+      "id": "official-kilo-sanin-shimoko-hamada",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "下府",
+        "dest": "浜田",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 3.6
+      },
+      "note": "公式営業キロ修正：山陰本線 下府〜浜田 3.6km（旧誤値5.4km）"
+    },
+    {
+      "id": "official-kilo-takayama-inotani-nirehara",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "猪谷",
+        "dest": "楡原",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 7
+      },
+      "note": "公式営業キロ修正：高山本線 猪谷〜楡原 7.0km（旧誤値8.1km）"
+    },
+    {
+      "id": "official-kilo-chikuhi-hizenkubo-nishiouchi",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "肥前久保",
+        "dest": "西相知",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 1.5
+      },
+      "note": "公式営業キロ修正：筑肥線 肥前久保〜西相知 1.5km（旧誤値2.3km）"
+    },
+    {
+      "id": "official-kilo-tohoku-asakanagamori-koriyama",
+      "ruleId": "B-05",
+      "status": "active",
+      "command": "route",
+      "input": {
+        "dept": "安積永盛",
+        "dest": "郡山",
+        "useShinkansen": false
+      },
+      "expected": {
+        "isOneWayTrip": true,
+        "totalKm": 4.9
+      },
+      "note": "公式営業キロ修正：東北本線 安積永盛〜郡山 4.9km（旧誤値4.6km）"
     }
   ]
 }

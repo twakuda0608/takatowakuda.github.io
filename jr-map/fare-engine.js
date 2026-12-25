@@ -1640,15 +1640,17 @@
         // およびハただし書（運賃計算キロ10km以下: 第84条の5第2号前段 - 運賃計算キロによる第84条第1号）
         aloneFare = calculateKyushuBaseFare(giseiTotalKm);
         honshuRefFare = calculateCentralWestBaseFare(giseiTotalKm);
-      } else if (roundedTotal <= 10 && FareRulesData && FareRulesData.LOCAL_UNDER_10KM_TABLES) {
-        if (company === 'shikoku') {
-          aloneFare = calculateShikokuBaseFare(giseiTotalKm);
-          honshuRefFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
-        } else {
-          aloneFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES[company] || FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
-          honshuRefFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
-        }
+      } else if (company === 'shikoku') {
+        // 第85条第1項第3号ロ（第81条の4 - 第81条）
+        aloneFare = calculateShikokuBaseFare(giseiTotalKm);
+        honshuRefFare = calculateCentralWestBaseFare(giseiTotalKm);
+      } else if (company === 'east' && roundedTotal <= 10 && FareRulesData && FareRulesData.LOCAL_UNDER_10KM_TABLES) {
+        // 第85条第1項第2号ハ(ロ)（営業キロ10km以下: 第84条の3第2号 - 第84条第3号）
+        aloneFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.east, roundedTotal);
+        honshuRefFare = lookupFareTable(FareRulesData.LOCAL_UNDER_10KM_TABLES.west, roundedTotal);
       } else {
+        // 第85条第1項第1号ハ（北海道: 第81条の2 - 第81条）
+        // および第2号ハ(イ)（東日本11km以上: 第81条の3 - 第81条）
         aloneFare = calculateBaseFare(giseiTotalKm, { company, isInterCompany: false, isLocalOnly: false, isMixedGisei: true });
         honshuRefFare = calculateCentralWestBaseFare(giseiTotalKm);
       }
